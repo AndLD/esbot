@@ -1,0 +1,592 @@
+import axios, { AxiosError } from 'axios'
+import { Telegraf, TelegramError } from 'telegraf'
+import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
+import { TELEGRAM_CHANNEL_ID, WEBSITES, WEBSITES_API } from '../utils/constants'
+import { InputMediaPhoto } from 'telegraf/typings/core/types/typegram'
+import { getLogger } from '../utils/logger'
+import { websitesService } from './websites'
+import { cronService } from './cron'
+import { jsonService } from './json'
+import { IMessageQueueRecord, ITelegramBotRecord } from '../utils/interfaces/telegram'
+import { Utils } from '../utils/utils'
+import { eventsService } from './events'
+
+const logger = getLogger('services/telegram')
+
+const RATE_LIMITS = {
+    BOT_SEND_MESSAGES_TO_CHANNEL_PER_MINUTE_LIMIT: 20
+}
+
+const botRecords: Record<string, ITelegramBotRecord> = {}
+
+let queueTimeout: NodeJS.Timeout | null = null
+const messagesQueue: IMessageQueueRecord[] = []
+
+async function init() {
+    if (!process.env.TELEGRAM_BOT_TOKENS) {
+        throw new Error('No TELEGRAM_BOT_TOKENS')
+    }
+
+    const tokens = process.env.TELEGRAM_BOT_TOKENS.split(',')
+
+    tokens.forEach((token) => {
+        const botRecord: ITelegramBotRecord = {
+            bot: new Telegraf(token),
+            queuedMessages: 0,
+            locked: false,
+            retryAfter: 0
+        }
+        const botRecordId = crypto.randomUUID()
+        botRecords[botRecordId] = botRecord
+    })
+
+    Object.keys(botRecords).map(_setupBot)
+
+    queueTimeout = setInterval(_processQueue, 1000)
+}
+
+const _downloadAsBuffer = async (url: string, attempt = 1): Promise<Buffer | null> => {
+    try {
+        const response = await axios.get(url, { responseType: 'arraybuffer' })
+        return Buffer.from(response.data, 'binary')
+    } catch (error) {
+        const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
+        const isGetAddrInfoError = (error as AxiosError).toString().includes('getaddrinfo')
+
+        if ((error as AxiosError).status === 404) {
+            logger.error(`404 for image URL: ${url}`)
+            return null
+        } else if (isAggregateError || isGetAddrInfoError) {
+            const message = `${
+                isAggregateError ? 'AggregateError' : 'getaddrinfo error'
+            } for image URL: ${url}`
+
+            if (attempt <= 5) {
+                const waitTime = 2000
+                logger.warn(
+                    `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${
+                        attempt + 1
+                    }...`
+                )
+                await Utils.sleep(waitTime)
+
+                return _downloadAsBuffer(url, attempt + 1)
+            } else {
+                logger.error(`${message}. It was last attempt.`)
+                throw error
+            }
+        }
+        throw error
+    }
+}
+
+const _prepareMediaItems = async (imageUrls: string[]) => {
+    const buffers = (await Promise.all(imageUrls.map(_downloadAsBuffer))).filter((item) => item)
+    const media = []
+    for (const buffer of buffers) {
+        media.push({
+            type: 'photo',
+            media: {
+                source: buffer
+            } as InputFile
+        } as InputMediaPhoto)
+    }
+
+    return media
+}
+
+async function postMediaGroup(
+    bot: Telegraf,
+    imageUrls: string[],
+    message?: string,
+    buttons?: InlineKeyboardButton[],
+    options?: {
+        throwError?: boolean
+    }
+) {
+    if (!TELEGRAM_CHANNEL_ID) {
+        throw new Error('No TELEGRAM_CHANNEL_ID specified')
+    }
+
+    try {
+        if (!imageUrls.length) {
+            if (message) {
+                await _postMessage(bot, message, buttons)
+            }
+
+            return
+        }
+
+        const mediaGroup: InputMediaPhoto[] = await _prepareMediaItems(imageUrls)
+
+        if (!mediaGroup.length) {
+            if (message) {
+                await _postMessage(bot, message, buttons)
+            }
+
+            return
+        }
+
+        if (message) {
+            mediaGroup[0].caption = message
+            mediaGroup[0].parse_mode = 'Markdown'
+        }
+
+        await bot.telegram.sendMediaGroup(TELEGRAM_CHANNEL_ID, mediaGroup)
+    } catch (error) {
+        if (options?.throwError) {
+            throw error
+        } else {
+            logger.error(error)
+        }
+    }
+}
+
+async function _postMessage(bot: Telegraf, message: string, buttons: InlineKeyboardButton[] = []) {
+    if (!TELEGRAM_CHANNEL_ID) {
+        throw new Error('No TELEGRAM_CHANNEL_ID specified')
+    }
+
+    await bot.telegram.sendMessage(TELEGRAM_CHANNEL_ID, message, {
+        parse_mode: 'Markdown',
+        reply_markup: {
+            inline_keyboard: [buttons]
+        }
+    })
+}
+
+async function _setupBot(botId: string) {
+    const bot = botRecords[botId].bot
+
+    bot.on('text', async (ctx) => {
+        const message = ctx.message.text
+
+        if (message === 'parse') {
+            ctx.reply('Parsing...')
+            websitesService.parseWebsites()
+        } else if (message.startsWith('parse')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            const enabled = jsonService.getWebsiteDetails(WEBSITES[websiteLabel]).enabled
+            if (enabled) {
+                websitesService.parseWebsite(WEBSITES[websiteLabel])
+            } else {
+                ctx.reply(`${websiteLabel} website parsing is disabled. Enable first`)
+            }
+        } else if (message === 'stop_cron') {
+            cronService.stopCron()
+            await ctx.reply('Cron stopped')
+        } else if (message === 'start_cron') {
+            cronService.init()
+            await ctx.reply('Cron started')
+        } else if (message.startsWith('set_date')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            if (websiteLabel) {
+                let date = splitted[2]
+                if (!date.endsWith('Z')) {
+                    date = new Date(date).toISOString()
+                }
+                jsonService.setLastDatePickedForWebsite(WEBSITES[websiteLabel], date)
+
+                await ctx.reply('Last event parsed date successfully updated for all websites.')
+            } else {
+                await ctx.reply('Missing website label')
+            }
+        } else if (message.startsWith('get_status')) {
+            const websites = jsonService.getData().websites
+
+            const [totalEventsCount, notPostedEventsCount, erroredEventsCount] = await Promise.all([
+                eventsService.getCountOfEvents(),
+                eventsService.getCountOfNotPostedEvents(),
+                eventsService.getCountOfErroredEvents()
+            ])
+            const postedEventsCount = totalEventsCount - (notPostedEventsCount + erroredEventsCount)
+
+            let message = `Cron ${cronService.isActive() ? 'active' : 'inactive'}.\n`
+            message += `Count of bots: ${Object.keys(botRecords).length}.\n`
+            message += `\nBots:\n${Object.values(botRecords)
+                .map(
+                    (botRecord) =>
+                        `${
+                            botRecord.locked
+                                ? `❌ ${botRecord.bot.botInfo?.first_name}. ${
+                                      botRecord.retryAfter
+                                          ? `Retry After ${botRecord.retryAfter.toFixed(2)}s`
+                                          : ''
+                                  }`
+                                : `✅ ${botRecord.bot.botInfo?.first_name}`
+                        }`
+                )
+                .join('\n')}`
+
+            message += '\n\nWebsites:'
+
+            let url: WEBSITES
+            for (url in websites) {
+                message += `\n${websites[url].enabled ? '✅' : '❌'} ${Utils.getEnumKeyByValue(
+                    WEBSITES,
+                    url
+                )}: ${websites[url].lastDatePicked} (${WEBSITES_API[url].dateType})${
+                    websites[url].maxEventsPerSession
+                        ? ` ${websites[url].maxEventsPerSession} events per session`
+                        : ''
+                }`
+            }
+
+            message += `\n\nPosted events: ${postedEventsCount}`
+            message += `\n\nNot posted events: ${notPostedEventsCount}`
+            message += `\nErrored events: ${erroredEventsCount}`
+
+            const messagesInQueue = _getTotalMessagesOnQueue()
+            message += `\nMessages on queue: ${messagesInQueue}`
+
+            await ctx.reply(message)
+        } else if (message === 'ping') {
+            await ctx.reply("I'm alive")
+        } else if (message === 'enable_all_websites') {
+            const data = jsonService.getData()
+            for (const key in data.websites) {
+                data.websites[key as WEBSITES].enabled = true
+            }
+            jsonService.saveData(data)
+            await ctx.reply('Updated')
+        } else if (message === 'disable_all_websites') {
+            const data = jsonService.getData()
+            for (const key in data.websites) {
+                data.websites[key as WEBSITES].enabled = false
+            }
+            jsonService.saveData(data)
+            await ctx.reply('Updated')
+        } else if (message.startsWith('enable_website')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            if (websiteLabel) {
+                jsonService.setWebsiteEnabled(WEBSITES[websiteLabel], true)
+                await ctx.reply('Updated')
+            } else {
+                await ctx.reply('Missing website label')
+            }
+        } else if (message.startsWith('disable_website')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            if (websiteLabel) {
+                jsonService.setWebsiteEnabled(WEBSITES[websiteLabel], false)
+                await ctx.reply('Updated')
+            } else {
+                await ctx.reply('Missing website label')
+            }
+        } else if (message === 'process_unposted') {
+            const messagesQueueRecords = await _pushNotPostedEventsToQueue()
+            await ctx.reply(`Queued ${messagesQueueRecords.length}`)
+        } else if (message.startsWith('delete_spam_events')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            const eventUrl = splitted[2]
+            const deletedCount = await eventsService.deleteSpamEventsByUrl(
+                WEBSITES[websiteLabel],
+                eventUrl
+            )
+            await ctx.reply(`Deleted ${deletedCount} events.`)
+        } else if (message.startsWith('count_spam_events_by_url')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            const eventUrl = splitted[2]
+            const count = await eventsService.getCountOfSpamEventsByUrl(
+                WEBSITES[websiteLabel],
+                eventUrl
+            )
+            await ctx.reply(`${count} spam events by URL.`)
+        } else if (message.startsWith('count_spam_events')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            const count = await eventsService.getCountOfSpamEvents(WEBSITES[websiteLabel])
+            await ctx.reply(`${count} spam events.`)
+        } else if (message.startsWith('set_cookies')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            const cookies = splitted.slice(2).join(' ')
+            if (websiteLabel && cookies) {
+                const websiteDetails = jsonService.getWebsiteDetails(WEBSITES[websiteLabel])
+                jsonService.setWebsiteDetails(WEBSITES[websiteLabel], {
+                    ...websiteDetails,
+                    cookies
+                })
+                await ctx.reply(`Cookies updated.`)
+            } else {
+                await ctx.reply('Missing website label or cookies.')
+            }
+        } else if (message.startsWith('clear_cookies')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            if (websiteLabel) {
+                const { cookies, ...websiteDetails } = jsonService.getWebsiteDetails(
+                    WEBSITES[websiteLabel]
+                )
+                jsonService.setWebsiteDetails(WEBSITES[websiteLabel], websiteDetails)
+                await ctx.reply(`Cookies updated.`)
+            } else {
+                await ctx.reply('Missing website label')
+            }
+        } else if (message.startsWith('get_cookies')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            if (websiteLabel) {
+                const cookies = jsonService.getWebsiteDetails(WEBSITES[websiteLabel])?.cookies
+                await ctx.reply(cookies ? `Cookies: "${cookies}".` : 'Cookies not set.')
+            } else {
+                await ctx.reply('Missing website label')
+            }
+        }
+    })
+
+    process.once('SIGINT', () => bot.stop('SIGINT'))
+    process.once('SIGTERM', () => bot.stop('SIGTERM'))
+
+    await bot
+        .launch(() =>
+            logger.info(
+                `Telegram bot successfully started, username=${bot.botInfo?.username} id=${botId}`
+            )
+        )
+        .catch((error) => logger.error('Error starting telegram bot:', error))
+}
+
+async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) {
+    const bot = botRecords[botId].bot
+
+    const secondsPerChunk = 60
+    const chunkSize = 20
+
+    const messageChunks = Utils.chunkArray(messages, chunkSize)
+
+    logger.info(
+        `Sending Telegram messages in a bulk. Prepared ${messageChunks.length} chunk${
+            messageChunks.length !== 1 ? 's' : ''
+        } from ${messages.length} messages, bot id=${botId}`
+    )
+
+    for (const chunk of messageChunks) {
+        const startTime = Date.now()
+
+        for (const messagesQueueRecord of chunk) {
+            const message = messagesQueueRecord.message
+
+            try {
+                await telegramService.postMediaGroup(
+                    bot,
+                    message.imageUrl ? [message.imageUrl] : [],
+                    message.text,
+                    undefined,
+                    {
+                        throwError: true
+                    }
+                )
+                eventsService.setEventPostedAt(
+                    messagesQueueRecord.mappedEvent.websiteBaseUrl,
+                    messagesQueueRecord.mappedEvent.sourceEventId,
+                    Date.now()
+                )
+
+                await Utils.sleep(2500)
+            } catch (error) {
+                // Combine the left part of the current chunk and all next chunks into one array
+                const remainingMessagesQueueRecords = chunk
+                    .slice(chunk.indexOf(messagesQueueRecord))
+                    .concat(...messageChunks.slice(messageChunks.indexOf(chunk) + 1))
+
+                const endTime = Date.now()
+                const elapsedSeconds = (endTime - startTime) / 1000
+                const remainingSeconds =
+                    (secondsPerChunk / chunkSize) * (chunk.indexOf(messagesQueueRecord) + 1) -
+                    elapsedSeconds
+
+                const retry = async (
+                    retryAfter: number,
+                    remainingMessagesQueueRecords: IMessageQueueRecord[]
+                ) => {
+                    botRecords[botId].retryAfter = retryAfter
+                    await Utils.sleep(retryAfter * 1000)
+                    botRecords[botId].retryAfter = 0
+
+                    logger.info('Retrying now...')
+
+                    await postMessagesBulk(botId, remainingMessagesQueueRecords)
+                }
+
+                const showWarnLog = (
+                    status: number | string,
+                    remainingMessagesLength: number,
+                    retryAfter: number,
+                    error?: TelegramError
+                ) => {
+                    if (error) {
+                        logger.error(error)
+                    }
+                    logger.warn(
+                        `Got ${status} error from Telegram API for ${
+                            messages.length - remainingMessagesLength
+                        }/${messages.length}. Retrying after ${retryAfter.toFixed(2)} s...`
+                    )
+                }
+
+                if ((error as TelegramError)?.response?.error_code === 429) {
+                    const retryAfter =
+                        (error as TelegramError).response.parameters?.retry_after ||
+                        remainingSeconds
+
+                    showWarnLog(429, remainingMessagesQueueRecords.length, retryAfter)
+
+                    await retry(retryAfter, remainingMessagesQueueRecords)
+                } else if (
+                    (error as TelegramError)?.response?.error_code === 400 &&
+                    ['PHOTO_INVALID_DIMENSIONS', 'IMAGE_PROCESS_FAILED', 'PHOTO_EXT_INVALID'].find(
+                        (errorType) => (error as TelegramError).description?.includes(errorType)
+                    )
+                ) {
+                    remainingMessagesQueueRecords[0].message.imageUrl = null
+                    const retryAfter =
+                        (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
+
+                    showWarnLog(
+                        400,
+                        remainingMessagesQueueRecords.length,
+                        retryAfter,
+                        error as TelegramError
+                    )
+
+                    await retry(retryAfter, remainingMessagesQueueRecords)
+                } else if ((error as any).toString().includes('/sendMediaGroup failed')) {
+                    const retryAfter =
+                        (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
+
+                    showWarnLog(
+                        'TIMEOUT',
+                        remainingMessagesQueueRecords.length,
+                        retryAfter,
+                        error as TelegramError
+                    )
+
+                    await retry(retryAfter, remainingMessagesQueueRecords)
+                } else if (error) {
+                    logger.error(error)
+
+                    eventsService.setEventError(
+                        messagesQueueRecord.mappedEvent.websiteBaseUrl,
+                        messagesQueueRecord.mappedEvent.sourceEventId,
+                        error?.toString() || 'unknown error'
+                    )
+                }
+            } finally {
+                _decrementBotQueuedMessages(botId)
+            }
+        }
+
+        const i = messageChunks.indexOf(chunk)
+
+        const endTime = Date.now()
+        const elapsedSeconds = (endTime - startTime) / 1000
+        let remainingSeconds = (secondsPerChunk / chunkSize) * (i + 1) - elapsedSeconds
+
+        logger.info(
+            `Chunk ${i + 1}/${messageChunks.length} processed. ${elapsedSeconds.toFixed(
+                2
+            )} s elapsed`
+        )
+
+        if (i === messageChunks.length - 1) {
+            if (remainingSeconds > 0) {
+                logger.info(
+                    `Waiting for ${remainingSeconds.toFixed(2)} s before bot unlock, id=${botId}`
+                )
+                await Utils.sleep(remainingSeconds * 1000)
+                logger.info(`Bot unlocked, id=${botId}`)
+            }
+
+            continue
+        }
+
+        if (remainingSeconds > 0) {
+            logger.info(`Waiting for ${remainingSeconds.toFixed(2)} s before next chunk processing`)
+            await Utils.sleep(remainingSeconds * 1000)
+            logger.info('Next chunk processing now...')
+        }
+    }
+}
+
+function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
+    if (!messagesQueueRecords.length) {
+        return
+    }
+
+    messagesQueue.push(...messagesQueueRecords)
+    logger.debug(`Queued ${messagesQueueRecords.length} messages`)
+}
+
+let i = 0
+async function _processQueue() {
+    i++
+    const botIds = Object.keys(botRecords)
+
+    if (i % 30 === 0) {
+        logger.info(`Processing queue. ${messagesQueue.length} messages on queue`)
+    }
+
+    if (!botIds.length || !messagesQueue.length) {
+        return
+    }
+
+    for (const botId of botIds) {
+        const botRecord = botRecords[botId]
+
+        if (botRecord.queuedMessages === 0 && !botRecord.locked) {
+            const messagesToSend = messagesQueue.splice(
+                0,
+                RATE_LIMITS.BOT_SEND_MESSAGES_TO_CHANNEL_PER_MINUTE_LIMIT
+            )
+            if (messagesToSend.length > 0) {
+                botRecord.queuedMessages += messagesToSend.length
+                botRecord.locked = true
+                postMessagesBulk(botId, messagesToSend).finally(() => (botRecord.locked = false))
+            }
+        }
+    }
+}
+
+function _decrementBotQueuedMessages(botId: string) {
+    if (botRecords[botId].queuedMessages > 0) {
+        botRecords[botId].queuedMessages--
+    }
+}
+
+function stopQueue() {
+    if (queueTimeout) {
+        clearInterval(queueTimeout)
+    }
+}
+
+function _getTotalMessagesOnQueue() {
+    return (
+        messagesQueue.length +
+        Object.values(botRecords).reduce((acc, curr) => acc + curr.queuedMessages, 0)
+    )
+}
+
+async function _pushNotPostedEventsToQueue() {
+    const eventRecords = await eventsService.getNotPostedEvents()
+    const messagesQueueRecords = eventRecords.map((eventRecord) => ({
+        message: Utils.convertMappedEventToTelegramMessage(eventRecord.event),
+        mappedEvent: eventRecord.event
+    }))
+    telegramService.addMessagesToQueue(messagesQueueRecords)
+
+    return messagesQueueRecords
+}
+
+export const telegramService = {
+    init,
+    postMediaGroup,
+    postMessagesBulk,
+    addMessagesToQueue,
+    stopQueue
+}

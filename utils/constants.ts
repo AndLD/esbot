@@ -1,0 +1,269 @@
+import fs from 'fs'
+import path from 'path'
+import { getLogger } from './logger'
+
+const logger = getLogger('utils/constants')
+
+export const startTimestamp = Date.now()
+
+export const environment = process.env.NODE_ENV || 'development'
+export const isProduction = environment === 'production'
+
+export const JSON_FILENAME = 'data.json'
+
+export const staticDir = path.join(__dirname, '..', 'static')
+export const jsonFilePath = path.join(staticDir, JSON_FILENAME)
+
+export enum DATE_TYPE {
+    ANNOUNCED_DATE = 'announced_date',
+    LISTING_DATE = 'listing_date'
+}
+
+export enum WEBSITES {
+    RA = 'https://ra.co',
+    DICE = 'https://dice.fm',
+    TICKETMASTER = 'https://www.ticketmaster.com',
+    AXS = 'https://www.axs.com',
+    EVENTBRITE = 'https://www.eventbrite.com',
+    ALLEVENTS = 'https://allevents.in',
+    TODAYTIX = 'https://www.todaytix.com',
+    STUBHUB = 'https://www.stubhub.com',
+    LIVENATION = 'https://www.livenation.com',
+    SEATGEEK = 'https://seatgeek.com',
+    VIVIDSEATS = 'https://www.vividseats.com'
+}
+
+const TICKETMASTER_API_KEYS = process.env.TICKETMASTER_API_KEYS
+if (!TICKETMASTER_API_KEYS) {
+    logger.warn('TICKETMASTER parsing not available. TICKETMASTER_API_KEYS env var is not set.')
+}
+
+type WebsiteApiDetails = {
+    apiBaseUrl: string
+    dateType: DATE_TYPE
+    apiKeys?: string[]
+    pageSize: number
+    defaultMaxEventsPerSession: number
+    proxyUrl?: string
+}
+
+const proxyUrl = process.env.PROXY_URL
+
+export const WEBSITES_API: Record<WEBSITES, WebsiteApiDetails> = {
+    [WEBSITES.RA]: {
+        apiBaseUrl: WEBSITES.RA,
+        dateType: DATE_TYPE.ANNOUNCED_DATE,
+        // Max is 100
+        pageSize: 100,
+        defaultMaxEventsPerSession: 0
+    },
+    [WEBSITES.DICE]: {
+        apiBaseUrl: 'https://api.dice.fm',
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is any
+        pageSize: 200,
+        defaultMaxEventsPerSession: 0
+    },
+    [WEBSITES.TICKETMASTER]: {
+        apiBaseUrl: 'https://app.ticketmaster.com',
+        dateType: DATE_TYPE.LISTING_DATE,
+        apiKeys: TICKETMASTER_API_KEYS?.split(',') || [],
+        // Max is 200
+        pageSize: 200,
+        defaultMaxEventsPerSession: 50 // Due to average speed is 1 event per 1 minute
+    },
+    [WEBSITES.AXS]: {
+        apiBaseUrl: 'https://unifiedapisearch.discovery-prod.axs.com',
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is 100
+        pageSize: 100,
+        defaultMaxEventsPerSession: 0,
+        proxyUrl
+    },
+    [WEBSITES.EVENTBRITE]: {
+        apiBaseUrl: WEBSITES.EVENTBRITE,
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is 50
+        pageSize: 50,
+        defaultMaxEventsPerSession: 0
+    },
+    [WEBSITES.ALLEVENTS]: {
+        apiBaseUrl: WEBSITES.ALLEVENTS,
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is any
+        pageSize: 200,
+        defaultMaxEventsPerSession: 0
+    },
+    [WEBSITES.TODAYTIX]: {
+        apiBaseUrl: 'https://content-service.todaytix.com',
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is ?
+        pageSize: 54,
+        defaultMaxEventsPerSession: 0
+    },
+    [WEBSITES.STUBHUB]: {
+        apiBaseUrl: WEBSITES.STUBHUB,
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is any
+        pageSize: 200,
+        defaultMaxEventsPerSession: 0
+    },
+    [WEBSITES.LIVENATION]: {
+        apiBaseUrl: 'https://api.livenation.com',
+        dateType: DATE_TYPE.ANNOUNCED_DATE,
+        // Max is ?
+        pageSize: 100, // Due to processed 30 events in 1 hour
+        defaultMaxEventsPerSession: 28
+    },
+    [WEBSITES.SEATGEEK]: {
+        apiBaseUrl: WEBSITES.SEATGEEK,
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is 100
+        pageSize: 100,
+        defaultMaxEventsPerSession: 0
+    },
+    [WEBSITES.VIVIDSEATS]: {
+        apiBaseUrl: WEBSITES.VIVIDSEATS,
+        dateType: DATE_TYPE.LISTING_DATE,
+        // Max is ?
+        pageSize: 200,
+        defaultMaxEventsPerSession: 0
+    }
+}
+
+export const IS_MAX_EVENTS_PER_SESSION_STRICT = true
+
+// TODO: Fix mocking
+export const IS_MOCK = false
+
+export const TELEGRAM_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID
+
+export enum COLLECTION {
+    EVENTS = 'events'
+}
+
+export const DEFAULT_MAX_EVENTS_PER_SESSION = 0
+
+export const MAX_MESSAGE_CAPTION_SIZE = 2000
+
+export const EVENT_STATUSES_TO_SKIP = ['postponed', 'cancelled', 'canceled']
+
+export const COUNTIES = {
+    LOS_ANGELES: [
+        'Agoura Hills',
+        'Alhambra',
+        'Arcadia',
+        'Artesia',
+        'Avalon',
+        'Azusa',
+        'Baldwin Park',
+        'Bell',
+        'Bell Gardens',
+        'Bellflower',
+        'Beverly Hills',
+        'Bradbury',
+        'Burbank',
+        'Calabasas',
+        'Carson',
+        'Cerritos',
+        'Claremont',
+        'Commerce',
+        'Compton',
+        'Covina',
+        'Cudahy',
+        'Culver City',
+        'Diamond Bar',
+        'Downey',
+        'Duarte',
+        'El Monte',
+        'El Segundo',
+        'Gardena',
+        'Glendale',
+        'Glendora',
+        'Hawaiian Gardens',
+        'Hawthorne',
+        'Hermosa Beach',
+        'Hidden Hills',
+        'Huntington Park',
+        'Industry',
+        'Inglewood',
+        'Irwindale',
+        'La Cañada Flintridge',
+        'La Habra Heights',
+        'La Mirada',
+        'La Puente',
+        'La Verne',
+        'Lakewood',
+        'Lancaster',
+        'Lawndale',
+        'Lomita',
+        'Long Beach',
+        'Los Angeles',
+        'Lynwood',
+        'Malibu',
+        'Manhattan Beach',
+        'Maywood',
+        'Monrovia',
+        'Montebello',
+        'Monterey Park',
+        'Norwalk',
+        'Palmdale',
+        'Palos Verdes Estates',
+        'Paramount',
+        'Pasadena',
+        'Pico Rivera',
+        'Pomona',
+        'Rancho Palos Verdes',
+        'Redondo Beach',
+        'Rolling Hills',
+        'Rolling Hills Estates',
+        'Rosemead',
+        'San Dimas',
+        'San Fernando',
+        'San Gabriel',
+        'San Marino',
+        'Santa Clarita',
+        'Santa Fe Springs',
+        'Santa Monica',
+        'Sierra Madre',
+        'Signal Hill',
+        'South El Monte',
+        'South Gate',
+        'South Pasadena',
+        'Temple City',
+        'Torrance',
+        'Vernon',
+        'Walnut',
+        'West Covina',
+        'West Hollywood',
+        'Westlake Village',
+        'Whittier'
+    ]
+}
+
+export const BLACKLIST_KEYWORDS = ['parking']
+
+export const SPORT_GAME_NAMES = [
+    'soccer',
+    'basketball',
+    'baseball',
+    'football',
+    'tennis',
+    'hockey',
+    'golf',
+    'cricket',
+    'rugby',
+    'volleyball',
+    'badminton',
+    'table tennis',
+    'swimming',
+    'boxing',
+    'wrestling',
+    'mma',
+    'cycling',
+    'track and field',
+    'skiing',
+    'snowboarding'
+]
+
+export const cert = fs.existsSync('./cert/cert.pem') ? fs.readFileSync('./cert/cert.pem') : null

@@ -1,0 +1,38 @@
+{
+    "name": "es-bot",
+    "version": "1.0.0",
+    "description": "",
+    "main": "ts-built/index.js",
+    "scripts": {
+        "pm2": "pm2 startOrRestart ecosystem.config.json",
+        "pm2-staging": "pm2 startOrRestart ecosystem.config.json --env staging",
+        "prod": "node ts-built/index",
+        "dev": "nodemon index.ts",
+        "build": "tsc && cpx \"src/cert/*.pem\" ts-built/cert"
+    },
+    "license": "ISC",
+    "devDependencies": {
+        "cpx": "^1.5.0",
+        "nodemon": "^2.0.19",
+        "ts-node": "^10.9.1",
+        "typescript": "^4.7.4"
+    },
+    "dependencies": {
+        "@apollo/client": "^3.13.1",
+        "@types/lodash": "^4.17.16",
+        "axios": "^1.7.2",
+        "cron": "^3.1.7",
+        "cross-fetch": "^4.1.0",
+        "currency-symbol-map": "^5.1.0",
+        "dotenv": "^16.0.1",
+        "lodash": "^4.17.21",
+        "log4js": "^6.6.1",
+        "moment": "^2.30.1",
+        "moment-timezone": "^0.5.47",
+        "mongodb": "^6.14.2",
+        "node-html-parser": "^7.0.1",
+        "puppeteer": "^24.4.0",
+        "puppeteer-real-browser": "^1.4.2",
+        "telegraf": "^4.16.3"
+    }
+}

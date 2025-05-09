@@ -1,0 +1,319 @@
+import { ObjectId } from 'mongodb'
+import { COLLECTION, WEBSITES } from '../utils/constants'
+import { IMappedEvent, IMappedEventRecord } from '../utils/interfaces/events'
+import { getLogger } from '../utils/logger'
+import { dbService } from './db'
+
+const logger = getLogger('service/events')
+
+async function getEventsByWebsiteAndId(
+    websiteUrl: WEBSITES,
+    sourceEventIds: string[]
+): Promise<IMappedEventRecord[]> {
+    try {
+        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            'event.websiteBaseUrl': websiteUrl,
+            'event.sourceEventId': { $in: sourceEventIds }
+        })
+    } catch (error: any) {
+        throw new Error(`Failed to get events by website and ID: ${error.message}`)
+    }
+}
+
+async function addEventsBatch(events: IMappedEvent[]) {
+    try {
+        return await dbService.addDocsBatch<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            events.map((event) => ({ event, createdAt: Date.now() }))
+        )
+    } catch (error: any) {
+        throw new Error(`Failed to add events batch: ${error.message}`)
+    }
+}
+
+async function setEventFieldValue(
+    websiteUrl: WEBSITES,
+    sourceEventId: string,
+    fieldName: string,
+    fieldValue: any
+) {
+    try {
+        const result = await dbService.updateDocByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                'event.websiteBaseUrl': websiteUrl,
+                'event.sourceEventId': sourceEventId
+            },
+            { $set: { [fieldName]: fieldValue } }
+        )
+        if (result.modifiedCount === 0) {
+            throw new Error('No documents were updated')
+        }
+        return result
+    } catch (error: any) {
+        throw new Error(`Failed to set event ${fieldName} value: ${error.message}`)
+    }
+}
+
+async function setEventPostedAt(websiteUrl: WEBSITES, sourceEventId: string, postedAt: number) {
+    return setEventFieldValue(websiteUrl, sourceEventId, 'postedAt', postedAt)
+}
+
+async function setEventError(websiteUrl: WEBSITES, sourceEventId: string, error: string) {
+    return setEventFieldValue(websiteUrl, sourceEventId, 'error', error)
+}
+
+async function getCountOfEvents(websiteUrl?: WEBSITES) {
+    try {
+        const count = await dbService.getDocsCountByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            websiteUrl ? { 'event.websiteBaseUrl': websiteUrl } : {}
+        )
+        return count
+    } catch (error: any) {
+        logger.error(`Failed to get count of events: ${error.message}`)
+        return 0
+    }
+}
+
+async function getCountOfNotPostedEvents() {
+    try {
+        const count = await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            postedAt: { $exists: false },
+            error: { $exists: false }
+        })
+        return count
+    } catch (error: any) {
+        logger.error(`Failed to get count of not posted events: ${error.message}`)
+        return 0
+    }
+}
+
+async function getCountOfErroredEvents() {
+    try {
+        const count = await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            postedAt: { $exists: false },
+            error: { $exists: true }
+        })
+        return count
+    } catch (error: any) {
+        logger.error(`Failed to get count of errored events: ${error.message}`)
+        return 0
+    }
+}
+
+async function getNotPostedEvents() {
+    try {
+        const events = await dbService.getDocsByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                postedAt: { $exists: false },
+                error: { $exists: false }
+            },
+            {
+                sort: { createdAt: 1 }
+            }
+        )
+        return events
+    } catch (error: any) {
+        logger.error(`Failed to get not posted events: ${error.message}`)
+        return []
+    }
+}
+
+// Date is "YYYY-MM-DD"
+async function getCountEventsByFilters(
+    websiteUrl: WEBSITES,
+    filters: {
+        eventUrlRegex?: string
+        eventUrl?: string
+        startDate?: string
+        localStartDate?: string
+    }
+) {
+    try {
+        const _filters: any = {
+            'event.websiteBaseUrl': websiteUrl
+        }
+
+        if (filters.eventUrl) {
+            _filters['event.eventUrl'] = filters.eventUrl
+        }
+        if (filters.eventUrlRegex) {
+            _filters['event.eventUrl'] = filters.eventUrlRegex
+        }
+        if (filters.localStartDate) {
+            _filters['event.localStartDate'] = { $regex: `^${filters.localStartDate}` }
+        } else if (filters.startDate) {
+            _filters['event.startDate'] = { $regex: `^${filters.startDate}` }
+        }
+
+        return await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, _filters)
+    } catch (error: any) {
+        logger.error(`Failed to get count of events by URL and date: ${error.message}`)
+        return 0
+    }
+}
+
+async function _getSpamEventIds(
+    websiteUrl: WEBSITES,
+    getEventUrlRegex?: (event: IMappedEvent) => string
+): Promise<ObjectId[]> {
+    const eventRecords = await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+        'event.websiteBaseUrl': websiteUrl
+    })
+
+    const spamEventIds = []
+    const spamEventIdsObj: Record<string, string[]> = {}
+
+    for (const eventI of eventRecords) {
+        const eventUrlKey = getEventUrlRegex
+            ? getEventUrlRegex(eventI.event)
+            : eventI.event.eventUrl
+
+        if (!eventUrlKey) {
+            continue
+        }
+
+        const matchedEventRecords = []
+
+        for (const eventJ of eventRecords) {
+            if (
+                eventJ.event.sourceEventId !== eventI.event.sourceEventId &&
+                (getEventUrlRegex
+                    ? eventJ.event.eventUrl && new RegExp(eventUrlKey).test(eventJ.event.eventUrl)
+                    : eventUrlKey === eventJ.event.eventUrl)
+            ) {
+                matchedEventRecords.push(eventJ)
+            }
+        }
+
+        const _spamEventIds = await _getSpamEventIdsByUrl({ events: matchedEventRecords })
+
+        if (_spamEventIds.length) {
+            spamEventIds.push(..._spamEventIds)
+            spamEventIdsObj[eventUrlKey] = _spamEventIds.map((objectId) => objectId.toString())
+        }
+    }
+
+    logger.info('Spam event IDs per event URL:', spamEventIdsObj)
+
+    return spamEventIds
+}
+
+async function _getSpamEventIdsByUrl({
+    websiteUrl,
+    filters,
+    events
+}: {
+    websiteUrl?: WEBSITES
+    filters?: { eventUrl?: string; eventUrlRegex?: string }
+    events?: IMappedEventRecord[]
+}): Promise<ObjectId[]> {
+    try {
+        let _events: IMappedEventRecord[] = events || []
+
+        if (!events && filters) {
+            const _filters: any = {
+                'event.websiteBaseUrl': websiteUrl
+            }
+
+            if (filters.eventUrlRegex) {
+                _filters['event.eventUrl'] = { $regex: filters.eventUrlRegex }
+            }
+            if (filters.eventUrl) {
+                _filters['event.eventUrl'] = filters.eventUrl
+            }
+
+            // Step 1: Find all events that match the given websiteUrl and eventUrl
+            events = await dbService.getDocsByFilter<IMappedEventRecord>(
+                COLLECTION.EVENTS,
+                _filters
+            )
+        }
+
+        if (_events.length <= 1) {
+            // If there are 0 or 1 events, nothing to delete
+            return []
+        }
+
+        // Step 2: Group events by their date (ignoring the time)
+        const eventsByDate: { [date: string]: IMappedEventRecord[] } = {}
+        _events.forEach((event) => {
+            const date = (event.event.localStartDate || event.event.startDate).split('T')[0] // Extract the date part (YYYY-MM-DD)
+            if (!eventsByDate[date]) {
+                eventsByDate[date] = []
+            }
+            eventsByDate[date].push(event)
+        })
+
+        // Step 3: For each group, keep the first event and delete the rest
+        const spamEventIds = []
+        for (const date in eventsByDate) {
+            const eventsOnDate = eventsByDate[date]
+            if (eventsOnDate.length > 1) {
+                // Sort the events by their startDate
+                eventsOnDate.sort(
+                    (a, b) =>
+                        new Date(a.event.localStartDate || a.event.startDate).getTime() -
+                        new Date(b.event.localStartDate || b.event.startDate).getTime()
+                )
+                // Keep the first event and delete the rest
+                spamEventIds.push(...eventsOnDate.slice(1).map((event) => event._id))
+            }
+        }
+
+        return spamEventIds
+    } catch (error: any) {
+        throw new Error(`Failed to get spam event IDs with error: ${error.message}`)
+    }
+}
+
+async function getCountOfSpamEvents(websiteUrl: WEBSITES) {
+    const getEventUrlRegexFns: Partial<Record<WEBSITES, (event: IMappedEvent) => string>> = {
+        [WEBSITES.VIVIDSEATS]: (event: IMappedEvent) =>
+            `^${event
+                .eventUrl!.split('/production')[0]
+                .split(websiteUrl)
+                .find((item) => item)}`
+    }
+
+    const spamEventIds = await _getSpamEventIds(websiteUrl, getEventUrlRegexFns[websiteUrl])
+    return spamEventIds.length
+}
+
+async function getCountOfSpamEventsByUrl(websiteUrl: WEBSITES, eventUrl: string): Promise<number> {
+    const spamEventIds = await _getSpamEventIdsByUrl({ websiteUrl, filters: { eventUrl } })
+    return spamEventIds.length
+}
+
+async function deleteSpamEventsByUrl(websiteUrl: WEBSITES, eventUrl: string): Promise<number> {
+    try {
+        const spamEventIds = await _getSpamEventIdsByUrl({ websiteUrl, filters: { eventUrl } })
+
+        const deleteResult = await dbService.deleteDocsByIds(COLLECTION.EVENTS, spamEventIds)
+        const totalDeletedCount = deleteResult.deletedCount
+
+        logger.info(`Deleted ${totalDeletedCount} spam events.`)
+
+        return totalDeletedCount
+    } catch (error: any) {
+        logger.error(`Failed to delete spam events with error: ${error.message}`)
+        return 0
+    }
+}
+
+export const eventsService = {
+    getEventsByWebsiteAndId,
+    addEventsBatch,
+    setEventPostedAt,
+    getCountOfEvents,
+    getCountOfNotPostedEvents,
+    getCountOfErroredEvents,
+    getNotPostedEvents,
+    setEventError,
+    getCountEventsByFilters,
+    deleteSpamEventsByUrl,
+    getCountOfSpamEventsByUrl,
+    getCountOfSpamEvents
+}
