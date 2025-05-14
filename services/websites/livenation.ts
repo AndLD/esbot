@@ -9,7 +9,12 @@ import {
     IEvent,
     IFacetsApiResponse
 } from '../../utils/interfaces/websites/livenation'
-import { IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
+import {
+    IMappedArtist,
+    IMappedCost,
+    IMappedEvent,
+    IMappedLineupItem
+} from '../../utils/interfaces/events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import axios, { AxiosError } from 'axios'
@@ -284,6 +289,28 @@ function getEventStartDate(event: IEvent) {
 }
 
 function mapEvent(event: IEvent): IMappedEvent {
+    const artists: IMappedArtist[] =
+        event.artists?.map((artist) => ({
+            id: artist.tm_id || artist.ln_id,
+            name: artist.name,
+            artistUrl:
+                event.url.includes('ticketmaster') || event.source === 'ticketmaster'
+                    ? `${WEBSITES.TICKETMASTER}/${artist.slug}-tickets/artist/${artist.tm_id}`
+                    : null,
+            urlSafeName: artist.slug
+        })) || []
+    const lineup: IMappedLineupItem[] = artists.map((artist) => {
+        let result: IMappedLineupItem = {
+            name: artist.name
+        }
+
+        if (artist.artistUrl) {
+            result.url = artist.artistUrl
+        }
+
+        return result
+    })
+
     return {
         websiteBaseUrl: WEBSITES.LIVENATION,
         sourceEventId: event.discovery_id,
@@ -310,8 +337,8 @@ function mapEvent(event: IEvent): IMappedEvent {
             id: event.venue.tm_id
         },
         minAge: Utils.parseMinAge(event.name),
-        lineup: null,
-        artists: [],
+        lineup,
+        artists,
         eventUrl: event.url,
         cost: null,
         onsale: event.event_status_code === 'onsale',
@@ -441,6 +468,16 @@ export async function parseLIVENATION(callback?: (messages: ITelegramMessage[]) 
                 links {
                     link
                     platform
+                }
+                artists {
+                    name
+                    images {
+                        fallback
+                        image_url
+                    }
+                    tm_id
+                    slug
+                    ln_id
                 }
                 name
                 presales {

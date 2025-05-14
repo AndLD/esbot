@@ -160,7 +160,7 @@ export const Utils = {
         if (event.lineup) {
             if (typeof event.lineup === 'string') {
                 lineup = `\n💥 *Lineup:*\n${Utils.escapeText(event.lineup)}`
-            } else {
+            } else if (event.lineup.length) {
                 const keywords = (stringifiedCategory || event.tags?.join(','))?.toLowerCase()
                 const sportKeywordsToExclude = ['racing']
 

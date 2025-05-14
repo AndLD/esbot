@@ -4,7 +4,7 @@ import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { IApiResponse, IEvent } from '../../utils/interfaces/websites/allevents'
 import { Utils } from '../../utils/utils'
 import { websiteServiceUtils } from './utils'
-import { IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
+import { IMappedCost, IMappedEvent, IMappedLineupItem } from '../../utils/interfaces/events'
 import { puppeteerService } from '../puppeteer'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { HTMLElement } from 'node-html-parser'
@@ -80,12 +80,49 @@ function parseTagsFromPage(
 
     return tags || null
 }
+function parseLineupFromPage(
+    html: HTMLElement,
+    eventUrl: string,
+    context: QueryContext
+): IMappedLineupItem[] | null {
+    const lineupContainer = html.querySelector('.artist-lineup-container')
+    const lineupItems: IMappedLineupItem[] = []
+
+    if (lineupContainer) {
+        const performers = lineupContainer.querySelectorAll('.performer-lineup')
+        performers.forEach((performer) => {
+            const link = performer.querySelector('a')
+            const name = link?.getAttribute('title')?.trim() || null
+            const url = link?.getAttribute('href')?.trim() || null
+
+            if (name) {
+                let lineupItem: IMappedLineupItem = { name }
+                if (url) {
+                    lineupItem.url = url
+                }
+
+                lineupItems.push(lineupItem)
+            }
+        })
+
+        context.logger.debug(
+            `Parsing ${context.websiteLabel}. Parsed ${performers.length} lineup items. Event URL: ${eventUrl}`
+        )
+    } else {
+        context.logger.debug(
+            `Parsing ${context.websiteLabel}. No lineup parsed. Event URL: ${eventUrl}`
+        )
+    }
+
+    return lineupItems.length ? lineupItems : null
+}
 async function parseAdditionalInfoForEvent(
     event: IMappedEvent,
     context: QueryContext
 ): Promise<{
     cost: IMappedCost | string | null
     tags: string[] | null
+    lineup: IMappedLineupItem[] | null
 }> {
     return await Utils.retry(
         async () => {
@@ -95,8 +132,11 @@ async function parseAdditionalInfoForEvent(
             const tags = !event.tags?.length
                 ? parseTagsFromPage(root, event.eventUrl!, context)
                 : null
+            const lineup = !event.lineup
+                ? parseLineupFromPage(root, event.eventUrl!, context)
+                : null
 
-            return { cost, tags }
+            return { cost, tags, lineup }
         },
         {
             attempts: 3,
@@ -104,7 +144,7 @@ async function parseAdditionalInfoForEvent(
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
             errorMatches: ['ProtocolError'],
-            lastAttemptCb: () => ({ cost: null, tags: null })
+            lastAttemptCb: () => ({ cost: null, tags: null, lineup: null })
         }
     )
 }
@@ -285,18 +325,22 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
                     websiteServiceUtils.parseAdditionalInfo<{
                         cost: IMappedCost | string | null
                         tags: string[] | null
+                        lineup: IMappedLineupItem[] | null
                     }>(
                         mappedEvents,
                         (event) => !event.cost || !event.tags?.length,
                         parseAdditionalInfoForEvent,
                         (event, result) => {
-                            const { cost, tags } = result
+                            const { cost, tags, lineup } = result
 
                             if (cost && !event.cost) {
                                 event.cost = cost
                             }
                             if (tags && !event.tags?.length) {
                                 event.tags = tags
+                            }
+                            if (lineup && !event.lineup) {
+                                event.lineup = lineup
                             }
                         },
                         context,

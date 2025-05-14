@@ -17,6 +17,7 @@ export interface IEvent {
     event_timezone: string
     images: IImage[]
     links: ILink[] | null
+    artists: IArtist[] | null
     name: string
     presales: IPresale[]
     sales_start_date_time: string
@@ -107,4 +108,12 @@ interface IFacetsLink {
 
 interface ITemplatedLink extends IFacetsLink {
     templated: boolean
+}
+
+interface IArtist {
+    name: string
+    images: IImage[]
+    tm_id: string
+    slug: string
+    ln_id: string
 }
