@@ -94,11 +94,17 @@ function parseLineupFromPage(
             const link = performer.querySelector('a')
             const name = link?.getAttribute('title')?.trim() || null
             const url = link?.getAttribute('href')?.trim() || null
+            const category =
+                link?.querySelector('div:nth-child(2) > p:nth-child(2)')?.textContent?.trim() ||
+                null
 
             if (name) {
                 let lineupItem: IMappedLineupItem = { name }
                 if (url) {
                     lineupItem.url = url
+                }
+                if (category) {
+                    lineupItem.categories = [category]
                 }
 
                 lineupItems.push(lineupItem)
@@ -346,7 +352,7 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
                         context,
                         {
                             delayRange: [1000, 7000],
-                            itemsToParse: ['cost', 'tags']
+                            itemsToParse: ['cost', 'tags', 'lineup']
                         }
                     )
             ],

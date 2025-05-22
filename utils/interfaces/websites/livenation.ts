@@ -116,4 +116,5 @@ interface IArtist {
     tm_id: string
     slug: string
     ln_id: string
+    genre: string
 }

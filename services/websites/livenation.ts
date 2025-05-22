@@ -297,7 +297,8 @@ function mapEvent(event: IEvent): IMappedEvent {
                 event.url.includes('ticketmaster') || event.source === 'ticketmaster'
                     ? `${WEBSITES.TICKETMASTER}/${artist.slug}-tickets/artist/${artist.tm_id}`
                     : null,
-            urlSafeName: artist.slug
+            urlSafeName: artist.slug,
+            categories: [artist.genre]
         })) || []
     const lineup: IMappedLineupItem[] = artists.map((artist) => {
         let result: IMappedLineupItem = {
@@ -306,6 +307,9 @@ function mapEvent(event: IEvent): IMappedEvent {
 
         if (artist.artistUrl) {
             result.url = artist.artistUrl
+        }
+        if (artist.categories?.length) {
+            result.categories = artist.categories
         }
 
         return result
@@ -478,6 +482,7 @@ export async function parseLIVENATION(callback?: (messages: ITelegramMessage[]) 
                     tm_id
                     slug
                     ln_id
+                    genre
                 }
                 name
                 presales {

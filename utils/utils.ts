@@ -116,14 +116,14 @@ export const Utils = {
             if (!escapedTags.includes(categoryTag)) {
                 for (const triggers of Object.values(subcategories)) {
                     if (triggers.some((trigger) => escapedTags.includes(trigger))) {
-                        tags.unshift(categoryTag)
+                        escapedTags.unshift(categoryTag)
                         break
                     }
                 }
             }
         }
 
-        return tags
+        return escapedTags
     },
     convertMappedEventToMarkdown(event: IMappedEvent) {
         const sourceTag = `#${Utils.getEnumKeyByValue(WEBSITES, event.websiteBaseUrl)}`
@@ -208,7 +208,7 @@ export const Utils = {
 
                 if (
                     !keywords ||
-                    ['music', 'concert'].find((keyword) => keywords.includes(keyword))
+                    ['concerts', 'music', 'concert'].find((keyword) => keywords.includes(keyword))
                 ) {
                     lineup = `\n💥 *Lineup:*\n${lineupItems}`
                 } else if (
@@ -505,6 +505,7 @@ const CATEGORIES = (() => {
             'Hip-hop': ['hip-hop', 'rap', 'trap', 'old school', 'new school', 'freestyle', 'drill'],
             'R&B': ['rb', 'soul', 'slow jam', 'funk'],
             Alternative: [
+                'alternative',
                 'indie',
                 'indie rock',
                 'indie pop',
@@ -704,3 +705,8 @@ const CATEGORIES = (() => {
     }
     return escapedCategories
 })()
+
+export const SUBCATEGORIES = Object.entries(CATEGORIES).flatMap(([category, subcategories]) => [
+    category,
+    ...Object.keys(subcategories)
+])

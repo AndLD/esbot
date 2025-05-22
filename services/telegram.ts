@@ -10,6 +10,8 @@ import { jsonService } from './json'
 import { IMessageQueueRecord, ITelegramBotRecord } from '../utils/interfaces/telegram'
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
+import { aiService } from './ai'
+import { EVENT_STATUS } from '../utils/interfaces/events'
 
 const logger = getLogger('services/telegram')
 
@@ -239,7 +241,8 @@ async function _setupBot(botId: string) {
             message += `\nErrored events: ${erroredEventsCount}`
 
             const messagesInQueue = _getTotalMessagesOnQueue()
-            message += `\nMessages on queue: ${messagesInQueue}`
+            message += `\nMessages queue items: ${messagesInQueue}`
+            message += `\nGenerate tags queue items: ${aiService.getGenerateTagsQueueItemsCount()}`
 
             await ctx.reply(message)
         } else if (message === 'ping') {
@@ -278,7 +281,7 @@ async function _setupBot(botId: string) {
             }
         } else if (message === 'process_unposted') {
             const messagesQueueRecords = await _pushNotPostedEventsToQueue()
-            await ctx.reply(`Queued ${messagesQueueRecords.length}`)
+            await ctx.reply(`Queued ${messagesQueueRecords.length} unposted events`)
         } else if (message.startsWith('delete_spam_events')) {
             const splitted = message.split(' ')
             const websiteLabel = splitted[1] as keyof typeof WEBSITES
@@ -336,6 +339,18 @@ async function _setupBot(botId: string) {
                 await ctx.reply(cookies ? `Cookies: "${cookies}".` : 'Cookies not set.')
             } else {
                 await ctx.reply('Missing website label')
+            }
+        } else if (message === 'process_ai') {
+            const processingEventRecords = await eventsService.getEventsByStatus(
+                EVENT_STATUS.PROCESSING
+            )
+            if (processingEventRecords.length > 0) {
+                aiService.addEventIdsToGenerateTagsQueue(processingEventRecords)
+                await ctx.reply(
+                    `Added ${processingEventRecords.length} events to the AI generate tags queue.`
+                )
+            } else {
+                await ctx.reply('No events with "PROCESSING" status found.')
             }
         }
     })
@@ -529,7 +544,7 @@ async function _processQueue() {
     const botIds = Object.keys(botRecords)
 
     if (i % 30 === 0) {
-        logger.info(`Processing queue. ${messagesQueue.length} messages on queue`)
+        logger.info(`Processing messages queue. ${messagesQueue.length} items on queue`)
     }
 
     if (!botIds.length || !messagesQueue.length) {

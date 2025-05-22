@@ -1,4 +1,4 @@
-import { IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_STATUS, IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
 import {
     BLACKLIST_KEYWORDS,
     cert,
@@ -16,6 +16,7 @@ import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
 import { AxiosError, AxiosResponse } from 'axios'
+import { aiService } from '../ai'
 
 type WithId<T = unknown> = T & { id: string }
 const wrapGetEventId =
@@ -332,15 +333,24 @@ async function processMappedEvents(
             await Promise.all(additionalProcessors.map((fn) => fn(chunk)))
         }
 
+        const statuses = chunk.map((mappedEvent) =>
+            mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
+        )
+
         // Save mapped events to DB
-        await eventsService.addEventsBatch(chunk)
+        const mappedEventRecords = await eventsService.addEventsBatch(chunk, statuses)
         counters.eventsTotal += chunk.length
 
-        const messages = chunk.map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+        const messages = chunk
+            .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+            .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
         if (callback) {
             callback(messages)
         }
 
+        aiService.addEventIdsToGenerateTagsQueue(
+            mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
+        )
         telegramService.addMessagesToQueue(
             messages.map((message, i) => ({ mappedEvent: chunk[i], message }))
         )

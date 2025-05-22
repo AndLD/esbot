@@ -6,7 +6,8 @@ import {
     Document,
     UpdateFilter,
     FindOptions,
-    Abortable
+    Abortable,
+    AnyBulkWriteOperation
 } from 'mongodb'
 import { getLogger } from '../utils/logger'
 import { COLLECTION } from '../utils/constants'
@@ -115,6 +116,18 @@ async function deleteDocsByIds<T extends Document>(
     }
 }
 
+async function bulkWrite<T extends Document>(
+    collection: COLLECTION,
+    operations: AnyBulkWriteOperation<T>[]
+) {
+    try {
+        return await db.collection<T>(collection).bulkWrite(operations)
+    } catch (error) {
+        logger.error(`Failed to perform bulk operation in ${collection}`, error)
+        throw error
+    }
+}
+
 export const dbService = {
     init,
     getDocById,
@@ -123,5 +136,6 @@ export const dbService = {
     getDocsCountByFilter,
     addDocsBatch,
     updateDocByFilter,
-    deleteDocsByIds
+    deleteDocsByIds,
+    bulkWrite
 }

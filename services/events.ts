@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 import { COLLECTION, WEBSITES } from '../utils/constants'
-import { IMappedEvent, IMappedEventRecord } from '../utils/interfaces/events'
+import { EVENT_STATUS, IMappedEvent, IMappedEventRecord } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
 import { dbService } from './db'
 
@@ -20,11 +20,15 @@ async function getEventsByWebsiteAndId(
     }
 }
 
-async function addEventsBatch(events: IMappedEvent[]) {
+async function addEventsBatch(events: IMappedEvent[], statuses?: EVENT_STATUS[]) {
     try {
         return await dbService.addDocsBatch<IMappedEventRecord>(
             COLLECTION.EVENTS,
-            events.map((event) => ({ event, createdAt: Date.now() }))
+            events.map((event, i) => ({
+                event,
+                createdAt: Date.now(),
+                status: statuses?.length ? statuses[i] : EVENT_STATUS.READY
+            }))
         )
     } catch (error: any) {
         throw new Error(`Failed to add events batch: ${error.message}`)
@@ -80,7 +84,9 @@ async function getCountOfNotPostedEvents() {
     try {
         const count = await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
             postedAt: { $exists: false },
-            error: { $exists: false }
+            error: { $exists: false },
+            status: EVENT_STATUS.READY,
+            'event.startDate': { $gt: Date.now() }
         })
         return count
     } catch (error: any) {
@@ -108,7 +114,10 @@ async function getNotPostedEvents() {
             COLLECTION.EVENTS,
             {
                 postedAt: { $exists: false },
-                error: { $exists: false }
+                error: { $exists: false },
+                status: EVENT_STATUS.READY,
+                // TODO: Test this filter
+                'event.startDate': { $gt: Date.now() }
             },
             {
                 sort: { createdAt: 1 }
@@ -117,6 +126,18 @@ async function getNotPostedEvents() {
         return events
     } catch (error: any) {
         logger.error(`Failed to get not posted events: ${error.message}`)
+        return []
+    }
+}
+
+async function getEventsByStatus(status: EVENT_STATUS) {
+    try {
+        const events = await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            status
+        })
+        return events
+    } catch (error: any) {
+        logger.error(`Failed to get events by status: ${error.message}`)
         return []
     }
 }
@@ -303,6 +324,67 @@ async function deleteSpamEventsByUrl(websiteUrl: WEBSITES, eventUrl: string): Pr
     }
 }
 
+async function getEventsByIds(eventIds: string[]) {
+    try {
+        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            _id: { $in: eventIds.map((id) => new ObjectId(id)) }
+        })
+    } catch (error: any) {
+        throw new Error(`Failed to get events by IDs: ${error.message}`)
+    }
+}
+
+async function setEventsTagsBulk(eventTagsByIds: Record<string, string[]>) {
+    try {
+        const bulkOps = Object.entries(eventTagsByIds).map(([eventId, tags]) => ({
+            updateOne: {
+                filter: { _id: new ObjectId(eventId) },
+                update: {
+                    $set: {
+                        'event.tags': tags.map((tag) => (tag.startsWith('#') ? tag.slice(1) : tag))
+                    }
+                }
+            }
+        }))
+
+        const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, bulkOps)
+
+        logger.info(`Updated tags for ${result.modifiedCount} events in bulk.`)
+        return result.modifiedCount
+    } catch (error: any) {
+        throw new Error(`Failed to set tags for events in bulk: ${error.message}`)
+    }
+}
+
+async function setEventsStatusBulk(eventIds: string[], status: EVENT_STATUS) {
+    try {
+        const bulkOps = eventIds.map((eventId) => ({
+            updateOne: {
+                filter: { _id: new ObjectId(eventId) },
+                update: { $set: { status } }
+            }
+        }))
+
+        const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, bulkOps)
+
+        logger.info(`Updated statuses for ${result.modifiedCount} events to ${status} in bulk.`)
+        return result.modifiedCount
+    } catch (error: any) {
+        throw new Error(`Failed to set statuses for events in bulk: ${error.message}`)
+    }
+}
+
+async function getCountEventsByStatus(status: EVENT_STATUS) {
+    try {
+        return await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            status
+        })
+    } catch (error: any) {
+        logger.error(`Failed to get count of events by status: ${error.message}`)
+        return 0
+    }
+}
+
 export const eventsService = {
     getEventsByWebsiteAndId,
     addEventsBatch,
@@ -311,9 +393,14 @@ export const eventsService = {
     getCountOfNotPostedEvents,
     getCountOfErroredEvents,
     getNotPostedEvents,
+    getEventsByStatus,
     setEventError,
     getCountEventsByFilters,
     deleteSpamEventsByUrl,
     getCountOfSpamEventsByUrl,
-    getCountOfSpamEvents
+    getCountOfSpamEvents,
+    getEventsByIds,
+    setEventsTagsBulk,
+    setEventsStatusBulk,
+    getCountEventsByStatus
 }
