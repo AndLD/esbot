@@ -50,10 +50,10 @@ async function init() {
 
 async function getPage(
     url: string,
-    options?: { userAgent?: string; waitingUntil?: PuppeteerLifeCycleEvent; delay?: number }
+    options?: { userAgent?: string; waitUntil?: PuppeteerLifeCycleEvent; delay?: number }
 ) {
     const page = await _newPage()
-    await _pageGoTo(page, url, { waitUntil: options?.waitingUntil, delay: options?.delay })
+    await pageGoTo(page, url, { waitUntil: options?.waitUntil, delay: options?.delay })
     return page
 }
 
@@ -99,7 +99,7 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
     }
 }
 
-async function _pageGoTo(
+async function pageGoTo(
     page: Page,
     url: string,
     options?: { waitUntil?: PuppeteerLifeCycleEvent; timeout?: number; delay?: number },
@@ -113,7 +113,9 @@ async function _pageGoTo(
         await page.goto(url, { waitUntil, timeout })
         if (waitUntil === 'domcontentloaded') {
             logger.debug(
-                `Puppeteer is waiting ${(delay / 1000).toFixed(2)}s after "domcontentloaded"...`
+                `Puppeteer is waiting ${(delay / 1000).toFixed(
+                    2
+                )}s after "domcontentloaded"... Page URL: ${url}`
             )
             await Utils.sleep(delay)
         }
@@ -134,7 +136,7 @@ async function _pageGoTo(
             const newDelay =
                 waitUntil === 'domcontentloaded' ? (delay * 2 > 90_000 ? 90_000 : delay * 2) : delay
 
-            await _pageGoTo(
+            await pageGoTo(
                 page,
                 url,
                 { waitUntil, timeout: newTimeout, delay: newDelay },
@@ -253,6 +255,7 @@ export const puppeteerService = {
     init,
     getBrowser,
     getPage,
+    pageGoTo,
     sendRequestFromPage,
     getPageHtml,
     getPageId,

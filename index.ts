@@ -8,6 +8,7 @@ import { jsonService } from './services/json'
 import { dbService } from './services/db'
 import { puppeteerService } from './services/puppeteer'
 import { statService } from './services/stat'
+import { aiService } from './services/ai'
 
 const logger = getLogger('index')
 
@@ -16,6 +17,7 @@ async function setupApp() {
         fs.mkdirSync(staticDir)
     }
 
+    await aiService.init()
     await dbService.init()
     jsonService.init()
     telegramService.init()

@@ -1,12 +1,21 @@
 import { ObjectId } from 'mongodb'
 import { WEBSITES } from '../constants'
 
+export enum EVENT_STATUS {
+    PROCESSING = 'PROCESSING',
+    READY = 'READY',
+    ERROR = 'ERROR',
+    DISABLED = 'DISABLED',
+    BUILD = 'BUILD'
+}
+
 export interface IMappedEventRecord {
     _id: ObjectId
     event: IMappedEvent
     createdAt: number
     postedAt?: number
     error?: string
+    status: EVENT_STATUS
 }
 
 export interface IMappedEvent {
@@ -29,6 +38,7 @@ export interface IMappedEvent {
     lineup: string | IMappedLineupItem[] | null
     artists: IMappedArtist[]
     summary?: string | null
+    description?: string | null
     eventUrl: string | null
     cost: string | number | IMappedCost | null
     onsale?: boolean | null
@@ -47,6 +57,7 @@ export interface IMappedCost {
 
 export interface IMappedLineupItem {
     name: string
+    categories?: string[]
     url?: string
 }
 
@@ -55,4 +66,5 @@ export interface IMappedArtist {
     name: string
     artistUrl: string | null
     urlSafeName: string | null
+    categories?: string[]
 }
