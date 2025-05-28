@@ -9,6 +9,7 @@ import { dbService } from './services/db'
 import { puppeteerService } from './services/puppeteer'
 import { statService } from './services/stat'
 import { aiService } from './services/ai'
+import { eventsService } from './services/events'
 
 const logger = getLogger('index')
 
@@ -23,6 +24,7 @@ async function setupApp() {
     telegramService.init()
     await puppeteerService.init()
     statService.init()
+    eventsService.init()
 }
 
 setupApp()

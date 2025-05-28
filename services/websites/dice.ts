@@ -293,13 +293,14 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
 
                 await parseLineup(client, chunk)
 
+                const messages = chunk.map<ITelegramMessage>(
+                    Utils.convertMappedEventToTelegramMessage
+                )
+
                 // Save mapped events to DB
                 await eventsService.addEventsBatch(chunk)
                 eventsTotal += chunk.length
 
-                const messages = chunk.map<ITelegramMessage>(
-                    Utils.convertMappedEventToTelegramMessage
-                )
                 if (callback) {
                     callback(messages)
                 }

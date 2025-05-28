@@ -352,6 +352,9 @@ async function _setupBot(botId: string) {
             } else {
                 await ctx.reply('No events with "PROCESSING" status found.')
             }
+        } else if (message === 'process_build') {
+            ctx.reply('Processing "BUILD" status events...')
+            eventsService.processBuildStatusEvents()
         }
     })
 

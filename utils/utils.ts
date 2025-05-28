@@ -298,9 +298,13 @@ export const Utils = {
         return result
     },
     convertMappedEventToTelegramMessage(item: IMappedEvent) {
+        if (!item.messageBuild) {
+            item.messageBuild = Utils.convertMappedEventToMarkdown(item)
+        }
+
         return {
             imageUrl: item.imageUrl,
-            text: Utils.convertMappedEventToMarkdown(item)
+            text: item.messageBuild
         }
     },
     chunkArray<T>(array: T[], chunkSize: number): T[][] {

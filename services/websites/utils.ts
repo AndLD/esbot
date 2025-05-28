@@ -337,13 +337,14 @@ async function processMappedEvents(
             mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
         )
 
+        const messages = chunk
+            .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+            .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+
         // Save mapped events to DB
         const mappedEventRecords = await eventsService.addEventsBatch(chunk, statuses)
         counters.eventsTotal += chunk.length
 
-        const messages = chunk
-            .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
-            .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
         if (callback) {
             callback(messages)
         }

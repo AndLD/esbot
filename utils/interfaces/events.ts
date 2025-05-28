@@ -46,6 +46,8 @@ export interface IMappedEvent {
     imageUrl: string | null
     language?: string | null
     isPromoted?: boolean
+
+    messageBuild?: string
 }
 
 export interface IMappedCost {
