@@ -3,8 +3,57 @@ import { COLLECTION, WEBSITES } from '../utils/constants'
 import { EVENT_STATUS, IMappedEvent, IMappedEventRecord } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
 import { dbService } from './db'
+import { Utils } from '../utils/utils'
 
 const logger = getLogger('service/events')
+
+let queueTimeout: NodeJS.Timeout | null = null
+
+function init() {
+    _startBuildStatusEventsProcessing()
+}
+
+function _startBuildStatusEventsProcessing() {
+    queueTimeout = setInterval(processBuildStatusEvents, 10 * 60_000)
+}
+
+function _stopBuildStatusEventsProcessing() {
+    if (queueTimeout) {
+        clearInterval(queueTimeout)
+        queueTimeout = null
+    }
+}
+
+async function processBuildStatusEvents() {
+    const eventRecords = await eventsService.getEventsByStatus(EVENT_STATUS.BUILD)
+
+    logger.info(`Processing BUILD status events. ${eventRecords.length} items on queue`)
+
+    if (!eventRecords.length) {
+        return
+    }
+
+    const messageByEventIds = eventRecords.reduce<Record<string, string>>((acc, eventRecord) => {
+        const eventId = eventRecord._id.toString()
+        acc[eventId] = Utils.convertMappedEventToMarkdown(eventRecord.event)
+        return acc
+    }, {})
+
+    try {
+        const bulkOps = Object.entries(messageByEventIds).map(([eventId, messageBuild]) => ({
+            updateOne: {
+                filter: { _id: new ObjectId(eventId) },
+                update: { $set: { 'event.messageBuild': messageBuild, status: EVENT_STATUS.READY } }
+            }
+        }))
+
+        const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, bulkOps)
+
+        logger.debug(`Updated messageBuild for ${result.modifiedCount} events in bulk.`)
+    } catch (error: any) {
+        logger.error(`Failed to process build message queue: ${error.message}`)
+    }
+}
 
 async function getEventsByWebsiteAndId(
     websiteUrl: WEBSITES,
@@ -386,6 +435,7 @@ async function getCountEventsByStatus(status: EVENT_STATUS) {
 }
 
 export const eventsService = {
+    init,
     getEventsByWebsiteAndId,
     addEventsBatch,
     setEventPostedAt,
@@ -402,5 +452,6 @@ export const eventsService = {
     getEventsByIds,
     setEventsTagsBulk,
     setEventsStatusBulk,
-    getCountEventsByStatus
+    getCountEventsByStatus,
+    processBuildStatusEvents
 }

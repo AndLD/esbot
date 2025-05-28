@@ -35,7 +35,7 @@ function getCpuUsagePercent() {
     return usage
 }
 
-async function init() {
+function init() {
     setInterval(async () => {
         const pagesCount = (await puppeteerService.getBrowser()?.pages())?.length
         const totalMem = os.totalmem() / (1024 * 1024)

@@ -416,13 +416,14 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             .filter<IMappedEvent>((event): event is IMappedEvent => !!event)
 
         if (mappedItems.length) {
+            const messages = mappedItems.map<ITelegramMessage>(
+                Utils.convertMappedEventToTelegramMessage
+            )
+
             // Save mapped events to DB
             await eventsService.addEventsBatch(mappedItems)
             eventsTotal += mappedItems.length
 
-            const messages = mappedItems.map<ITelegramMessage>(
-                Utils.convertMappedEventToTelegramMessage
-            )
             if (callback) {
                 callback(messages)
             }

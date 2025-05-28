@@ -35,11 +35,46 @@ async function init() {
 
         logger.info('ChatGPT service successfully initialized')
 
-        startQueue()
+        _startQueue()
     } catch (error) {
         logger.error(`Failed to initialize ChatGPT: ${(error as any).message}`)
         throw error
     }
+}
+
+function _startQueue() {
+    queueTimeout = setInterval(_processQueue, 30_000)
+}
+
+function _stopQueue() {
+    if (queueTimeout) {
+        clearInterval(queueTimeout)
+        queueTimeout = null
+    }
+}
+
+async function _processQueue() {
+    logger.info(`Processing generate tags queue. ${generateTagsQueue.length} items on queue`)
+
+    if (generateTagsQueue.length === 0) {
+        return
+    }
+
+    const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
+    const tagsResponse = await _generateTags(queueRecords)
+    // Update tags in DB
+    await eventsService.setEventsTagsBulk(tagsResponse)
+    // Set STATUS="READY" for processed event IDs
+    await eventsService.setEventsStatusBulk(Object.keys(tagsResponse), EVENT_STATUS.READY)
+
+    // Add messages to queue
+    const eventRecords = await eventsService.getEventsByIds(Object.keys(tagsResponse))
+    const messages = eventRecords.map<ITelegramMessage>(({ event }) =>
+        Utils.convertMappedEventToTelegramMessage(event)
+    )
+    telegramService.addMessagesToQueue(
+        messages.map((message, i) => ({ mappedEvent: eventRecords[i].event, message }))
+    )
 }
 
 async function addEventIdsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
@@ -112,41 +147,6 @@ async function _generateTags(events: IGenerateTagsQueueRecord[]) {
         return tagsResponse
     } catch (error) {
         throw new Error(`Failed to generate tags: ${(error as any).message}`)
-    }
-}
-
-async function _processQueue() {
-    logger.info(`Processing generate tags queue. ${generateTagsQueue.length} items on queue`)
-
-    if (generateTagsQueue.length === 0) {
-        return
-    }
-
-    const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
-    const tagsResponse = await _generateTags(queueRecords)
-    // Update tags in DB
-    await eventsService.setEventsTagsBulk(tagsResponse)
-    // Set STATUS="READY" for processed event IDs
-    await eventsService.setEventsStatusBulk(Object.keys(tagsResponse), EVENT_STATUS.READY)
-
-    // Add messages to queue
-    const eventRecords = await eventsService.getEventsByIds(Object.keys(tagsResponse))
-    const messages = eventRecords.map<ITelegramMessage>(({ event }) =>
-        Utils.convertMappedEventToTelegramMessage(event)
-    )
-    telegramService.addMessagesToQueue(
-        messages.map((message, i) => ({ mappedEvent: eventRecords[i].event, message }))
-    )
-}
-
-function startQueue() {
-    queueTimeout = setInterval(_processQueue, 30000)
-}
-
-function stopQueue() {
-    if (queueTimeout) {
-        clearInterval(queueTimeout)
-        queueTimeout = null
     }
 }
 

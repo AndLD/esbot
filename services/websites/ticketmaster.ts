@@ -523,13 +523,14 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
 
                 await parseCost(chunk, websiteDetails.headers)
 
+                const messages = chunk.map<ITelegramMessage>(
+                    Utils.convertMappedEventToTelegramMessage
+                )
+
                 // Save mapped events to DB
                 await eventsService.addEventsBatch(chunk)
                 counters.eventsTotal += chunk.length
 
-                const messages = chunk.map<ITelegramMessage>(
-                    Utils.convertMappedEventToTelegramMessage
-                )
                 if (callback) {
                     callback(messages)
                 }
