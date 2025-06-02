@@ -219,9 +219,11 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                                 : event.event_tag,
                         tags:
                             Array.isArray(event.tags_types) && event.tags_types.length
-                                ? event.tags_types
-                                      .map((tags_type) => tags_type.value.split(':'))
-                                      .flat()
+                                ? Utils.refineTags(
+                                      event.tags_types
+                                          .map((tags_type) => tags_type.value.split(':'))
+                                          .flat()
+                                  )
                                 : null,
                         venue: {
                             title: event.venues[0].name,

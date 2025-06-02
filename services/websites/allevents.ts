@@ -204,7 +204,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: formatDate(event.start_time),
         endDate: event.end_time ? formatDate(event.end_time) : null,
         category: event.categories || null,
-        tags: event.tags || null,
+        tags: event.tags ? Utils.refineTags(event.tags) : null,
         venue: event.venue
             ? {
                   title: event.venue.full_address ? venueTitle : null,
@@ -343,7 +343,7 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
                                 event.cost = cost
                             }
                             if (tags && !event.tags?.length) {
-                                event.tags = tags
+                                event.tags = Utils.refineTags(tags)
                             }
                             if (lineup && !event.lineup) {
                                 event.lineup = lineup

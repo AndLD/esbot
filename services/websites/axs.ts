@@ -3,15 +3,11 @@ import https from 'https'
 import { cert, WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
-import { jsonService } from '../json'
 import { puppeteerService } from '../puppeteer'
-import { getLogger } from '../../utils/logger'
 import { IEvent, IApiResponse, IPerformer } from '../../utils/interfaces/websites/axs'
 import { IMappedEvent } from '../../utils/interfaces/events'
 import { websiteServiceUtils } from './utils'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
-
-const logger = getLogger('services/websites/axs')
 
 function mapEvent(event: IEvent): IMappedEvent {
     const categories = [
@@ -49,7 +45,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: event.eventStartDatetimeUtc,
         endDate: event.eventEndDatetimeUtc,
         category: categories,
-        tags: categories,
+        tags: Utils.refineTags(categories),
         venue: event.venue
             ? {
                   title: event.venue.venueTitle,

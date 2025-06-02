@@ -111,7 +111,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: Utils.formatDateShortToISOString(event.startDate),
         endDate: Utils.formatDateShortToISOString(event.endDate) || null,
         category: event.category?.name || null,
-        tags: tags.length ? tags : null,
+        tags: tags.length ? Utils.refineTags(tags) : null,
         venue: {
             title: event.venue || null,
             venueUrl: event.venueUrl || null,

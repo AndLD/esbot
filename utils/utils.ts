@@ -81,6 +81,10 @@ export const Utils = {
         return Utils.escapeSpecialChars(str.replace(/([_`~])/g, '\\$1').replace(/\*/g, ''))
     },
     escapeTags(tags: string[]) {
+        if (!tags || !tags.length) {
+            return []
+        }
+
         return Array.from(
             new Set(
                 tags
