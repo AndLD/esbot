@@ -55,7 +55,7 @@ function mapEvent(event: IEvent): IMappedEvent {
             event.tags
                 ?.filter((tag) => tag.prefix === 'EventbriteCategory')
                 .map((tag) => tag.display_name) || null,
-        tags: event.tags?.map((tag) => tag.display_name) || null,
+        tags: event.tags ? Utils.refineTags(event.tags.map((tag) => tag.display_name)) : null,
         venue: event.primary_venue
             ? {
                   title: event.primary_venue.name,

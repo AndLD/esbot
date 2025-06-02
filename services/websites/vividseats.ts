@@ -101,12 +101,14 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             : null
 
         const tags = event.performers?.length
-            ? event.performers
-                  .map((performer) => [
-                      performer.category.name,
-                      ...performer.category.subCategories.map((category) => category.name)
-                  ])
-                  .flat()
+            ? Utils.refineTags(
+                  event.performers
+                      .map((performer) => [
+                          performer.category.name,
+                          ...performer.category.subCategories.map((category) => category.name)
+                      ])
+                      .flat()
+              )
             : null
 
         return {
@@ -117,7 +119,7 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             startDate: event.utcDate,
             endDate: null,
             category: categories,
-            tags: tags,
+            tags,
             venue: {
                 title: event.venue.name,
                 venueUrl: `${WEBSITES.VIVIDSEATS}${event.venue.webPath}`,

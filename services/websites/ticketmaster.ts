@@ -219,7 +219,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                   types.length ? ` (${Array.from(new Set(types)).join(', ')})` : ''
               }`
             : null,
-        tags: [...categories, ...types],
+        tags: Utils.refineTags([...categories, ...types]),
         venue: event._embedded.venues
             ? {
                   title: event._embedded.venues[0].name,

@@ -325,7 +325,7 @@ async function applyAdditionalInfoForEvent(
 
 function mapEvent(event: IEvent): IMappedEvent {
     const category = findCategoryName(event.categoryId.toString())
-    const tags = category ? [category] : null
+    const tags = category ? Utils.refineTags([category]) : null
 
     return {
         websiteBaseUrl: WEBSITES.STUBHUB,
