@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { WEBSITES, WEBSITES_API } from '../../utils/constants'
+import { CITIES, COUNTRIES, WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import { websiteServiceUtils } from './utils'
@@ -103,6 +103,12 @@ function mapEvent(event: IEvent): IMappedEvent {
         tags.push(...event.subcategories.map((subcategory) => subcategory.name))
     }
 
+    // Los Angeles
+    const { city, country } = Utils.getNormalizedAddressComponents(
+        CITIES.LOS_ANGELES,
+        COUNTRIES.USA
+    )
+
     return {
         websiteBaseUrl: WEBSITES.TODAYTIX,
         sourceEventId: event.id.toString(),
@@ -115,6 +121,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         venue: {
             title: event.venue || null,
             venueUrl: event.venueUrl || null,
+            city,
+            country,
             address: null,
             id: event.venueId ? event.venueId.toString() : null
         },

@@ -15,6 +15,11 @@ function mapEvent(event: IEvent): IMappedEvent {
 
     const tags = event.taxonomies.map((taxonomy) => taxonomy.name)
 
+    const { city, country } = Utils.getNormalizedAddressComponents(
+        event.venue.city,
+        event.venue.country
+    )
+
     return {
         websiteBaseUrl: WEBSITES.SEATGEEK,
         sourceEventId: event.id.toString(),
@@ -28,6 +33,8 @@ function mapEvent(event: IEvent): IMappedEvent {
             ? {
                   title: event.venue.name,
                   venueUrl: event.venue.url,
+                  city,
+                  country,
                   address: `${event.venue.address}, ${event.venue.extended_address}, ${event.venue.country}`,
                   id: event.venue.id.toString()
               }

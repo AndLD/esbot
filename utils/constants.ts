@@ -148,8 +148,17 @@ export const MAX_MESSAGE_CAPTION_SIZE = 2000
 
 export const EVENT_STATUSES_TO_SKIP = ['postponed', 'cancelled', 'canceled']
 
-export const COUNTIES = {
-    LOS_ANGELES: [
+export enum COUNTRIES {
+    USA = 'United States'
+}
+export const COUNTRIES_BY_CODES: Record<string, COUNTRIES> = {
+    US: COUNTRIES.USA
+}
+export enum CITIES {
+    LOS_ANGELES = 'Los Angeles'
+}
+export const COUNTIES: Record<CITIES, string[]> = {
+    [CITIES.LOS_ANGELES]: [
         'Agoura Hills',
         'Alhambra',
         'Arcadia',

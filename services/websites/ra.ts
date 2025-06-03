@@ -1,6 +1,8 @@
 import fetch from 'cross-fetch'
 import { ApolloClient, HttpLink, InMemoryCache, gql } from '@apollo/client/core'
 import {
+    CITIES,
+    COUNTRIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
     WEBSITES,
@@ -368,6 +370,11 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                 try {
                     const tags = ['Music', ...(event.genres?.map((genre) => genre.name) || [])]
 
+                    const { city, country } = Utils.getNormalizedAddressComponents(
+                        CITIES.LOS_ANGELES,
+                        COUNTRIES.USA
+                    )
+
                     return {
                         websiteBaseUrl: WEBSITES.RA,
                         sourceEventId: event.id,
@@ -382,6 +389,8 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                             venueUrl: event.venue.contentUrl
                                 ? WEBSITES.RA + event.venue.contentUrl
                                 : null,
+                            city,
+                            country,
                             address: event.venue.address,
                             id: event.venue.id
                         },

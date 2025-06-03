@@ -31,6 +31,8 @@ export interface IMappedEvent {
     venue: {
         title: string | null
         venueUrl: string | null
+        city: string
+        country: string
         address: string | null
         id: string | null
     } | null

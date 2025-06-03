@@ -1,6 +1,6 @@
 import axios, { AxiosError, AxiosResponse } from 'axios'
 import https from 'https'
-import { cert, WEBSITES, WEBSITES_API } from '../../utils/constants'
+import { cert, COUNTRIES_BY_CODES, WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import { puppeteerService } from '../puppeteer'
@@ -37,6 +37,11 @@ function mapEvent(event: IEvent): IMappedEvent {
         imageUrl = null
     }
 
+    const { city, country } = Utils.getNormalizedAddressComponents(
+        event.venue.address.city,
+        event.venue.address.countryCode
+    )
+
     return {
         websiteBaseUrl: WEBSITES.AXS,
         sourceEventId: event.id,
@@ -50,6 +55,8 @@ function mapEvent(event: IEvent): IMappedEvent {
             ? {
                   title: event.venue.venueTitle,
                   venueUrl: event.venue.venueUrl,
+                  city,
+                  country,
                   address: event.venue?.address
                       ? `${event.venue.address.street}, ${event.venue.address.city}, ${event.venue.address.stateProvince}, ${event.venue.address.countryCode}, ${event.venue.address.postalCode}`
                       : null,

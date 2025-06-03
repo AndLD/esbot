@@ -1,5 +1,6 @@
 import axios, { Axios, AxiosError, AxiosResponse } from 'axios'
 import {
+    COUNTRIES_BY_CODES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
     WEBSITES,
@@ -16,6 +17,7 @@ import { IApiResponse, IEvent, IOfferResponse } from '../../utils/interfaces/web
 import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
 import { Counters } from '../../utils/interfaces/websites/utils'
+import { add } from 'lodash'
 
 const logger = getLogger('services/websites/ticketmaster')
 
@@ -207,6 +209,13 @@ function mapEvent(event: IEvent): IMappedEvent {
         : null
     const cost = priceRanges?.length ? priceRanges.join(', ') : null
 
+    const addressComponents = event._embedded.venues
+        ? Utils.getNormalizedAddressComponents(
+              event._embedded.venues[0].city.name,
+              event._embedded.venues[0].country.countryCode
+          )
+        : null
+
     return {
         websiteBaseUrl: WEBSITES.TICKETMASTER,
         sourceEventId: event.id,
@@ -224,6 +233,8 @@ function mapEvent(event: IEvent): IMappedEvent {
             ? {
                   title: event._embedded.venues[0].name,
                   venueUrl: event._embedded.venues[0].url || null,
+                  city: addressComponents!.city,
+                  country: addressComponents!.country,
                   address: event._embedded.venues[0].address
                       ? `${event._embedded.venues[0].address.line1}, ${event._embedded.venues[0].city.name}, ${event._embedded.venues[0].state.stateCode}, ${event._embedded.venues[0].country.countryCode}, ${event._embedded.venues[0].postalCode}`
                       : null,
