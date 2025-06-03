@@ -1,5 +1,6 @@
 import moment from 'moment-timezone'
 import {
+    CITIES,
     COUNTRIES_BY_CODES,
     EVENT_STATUSES_TO_SKIP,
     MAX_MESSAGE_CAPTION_SIZE,
@@ -489,11 +490,14 @@ export const Utils = {
         city: string,
         country: string
     ): { city: string; country: string } {
+        // TODO: When removing hardcoded, remember city passed from arguments can be a part of county. City name in DB should be county name
+        // Los Angeles
+        const normalizedCity = CITIES.LOS_ANGELES // city
         const normalizedCountry =
             country.length <= 3 ? COUNTRIES_BY_CODES[country] || country : country
 
         return {
-            city,
+            city: normalizedCity,
             country: normalizedCountry
         }
     }
