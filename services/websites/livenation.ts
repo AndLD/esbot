@@ -315,6 +315,11 @@ function mapEvent(event: IEvent): IMappedEvent {
         return result
     })
 
+    const { city, country } = Utils.getNormalizedAddressComponents(
+        event.venue.location.city,
+        event.venue.location.country
+    )
+
     return {
         websiteBaseUrl: WEBSITES.LIVENATION,
         sourceEventId: event.discovery_id,
@@ -335,6 +340,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         venue: {
             title: event.venue.name,
             venueUrl: event.venue.url || null,
+            city,
+            country,
             address: event.venue.location
                 ? `${event.venue.location.address}, ${event.venue.location.city}, ${event.venue.location.state}, ${event.venue.location.country}`
                 : null,

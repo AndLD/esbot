@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { WEBSITES, WEBSITES_API } from '../../utils/constants'
+import { CITIES, COUNTRIES, WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { IApiResponse, IEvent } from '../../utils/interfaces/websites/stubhub'
 import { Utils } from '../../utils/utils'
@@ -298,12 +298,14 @@ async function applyAdditionalInfoForEvent(
         if (event.venue) {
             event.venue.address = result.address
         } else {
-            event.venue = {
-                id: null,
-                title: null,
-                venueUrl: null,
-                address: result.address
-            }
+            // TODO: Test
+            // event.venue = {
+            //     id: null,
+            //     title: null,
+            //     venueUrl: null,
+            //     address: result.address
+            // }
+            event.venue!.address = result.address
         }
     }
     if (result.lineupItem) {
@@ -327,6 +329,12 @@ function mapEvent(event: IEvent): IMappedEvent {
     const category = findCategoryName(event.categoryId.toString())
     const tags = category ? Utils.refineTags([category]) : null
 
+    // Los Angeles
+    const { city, country } = Utils.getNormalizedAddressComponents(
+        CITIES.LOS_ANGELES,
+        COUNTRIES.USA
+    )
+
     return {
         websiteBaseUrl: WEBSITES.STUBHUB,
         sourceEventId: event.eventId.toString(),
@@ -339,6 +347,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         venue: {
             title: event.venueName || null,
             venueUrl: null, // StubHub API does not provide venue URL
+            city,
+            country,
             address: event.formattedVenueLocation || null,
             id: event.venueId ? event.venueId.toString() : null
         },

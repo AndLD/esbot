@@ -38,6 +38,11 @@ function mapEvent(event: IEvent): IMappedEvent {
             : null
         : null
 
+    const { city, country } = Utils.getNormalizedAddressComponents(
+        event.primary_venue.address.city,
+        event.primary_venue.address.country
+    )
+
     return {
         websiteBaseUrl: WEBSITES.EVENTBRITE,
         sourceEventId: event.id,
@@ -60,6 +65,8 @@ function mapEvent(event: IEvent): IMappedEvent {
             ? {
                   title: event.primary_venue.name,
                   venueUrl: event.primary_venue.venue_profile_url || null,
+                  city,
+                  country,
                   address: event.primary_venue.address.localized_address_display || null,
                   id: event.primary_venue.id || null
               }

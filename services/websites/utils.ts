@@ -2,6 +2,7 @@ import { EVENT_STATUS, IMappedCost, IMappedEvent } from '../../utils/interfaces/
 import {
     BLACKLIST_KEYWORDS,
     cert,
+    CITIES,
     COUNTIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
@@ -112,7 +113,7 @@ async function validateEvents<T>(
                 }
 
                 const city = mappings.getVenueCityName(event)
-                return city ? COUNTIES.LOS_ANGELES.includes(city) : true
+                return city ? COUNTIES[CITIES.LOS_ANGELES].includes(city) : true
             },
             (event: T) => {
                 const startDate = mappings.getEventStartDate(event)

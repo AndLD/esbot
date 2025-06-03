@@ -1,5 +1,6 @@
 import moment from 'moment-timezone'
 import {
+    COUNTRIES_BY_CODES,
     EVENT_STATUSES_TO_SKIP,
     MAX_MESSAGE_CAPTION_SIZE,
     SPORT_GAME_NAMES,
@@ -483,6 +484,18 @@ export const Utils = {
         return url.replace(/[^A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]/g, (char) =>
             encodeURIComponent(char)
         )
+    },
+    getNormalizedAddressComponents(
+        city: string,
+        country: string
+    ): { city: string; country: string } {
+        const normalizedCountry =
+            country.length <= 3 ? COUNTRIES_BY_CODES[country] || country : country
+
+        return {
+            city,
+            country: normalizedCountry
+        }
     }
 }
 

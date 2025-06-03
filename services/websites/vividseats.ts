@@ -111,6 +111,11 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
               )
             : null
 
+        const { city, country } = Utils.getNormalizedAddressComponents(
+            event.venue.city,
+            event.venue.countryCode
+        )
+
         return {
             websiteBaseUrl: WEBSITES.VIVIDSEATS,
             sourceEventId: event.id.toString(),
@@ -123,6 +128,8 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             venue: {
                 title: event.venue.name,
                 venueUrl: `${WEBSITES.VIVIDSEATS}${event.venue.webPath}`,
+                city,
+                country,
                 address: `${event.venue.address1}, ${event.venue.city}, ${event.venue.state} ${event.venue.postalCode}, ${event.venue.countryCode}`,
                 id: event.venue.id.toString()
             },

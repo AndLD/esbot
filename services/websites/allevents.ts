@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { WEBSITES, WEBSITES_API } from '../../utils/constants'
+import { COUNTRIES_BY_CODES, WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { IApiResponse, IEvent } from '../../utils/interfaces/websites/allevents'
 import { Utils } from '../../utils/utils'
@@ -209,6 +209,11 @@ function mapEvent(event: IEvent): IMappedEvent {
             ? {
                   title: event.venue.full_address ? venueTitle : null,
                   venueUrl: null, // ALLEVENTS API does not provide venue URLs
+                  city: event.venue.city,
+                  country:
+                      event.venue.country.length === 2
+                          ? COUNTRIES_BY_CODES[event.venue.country] || event.venue.country
+                          : event.venue.country,
                   address,
                   id: null // ALLEVENTS API does not provide venue IDs
               }

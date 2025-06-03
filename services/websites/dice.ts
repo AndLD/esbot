@@ -1,5 +1,7 @@
 import axios, { Axios } from 'axios'
 import {
+    CITIES,
+    COUNTRIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
     WEBSITES,
@@ -197,6 +199,11 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
         const mappedItems: IMappedEvent[] = events
             .map<IMappedEvent | null>((event) => {
                 try {
+                    const { city, country } = Utils.getNormalizedAddressComponents(
+                        CITIES.LOS_ANGELES,
+                        COUNTRIES.USA
+                    )
+
                     const mappedEvent: IMappedEvent = {
                         websiteBaseUrl: WEBSITES.DICE,
                         sourceEventId: event.id,
@@ -228,6 +235,8 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                         venue: {
                             title: event.venues[0].name,
                             venueUrl: `${WEBSITES.DICE}/venue/${event.venues[0].perm_name}`,
+                            city,
+                            country,
                             address: event.venues[0].address,
                             id: event.venues[0].id
                         },
