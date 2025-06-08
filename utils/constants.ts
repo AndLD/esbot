@@ -276,3 +276,9 @@ export const SPORT_GAME_NAMES = [
 ]
 
 export const cert = fs.existsSync('./cert/cert.pem') ? fs.readFileSync('./cert/cert.pem') : null
+
+export enum MESSAGE_FORMAT {
+    HTML = 'html',
+    MARKDOWN = 'markdown',
+    TELEGRAM_MARKDOWN = 'telegram_markdown'
+}
