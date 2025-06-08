@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { COLLECTION, WEBSITES } from '../utils/constants'
+import { COLLECTION, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
 import { EVENT_STATUS, IMappedEvent, IMappedEventRecord } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
 import { dbService } from './db'
@@ -33,11 +33,14 @@ async function processBuildStatusEvents() {
         return
     }
 
-    const messageByEventIds = eventRecords.reduce<Record<string, string>>((acc, eventRecord) => {
-        const eventId = eventRecord._id.toString()
-        acc[eventId] = Utils.convertMappedEventToMarkdown(eventRecord.event)
-        return acc
-    }, {})
+    const messageByEventIds = eventRecords.reduce<Record<string, Record<MESSAGE_FORMAT, string>>>(
+        (acc, eventRecord) => {
+            const eventId = eventRecord._id.toString()
+            acc[eventId] = Utils.buildMessage(eventRecord.event)
+            return acc
+        },
+        {}
+    )
 
     try {
         const bulkOps = Object.entries(messageByEventIds).map(([eventId, messageBuild]) => ({

@@ -4,6 +4,7 @@ import {
     COUNTRIES_BY_CODES,
     EVENT_STATUSES_TO_SKIP,
     MAX_MESSAGE_CAPTION_SIZE,
+    MESSAGE_FORMAT,
     SPORT_GAME_NAMES,
     WEBSITES
 } from './constants'
@@ -131,7 +132,41 @@ export const Utils = {
 
         return escapedTags
     },
-    convertMappedEventToMarkdown(event: IMappedEvent) {
+    formatting: {
+        bold: (text: string, format: MESSAGE_FORMAT) => {
+            if (format === MESSAGE_FORMAT.HTML) {
+                return `<b>${Utils.escapeText(text)}</b>`
+            } else if (
+                format === MESSAGE_FORMAT.MARKDOWN ||
+                format === MESSAGE_FORMAT.TELEGRAM_MARKDOWN
+            ) {
+                return `*${Utils.escapeText(text)}*`
+            }
+            return text
+        },
+        link: (text: string, url: string, format: MESSAGE_FORMAT) => {
+            if (format === MESSAGE_FORMAT.HTML) {
+                return `<a href="${Utils.encodeTelegramUnsafeChars(url)}">${Utils.escapeText(
+                    text
+                )}</a>`
+            } else if (format === MESSAGE_FORMAT.MARKDOWN) {
+                return `${Utils.escapeText(text)}: ${Utils.encodeTelegramUnsafeChars(url)}`
+            } else if (format === MESSAGE_FORMAT.TELEGRAM_MARKDOWN) {
+                return `[${Utils.escapeText(text)}](${url})`
+            }
+            return text
+        }
+    },
+    formatMarkdownLinksToHtml(text: string): string {
+        // Replace [text](url) with <a href="url">text</a>
+        return text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, linkText, url) => {
+            // Escape HTML special chars in text and url
+            const escapedText = linkText.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            const escapedUrl = url.replace(/"/g, '&quot;')
+            return `<a href="${escapedUrl}">${escapedText}</a>`
+        })
+    },
+    convertMappedEventToMessageText(event: IMappedEvent, format: MESSAGE_FORMAT) {
         const sourceTag = `#${Utils.getEnumKeyByValue(WEBSITES, event.websiteBaseUrl)}`
         const tags = `${sourceTag}${
             event.tags?.length ? ` ${Utils.refineTags(event.tags).join(' ')}` : ''
@@ -142,7 +177,7 @@ export const Utils = {
                   minute: '2-digit'
               })}`
             : null
-        const title = `🎤 *${Utils.escapeTitle(event.title)}*`
+        const title = `🎤 ${Utils.formatting.bold(Utils.escapeTitle(event.title), format)}`
 
         const stringifiedCategory =
             event.category && typeof event.category === 'string'
@@ -157,32 +192,47 @@ export const Utils = {
                       )
                   ).join(' - ')
                 : null
-        const category = stringifiedCategory ? `*${stringifiedCategory}*` : null
+        const category = stringifiedCategory
+            ? Utils.formatting.bold(stringifiedCategory, format)
+            : null
 
         const formattedStartDate = Utils.formatDateRedeable(event.startDate)
         const formattedEndDate = event.endDate ? Utils.formatDateRedeable(event.endDate) : null
-        const dateInfo = `📅 Дата: *${formattedStartDate}${
-            formattedEndDate && formattedStartDate !== formattedEndDate
-                ? ` – ${formattedEndDate}`
-                : ''
-        }*`
+        const dateInfo = `📅 Дата: ${Utils.formatting.bold(
+            `${formattedStartDate}${
+                formattedEndDate && formattedStartDate !== formattedEndDate
+                    ? ` – ${formattedEndDate}`
+                    : ''
+            }`,
+            format
+        )}`
         const venueInfo = event.venue
             ? event.venue.title
                 ? `📍 Локация: ${
                       event.venue.venueUrl
-                          ? `[${event.venue.title}](${event.venue.venueUrl})`
-                          : `*${event.venue.title}*`
-                  }${event.venue.address ? `\nАдрес: *${event.venue.address}*` : ''}`
+                          ? Utils.formatting.link(event.venue.title, event.venue.venueUrl, format)
+                          : Utils.formatting.bold(event.venue.title, format)
+                  }${
+                      event.venue.address
+                          ? `\nАдрес: ${Utils.formatting.bold(event.venue.address, format)}`
+                          : ''
+                  }`
                 : event.venue.address
-                ? `📍 Адрес: ${event.venue.address}`
+                ? `📍 Адрес: ${Utils.formatting.bold(event.venue.address, format)}`
                 : null
             : null
-        const ageInfo = event.minAge ? `👥 Возраст: *${event.minAge}+*` : null
+        const ageInfo = event.minAge
+            ? `👥 Возраст: ${Utils.formatting.bold(`${event.minAge}+`, format)}`
+            : null
         let lineup: string | null = null
         let summary: string | null = null
         if (event.lineup) {
             if (typeof event.lineup === 'string') {
-                lineup = `\n💥 *Lineup:*\n${Utils.escapeText(event.lineup)}`
+                lineup = `\n💥 ${Utils.formatting.bold('Lineup:', format)}\n${Utils.escapeText(
+                    format === MESSAGE_FORMAT.HTML
+                        ? Utils.formatMarkdownLinksToHtml(event.lineup)
+                        : event.lineup
+                )}`
             } else if (event.lineup.length) {
                 const keywords = (stringifiedCategory || event.tags?.join(','))?.toLowerCase()
                 const sportKeywordsToExclude = ['racing']
@@ -207,7 +257,9 @@ export const Utils = {
                                 }
                             }
 
-                            return item.url ? `[${name}](${item.url})` : item.name
+                            return item.url
+                                ? Utils.formatting.link(name, item.url, format)
+                                : item.name
                         })
                         .join('\n')
                 )
@@ -216,7 +268,7 @@ export const Utils = {
                     !keywords ||
                     ['concerts', 'music', 'concert'].find((keyword) => keywords.includes(keyword))
                 ) {
-                    lineup = `\n💥 *Lineup:*\n${lineupItems}`
+                    lineup = `\n💥 ${Utils.formatting.bold('Lineup:', format)}\n${lineupItems}`
                 } else if (
                     keywords.includes('sports') &&
                     event.lineup.length === 2 &&
@@ -228,15 +280,21 @@ export const Utils = {
                 ) {
                     lineup = `\n💥 ${lineupItems.replace('\n', ' vs ')}`
                 } else {
-                    lineup = `\n💥 *More info:*\n${lineupItems}`
+                    lineup = `\n💥 ${Utils.formatting.bold('More info:', format)}\n${lineupItems}`
                 }
             }
         } else if (event.summary) {
-            summary = `\n💥 *More info:*\n${Utils.escapeText(event.summary)}`
+            summary = `\n💥 ${Utils.formatting.bold('More info:', format)}\n${Utils.escapeText(
+                event.summary
+            )}`
         }
 
         const ticketsUrl = event.ticketsUrl
-            ? `[Tickets](${Utils.encodeTelegramUnsafeChars(event.ticketsUrl)}) `
+            ? Utils.formatting.link(
+                  'Tickets',
+                  Utils.encodeTelegramUnsafeChars(event.ticketsUrl),
+                  format
+              ) + ' '
             : ''
         const cost = (() => {
             if (event.cost === null || event.cost.toString().trim() === '') {
@@ -272,7 +330,11 @@ export const Utils = {
         })()
         const ticketInfo = `\n🎟️ ${event.ticketsUrl || cost ? `${ticketsUrl}${cost}` : 'No info'}`
         const source = event.eventUrl
-            ? `💻 [To event](${Utils.encodeTelegramUnsafeChars(event.eventUrl)})`
+            ? `💻 ${Utils.formatting.link(
+                  'To event',
+                  Utils.encodeTelegramUnsafeChars(event.eventUrl),
+                  format
+              )}`
             : null
 
         const getResult = () => {
@@ -303,14 +365,27 @@ export const Utils = {
 
         return result
     },
+    buildMessage(item: IMappedEvent): Record<MESSAGE_FORMAT, string> {
+        return {
+            [MESSAGE_FORMAT.HTML]: Utils.convertMappedEventToMessageText(item, MESSAGE_FORMAT.HTML),
+            [MESSAGE_FORMAT.MARKDOWN]: Utils.convertMappedEventToMessageText(
+                item,
+                MESSAGE_FORMAT.MARKDOWN
+            ),
+            [MESSAGE_FORMAT.TELEGRAM_MARKDOWN]: Utils.convertMappedEventToMessageText(
+                item,
+                MESSAGE_FORMAT.TELEGRAM_MARKDOWN
+            )
+        }
+    },
     convertMappedEventToTelegramMessage(item: IMappedEvent) {
         if (!item.messageBuild) {
-            item.messageBuild = Utils.convertMappedEventToMarkdown(item)
+            item.messageBuild = Utils.buildMessage(item)
         }
 
         return {
             imageUrl: item.imageUrl,
-            text: item.messageBuild
+            text: item.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN]
         }
     },
     chunkArray<T>(array: T[], chunkSize: number): T[][] {

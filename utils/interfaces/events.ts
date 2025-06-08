@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { WEBSITES } from '../constants'
+import { MESSAGE_FORMAT, WEBSITES } from '../constants'
 
 export enum EVENT_STATUS {
     PROCESSING = 'PROCESSING',
@@ -49,7 +49,7 @@ export interface IMappedEvent {
     language?: string | null
     isPromoted?: boolean
 
-    messageBuild?: string
+    messageBuild?: Record<MESSAGE_FORMAT, string>
 }
 
 export interface IMappedCost {
