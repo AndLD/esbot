@@ -44,7 +44,9 @@ async function init() {
 
     Object.keys(botRecords).map(_setupBot)
 
-    queueTimeout = setInterval(_processQueue, 1000)
+    if (process.env.SEND_PARSED_EVENTS_TO_TELEGRAM === '1') {
+        queueTimeout = setInterval(_processQueue, 1000)
+    }
 }
 
 const _downloadAsBuffer = async (url: string, attempt = 1): Promise<Buffer | null> => {
