@@ -160,7 +160,7 @@ function formatDate(secondsSince1970: string) {
 }
 
 function mapEvent(event: IEvent): IMappedEvent {
-    const cost = event.ticket?.has_tickets
+    const cost: IMappedCost | null = event.ticket?.has_tickets
         ? event.ticket.min_ticket_price && event.ticket.max_ticket_price
             ? {
                   currency: event.ticket.ticket_currency || '$',

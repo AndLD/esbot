@@ -21,6 +21,7 @@ import getSymbolFromCurrency from 'currency-symbol-map'
 import { getLogger } from '../../utils/logger'
 import { eventsService } from '../events'
 import { telegramService } from '../telegram'
+import { websiteServiceUtils } from './utils'
 
 const logger = getLogger('services/websites/dice')
 
@@ -302,7 +303,9 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                     }`
                 )
 
+                // Additional processors
                 await parseLineup(client, chunk)
+                websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
 
                 const messages = chunk.map<ITelegramMessage>(
                     Utils.convertMappedEventToTelegramMessage
