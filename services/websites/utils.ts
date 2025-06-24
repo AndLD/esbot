@@ -322,6 +322,7 @@ async function processMappedEvents(
             }
         }
     })
+    additionalProcessors.push(unifyCostAdditionalProcessor)
 
     for (const chunk of chunks) {
         logger.debug(
@@ -927,6 +928,31 @@ async function parseAdditionalInfo<T = Record<string, any>>(
     )
 }
 
+// Remove "fixed" field from cost if it is IMappedCost object; or convert number to object if cost is just a number
+function unifyCostAdditionalProcessor(chunk: IMappedEvent[]) {
+    for (const event of chunk) {
+        if (event.cost) {
+            console.log('Debug 1', event.title, event.cost)
+            if (typeof event.cost === 'object' && 'fixed' in event.cost) {
+                const fixed = event.cost.fixed
+                delete event.cost.fixed
+                if (fixed !== null) {
+                    event.cost.min = fixed
+                    event.cost.max = fixed
+                }
+            } else if (typeof event.cost === 'number') {
+                const fixed = event.cost
+                event.cost = {
+                    // TODO: Replace with dynamic currency?
+                    currency: 'USD',
+                    min: fixed,
+                    max: fixed
+                }
+            }
+        }
+    }
+}
+
 function incrementSpamCounter(context: Pick<QueryContext, 'counters' | 'websiteLabel' | 'logger'>) {
     context.counters.spamTotal++
     if (context.counters.spamTotal % 50 === 0) {
@@ -954,6 +980,7 @@ export const websiteServiceUtils = {
     // Additional processors
     parseCost,
     parseAdditionalInfo,
+    unifyCostAdditionalProcessor,
 
     // Utility
     incrementSpamCounter

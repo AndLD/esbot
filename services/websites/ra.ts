@@ -16,6 +16,7 @@ import { jsonService } from '../json'
 import { telegramService } from '../telegram'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
+import { websiteServiceUtils } from './utils'
 
 const logger = getLogger('services/websites/ra')
 
@@ -425,6 +426,9 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             .filter<IMappedEvent>((event): event is IMappedEvent => !!event)
 
         if (mappedItems.length) {
+            // Additional processors
+            websiteServiceUtils.unifyCostAdditionalProcessor(mappedItems)
+
             const messages = mappedItems.map<ITelegramMessage>(
                 Utils.convertMappedEventToTelegramMessage
             )

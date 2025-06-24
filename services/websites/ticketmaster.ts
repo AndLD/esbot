@@ -532,7 +532,9 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                     }/${chunks.length}`
                 )
 
+                // Additional processors
                 await parseCost(chunk, websiteDetails.headers)
+                websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
 
                 const messages = chunk.map<ITelegramMessage>(
                     Utils.convertMappedEventToTelegramMessage
