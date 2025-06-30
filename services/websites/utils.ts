@@ -932,7 +932,6 @@ async function parseAdditionalInfo<T = Record<string, any>>(
 function unifyCostAdditionalProcessor(chunk: IMappedEvent[]) {
     for (const event of chunk) {
         if (event.cost) {
-            console.log('Debug 1', event.title, event.cost)
             if (typeof event.cost === 'object' && 'fixed' in event.cost) {
                 const fixed = event.cost.fixed
                 delete event.cost.fixed

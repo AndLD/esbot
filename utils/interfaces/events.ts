@@ -16,6 +16,7 @@ export interface IMappedEventRecord {
     postedAt?: number
     error?: string
     status: EVENT_STATUS
+    rating: number
 }
 
 export interface IMappedEvent {
