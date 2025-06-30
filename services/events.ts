@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { COLLECTION, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
+import { COLLECTION, DEFAULT_RATING, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
 import { EVENT_STATUS, IMappedEvent, IMappedEventRecord } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
 import { dbService } from './db'
@@ -79,7 +79,8 @@ async function addEventsBatch(events: IMappedEvent[], statuses?: EVENT_STATUS[])
             events.map((event, i) => ({
                 event,
                 createdAt: Date.now(),
-                status: statuses?.length ? statuses[i] : EVENT_STATUS.READY
+                status: statuses?.length ? statuses[i] : EVENT_STATUS.READY,
+                rating: DEFAULT_RATING
             }))
         )
     } catch (error: any) {

@@ -282,3 +282,5 @@ export enum MESSAGE_FORMAT {
     MARKDOWN = 'markdown',
     TELEGRAM_MARKDOWN = 'telegram_markdown'
 }
+
+export const DEFAULT_RATING = 5
