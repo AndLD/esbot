@@ -282,7 +282,7 @@ async function parseAdditionalInfoFromPage(
             logger: context.logger,
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
-            errorMatches: ['ProtocolError'],
+            errorMatches: ['ProtocolError', 'Execution context was destroyed'],
             lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null })
         }
     )
