@@ -36,7 +36,7 @@ async function parseCostFromPage(
 
     // Locate the container by ID
     const priceFilterContainer = await page.$(
-        '#event-detail-filter-container-mobile > div:nth-child(3) .sc-fBWQRz.exBHFR'
+        '#event-detail-filter-container-mobile > div:nth-child(3) > div > div > div'
     )
     if (!priceFilterContainer) {
         context.logger.debug(
