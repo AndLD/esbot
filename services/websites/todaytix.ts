@@ -70,18 +70,30 @@ async function parseAdditionalInfoForEvent(
     address: string | null
     minAge: number | null
 }> {
-    const root = await puppeteerService.getPageHtml(event.eventUrl!)
+    return await Utils.retry(
+        async () => {
+            const root = await puppeteerService.getPageHtml(event.eventUrl!)
 
-    const address =
-        event.venue && !event.venue.address
-            ? parseAddressFromPage(root, event.eventUrl!, context)
-            : null
-    const minAge =
-        event.minAge === undefined || event.minAge === null
-            ? parseMinAgeFromPage(root, event.eventUrl!, context)
-            : null
+            const address =
+                event.venue && !event.venue.address
+                    ? parseAddressFromPage(root, event.eventUrl!, context)
+                    : null
+            const minAge =
+                event.minAge === undefined || event.minAge === null
+                    ? parseMinAgeFromPage(root, event.eventUrl!, context)
+                    : null
 
-    return { address, minAge }
+            return { address, minAge }
+        },
+        {
+            attempts: 3,
+            logger: context.logger,
+            logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
+            waitTime: [1000, 3000],
+            errorMatches: ['ProtocolError', 'Execution context was destroyed'],
+            lastAttemptCb: () => ({ address: null, minAge: null })
+        }
+    )
 }
 
 function mapEvent(event: IEvent): IMappedEvent {
