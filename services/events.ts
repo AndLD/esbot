@@ -138,8 +138,7 @@ async function getCountOfNotPostedEvents() {
         const count = await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
             postedAt: { $exists: false },
             error: { $exists: false },
-            status: EVENT_STATUS.READY,
-            'event.startDate': { $gt: Date.now() }
+            status: EVENT_STATUS.READY
         })
         return count
     } catch (error: any) {
@@ -168,9 +167,7 @@ async function getNotPostedEvents() {
             {
                 postedAt: { $exists: false },
                 error: { $exists: false },
-                status: EVENT_STATUS.READY,
-                // TODO: Test this filter
-                'event.startDate': { $gt: Date.now() }
+                status: EVENT_STATUS.READY
             },
             {
                 sort: { createdAt: 1 }

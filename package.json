@@ -8,6 +8,7 @@
         "pm2-staging": "pm2 startOrRestart ecosystem.config.json --env staging",
         "prod": "node ts-built/index",
         "dev": "nodemon index.ts",
+        "staging": "NODE_ENV=staging nodemon index.ts",
         "build": "tsc && cpx \"src/cert/*.pem\" ts-built/cert"
     },
     "license": "ISC",

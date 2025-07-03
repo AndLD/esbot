@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios'
 import { Telegraf, TelegramError } from 'telegraf'
 import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
-import { TELEGRAM_CHANNEL_ID, WEBSITES, WEBSITES_API } from '../utils/constants'
+import { environment, TELEGRAM_CHANNEL_ID, WEBSITES, WEBSITES_API } from '../utils/constants'
 import { InputMediaPhoto } from 'telegraf/typings/core/types/typegram'
 import { getLogger } from '../utils/logger'
 import { websitesService } from './websites'
@@ -207,7 +207,9 @@ async function _setupBot(botId: string) {
             ])
             const postedEventsCount = totalEventsCount - (notPostedEventsCount + erroredEventsCount)
 
-            let message = `Cron ${cronService.isActive() ? 'active' : 'inactive'}.\n`
+            let message = `Env: ${environment}.\n\nCron ${
+                cronService.isActive() ? 'active' : 'inactive'
+            }.\n`
             message += `Count of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
                 .map(
