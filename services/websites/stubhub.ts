@@ -242,10 +242,10 @@ async function parseAdditionalInfoFromPage(
     address: string | null
     lineupItem: IMappedLineupItem | null
 }> {
+    let page: Page | null = null
+
     return await Utils.retry(
         async () => {
-            let page: Page | null = null
-
             try {
                 page = await puppeteerService.getPage(event.eventUrl! + '?quantity=2', {
                     waitUntil: 'domcontentloaded',
@@ -283,7 +283,13 @@ async function parseAdditionalInfoFromPage(
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
             errorMatches: ['ProtocolError', 'Execution context was destroyed'],
-            lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null })
+            lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null }),
+            errorCb: async () => {
+                if (page) {
+                    await page.close()
+                    page = null
+                }
+            }
         }
     )
 }
