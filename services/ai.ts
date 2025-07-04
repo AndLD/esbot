@@ -63,7 +63,7 @@ async function _processQueue() {
     const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
     const tagsResponse = await _generateTags(queueRecords)
     // Update tags in DB
-    await eventsService.setEventsTagsBulk(tagsResponse)
+    await eventsService.setEventsTagsBulk(tagsResponse, true)
     // Set STATUS="READY" for processed event IDs
     await eventsService.setEventsStatusBulk(Object.keys(tagsResponse), EVENT_STATUS.READY)
 

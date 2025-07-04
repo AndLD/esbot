@@ -242,40 +242,44 @@ async function parseAdditionalInfoFromPage(
     address: string | null
     lineupItem: IMappedLineupItem | null
 }> {
-    let page: Page | null = null
-
     return await Utils.retry(
         async () => {
+            let page: Page | null = null
+
             try {
-                page = await puppeteerService.getPage(event.eventUrl! + '?quantity=2', {
-                    waitUntil: 'domcontentloaded',
-                    delay: 15_000
-                })
-            } catch (error) {
-                context.logger.error(
-                    `Parsing ${context.websiteLabel}. Parsing additional info failed with error. Skipping parsing additional info for the event. Event URL: ${event.eventUrl}. Error: ${error}`
-                )
-                return { cost: null, address: null, lineupItem: null }
+                try {
+                    page = await puppeteerService.getPage(event.eventUrl! + '?quantity=2', {
+                        waitUntil: 'domcontentloaded',
+                        delay: 15_000
+                    })
+                } catch (error) {
+                    context.logger.error(
+                        `Parsing ${context.websiteLabel}. Parsing additional info failed with error. Skipping parsing additional info for the event. Event URL: ${event.eventUrl}. Error: ${error}`
+                    )
+                    return { cost: null, address: null, lineupItem: null }
+                }
+
+                const cost = await parseCostFromPage(page, context)
+                await page.keyboard.press('Escape')
+                const address = await parseAddressFromPage(page, context)
+                await page.keyboard.press('Escape')
+                const lineupItem = await parseLineupItemFromPage(page, context)
+
+                if (lineupItem?.url && !event.tags?.length) {
+                    await puppeteerService.pageGoTo(page, lineupItem.url, {
+                        waitUntil: 'domcontentloaded',
+                        delay: 15_000
+                    })
+
+                    lineupItem.categories = await parsePerformerCategoriesFromPage(page, context)
+                }
+
+                return { cost, address, lineupItem }
+            } finally {
+                if (page) {
+                    await page.close()
+                }
             }
-
-            const cost = await parseCostFromPage(page, context)
-            await page.keyboard.press('Escape')
-            const address = await parseAddressFromPage(page, context)
-            await page.keyboard.press('Escape')
-            const lineupItem = await parseLineupItemFromPage(page, context)
-
-            if (lineupItem?.url && !event.tags?.length) {
-                await puppeteerService.pageGoTo(page, lineupItem.url, {
-                    waitUntil: 'domcontentloaded',
-                    delay: 15_000
-                })
-
-                lineupItem.categories = await parsePerformerCategoriesFromPage(page, context)
-            }
-
-            await page.close()
-
-            return { cost, address, lineupItem }
         },
         {
             attempts: 3,
@@ -283,13 +287,7 @@ async function parseAdditionalInfoFromPage(
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
             errorMatches: ['ProtocolError', 'Execution context was destroyed'],
-            lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null }),
-            errorCb: async () => {
-                if (page) {
-                    await page.close()
-                    page = null
-                }
-            }
+            lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null })
         }
     )
 }
@@ -326,7 +324,7 @@ async function applyAdditionalInfoForEvent(
                             .join(' ')
                     )
                     ?.join(', ') || null
-            event.tags = result.lineupItem.categories
+            event.tags = Utils.refineTags(result.lineupItem.categories)
         }
     }
 }

@@ -488,23 +488,12 @@ export const Utils = {
             waitTime: number | [number, number]
             errorMatches?: string[]
             lastAttemptCb?: () => ErrorReturn
-            errorCb?: (error: any) => Promise<void> | void
         }
     ) {
         for (let i = 1; i <= options.attempts; i++) {
             try {
                 return await fn()
             } catch (error: any) {
-                if (options.errorCb) {
-                    try {
-                        await options.errorCb(error)
-                    } catch (cbError) {
-                        options.logger.error(
-                            `${options.logPrefix}. Error in error callback: ${cbError}`
-                        )
-                    }
-                }
-
                 const stringifiedError = error.toString()
                 const errorMatch = options.errorMatches?.find((match) =>
                     stringifiedError.includes(match)
