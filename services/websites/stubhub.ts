@@ -50,12 +50,19 @@ async function parseCostFromPage(
     await priceFilterContainer.click()
 
     const modalPrices = await page.$$('#modal-root [role="slider"]')
-    const minPrice = (await modalPrices[0].evaluate((el) =>
-        el.getAttribute('aria-valuenow')
-    )) as string
-    const maxPrice = (await modalPrices[1].evaluate((el) =>
-        el.getAttribute('aria-valuenow')
-    )) as string
+    let minPrice: string | null = null
+    let maxPrice: string | null = null
+
+    if (modalPrices[0]) {
+        minPrice = (await modalPrices[0].evaluate((el) =>
+            el.getAttribute('aria-valuenow')
+        )) as string
+    }
+    if (modalPrices[1]) {
+        maxPrice = (await modalPrices[1].evaluate((el) =>
+            el.getAttribute('aria-valuenow')
+        )) as string
+    }
 
     if (typeof minPrice !== 'string' && typeof maxPrice !== 'string') {
         return null
