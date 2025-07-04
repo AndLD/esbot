@@ -285,6 +285,13 @@ async function parseAdditionalInfoFromPage(
             errorMatches: ['ProtocolError', 'Execution context was destroyed'],
             lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null }),
             errorCb: async () => {
+                context.logger.warn(
+                    `Parsing ${
+                        context.websiteLabel
+                    }. Error callback triggered during parsing additional info for event. Puppeteer page URL: ${page?.url()}. Event URL: ${
+                        event.eventUrl
+                    }`
+                )
                 if (page) {
                     await page.close()
                     page = null
@@ -326,7 +333,7 @@ async function applyAdditionalInfoForEvent(
                             .join(' ')
                     )
                     ?.join(', ') || null
-            event.tags = result.lineupItem.categories
+            event.tags = Utils.refineTags(result.lineupItem.categories)
         }
     }
 }

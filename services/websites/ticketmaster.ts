@@ -1,6 +1,5 @@
 import axios, { Axios, AxiosError, AxiosResponse } from 'axios'
 import {
-    COUNTRIES_BY_CODES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
     WEBSITES,
@@ -17,7 +16,6 @@ import { IApiResponse, IEvent, IOfferResponse } from '../../utils/interfaces/web
 import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
 import { Counters } from '../../utils/interfaces/websites/utils'
-import { add } from 'lodash'
 
 const logger = getLogger('services/websites/ticketmaster')
 

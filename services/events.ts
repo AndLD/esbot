@@ -384,14 +384,15 @@ async function getEventsByIds(eventIds: string[]) {
     }
 }
 
-async function setEventsTagsBulk(eventTagsByIds: Record<string, string[]>) {
+async function setEventsTagsBulk(eventTagsByIds: Record<string, string[]>, isTagsFromAi?: boolean) {
     try {
         const bulkOps = Object.entries(eventTagsByIds).map(([eventId, tags]) => ({
             updateOne: {
                 filter: { _id: new ObjectId(eventId) },
                 update: {
                     $set: {
-                        'event.tags': tags.map((tag) => (tag.startsWith('#') ? tag.slice(1) : tag))
+                        'event.tags': Utils.refineTags(tags),
+                        'event.isTagsFromAi': isTagsFromAi || false
                     }
                 }
             }

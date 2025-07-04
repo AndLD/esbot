@@ -37,18 +37,31 @@ function getCpuUsagePercent() {
 
 function init() {
     setInterval(async () => {
-        const pagesCount = (await puppeteerService.getBrowser()?.pages())?.length
+        const pages = (await puppeteerService.getBrowser()?.pages()) || []
+        const pagesCount = pages.length
         const totalMem = os.totalmem() / (1024 * 1024)
         const availableMemory = os.freemem() / (1024 * 1024)
         const usedMemory = process.memoryUsage.rss() / (1024 * 1024)
         const cpuPercent = getCpuUsagePercent()
+
+        const pageTitles = await Promise.all(pages.map((page) => page.title()))
 
         logger.info(
             `Stat: { cpu: ${cpuPercent}%, avai_memory: ${availableMemory.toFixed(
                 2
             )}, memory_used: ${usedMemory.toFixed(2)}, total_memory: ${totalMem.toFixed(
                 2
-            )}, puppeteer_pages: ${pagesCount} }`
+            )}, puppeteer_pages: ${pagesCount} ${
+                pagesCount > 1
+                    ? `,\npuppeteer_pages_list: [\n${pages
+                          .map((page, i) =>
+                              page.url() === 'about:blank'
+                                  ? ''
+                                  : `{ url: ${page.url()}, title: "${pageTitles[i]}" }`
+                          )
+                          .join(',\n')}\n] }`
+                    : ''
+            }`
         )
     }, 30_000)
 }
