@@ -22,20 +22,20 @@ function mapEvent(event: IEvent): IMappedEvent {
                   fixed: event.ticket_availability.minimum_ticket_price.value / 100
               }
             : event.ticket_availability.minimum_ticket_price ||
-              event.ticket_availability.maximum_ticket_price
-            ? {
-                  currency: (
-                      event.ticket_availability.minimum_ticket_price ||
-                      event.ticket_availability.maximum_ticket_price
-                  )?.currency,
-                  min: event.ticket_availability.minimum_ticket_price?.value
-                      ? event.ticket_availability.minimum_ticket_price.value / 100
-                      : null,
-                  max: event.ticket_availability.maximum_ticket_price?.value
-                      ? event.ticket_availability.maximum_ticket_price.value / 100
-                      : null
-              }
-            : null
+                event.ticket_availability.maximum_ticket_price
+              ? {
+                    currency: (
+                        event.ticket_availability.minimum_ticket_price ||
+                        event.ticket_availability.maximum_ticket_price
+                    )?.currency,
+                    min: event.ticket_availability.minimum_ticket_price?.value
+                        ? event.ticket_availability.minimum_ticket_price.value / 100
+                        : null,
+                    max: event.ticket_availability.maximum_ticket_price?.value
+                        ? event.ticket_availability.maximum_ticket_price.value / 100
+                        : null
+                }
+              : null
         : null
 
     const { city, country } = Utils.getNormalizedAddressComponents(

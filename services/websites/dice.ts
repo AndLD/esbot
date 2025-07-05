@@ -270,10 +270,8 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                                           : getSymbolFromCurrency(event.price.currency)
                                   }${event.price.amount / 100}`
                                 : event.price.amount_from !== null
-                                ? `${getSymbolFromCurrency(event.price.currency)}${
-                                      event.price.amount_from / 100
-                                  }+`
-                                : null
+                                  ? `${getSymbolFromCurrency(event.price.currency)}${event.price.amount_from / 100}+`
+                                  : null
                             : null,
                         ticketsUrl: null,
                         imageUrl: event.images.square
@@ -298,9 +296,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
 
             for (const chunk of chunks) {
                 logger.info(
-                    `Parsing DICE. Processing mapped items chunk ${chunks.indexOf(chunk) + 1}/${
-                        chunks.length
-                    }`
+                    `Parsing DICE. Processing mapped items chunk ${chunks.indexOf(chunk) + 1}/${chunks.length}`
                 )
 
                 // Additional processors

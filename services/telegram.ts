@@ -61,16 +61,12 @@ const _downloadAsBuffer = async (url: string, attempt = 1): Promise<Buffer | nul
             logger.error(`404 for image URL: ${url}`)
             return null
         } else if (isAggregateError || isGetAddrInfoError) {
-            const message = `${
-                isAggregateError ? 'AggregateError' : 'getaddrinfo error'
-            } for image URL: ${url}`
+            const message = `${isAggregateError ? 'AggregateError' : 'getaddrinfo error'} for image URL: ${url}`
 
             if (attempt <= 5) {
                 const waitTime = 2000
                 logger.warn(
-                    `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${
-                        attempt + 1
-                    }...`
+                    `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${attempt + 1}...`
                 )
                 await Utils.sleep(waitTime)
 
@@ -207,9 +203,7 @@ async function _setupBot(botId: string) {
             ])
             const postedEventsCount = totalEventsCount - (notPostedEventsCount + erroredEventsCount)
 
-            let message = `Env: ${environment}.\n\nCron ${
-                cronService.isActive() ? 'active' : 'inactive'
-            }.\n`
+            let message = `Env: ${environment}.\n\nCron ${cronService.isActive() ? 'active' : 'inactive'}.\n`
             message += `Count of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
                 .map(
@@ -511,9 +505,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
         let remainingSeconds = (secondsPerChunk / chunkSize) * (i + 1) - elapsedSeconds
 
         logger.info(
-            `Chunk ${i + 1}/${messageChunks.length} processed. ${elapsedSeconds.toFixed(
-                2
-            )} s elapsed`
+            `Chunk ${i + 1}/${messageChunks.length} processed. ${elapsedSeconds.toFixed(2)} s elapsed`
         )
 
         if (i === messageChunks.length - 1) {

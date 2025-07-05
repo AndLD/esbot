@@ -40,9 +40,7 @@ async function parseCostFromPage(
     )
     if (!priceFilterContainer) {
         context.logger.debug(
-            `Parsing ${
-                context.websiteLabel
-            }. Price filter container not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Price filter container not found. Event URL: ${page.url()}`
         )
         return null
     }
@@ -95,9 +93,7 @@ async function parseCostFromPage(
 
         if (!firstTicketPriceElement) {
             context.logger.debug(
-                `Parsing ${
-                    context.websiteLabel
-                }. Price container not found. Event URL: ${page.url()}`
+                `Parsing ${context.websiteLabel}. Price container not found. Event URL: ${page.url()}`
             )
             return null
         }
@@ -119,9 +115,7 @@ async function parseCostFromPage(
             cost.fixed = price
 
             context.logger.debug(
-                `Parsing ${
-                    context.websiteLabel
-                }. Parsed cost: ${currencySymbol}${price}. Event URL: ${page.url()}`
+                `Parsing ${context.websiteLabel}. Parsed cost: ${currencySymbol}${price}. Event URL: ${page.url()}`
             )
         } else {
             context.logger.debug(
@@ -194,9 +188,7 @@ async function parseLineupItemFromPage(
 
     if (!performerName || !performerUrl) {
         context.logger.debug(
-            `Parsing ${
-                context.websiteLabel
-            }. Performer name or URL not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Performer name or URL not found. Event URL: ${page.url()}`
         )
         return null
     }
@@ -284,7 +276,22 @@ async function parseAdditionalInfoFromPage(
                 return { cost, address, lineupItem }
             } finally {
                 if (page) {
-                    await page.close()
+                    try {
+                        await Promise.race([
+                            page.close(),
+                            new Promise((_, reject) =>
+                                setTimeout(
+                                    () =>
+                                        reject(new Error('page.close() timed out after 5 seconds')),
+                                    5000
+                                )
+                            )
+                        ])
+                    } catch (error) {
+                        context.logger.error(
+                            `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close page during cleanup. Event URL: ${event.eventUrl}. Error: ${error}`
+                        )
+                    }
                 }
             }
         },

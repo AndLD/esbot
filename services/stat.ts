@@ -57,8 +57,8 @@ function init() {
                               page.url() === 'about:blank'
                                   ? ''
                                   : page.isClosed()
-                                  ? `{ isClosed: true }`
-                                  : `{ url: "${page.url()}" }`
+                                    ? `{ isClosed: true }`
+                                    : `{ url: "${page.url()}" }`
                           )
                           .join(',\n')}\n] }`
                     : ''

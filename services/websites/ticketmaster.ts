@@ -125,9 +125,7 @@ async function parseCost(mappedEvents: IMappedEvent[], headers?: Record<string, 
 
         if ((i + 1) % 10 === 0) {
             logger.info(
-                `Parsing TICKETMASTER. Parsed cost for ${
-                    i + 1
-                }/${costlessEventsCount} costless events`
+                `Parsing TICKETMASTER. Parsed cost for ${i + 1}/${costlessEventsCount} costless events`
             )
         }
 
@@ -156,9 +154,7 @@ async function parseCost(mappedEvents: IMappedEvent[], headers?: Record<string, 
         if (mappedEvents.indexOf(event) !== mappedEvents.length - 1) {
             const waitTime = Utils.getRandomIntInRange(60_000, 120_000)
             logger.debug(
-                `Parsing TICKETMASTER. Waiting ${(waitTime / 1000).toFixed(
-                    2
-                )}s before next request...`
+                `Parsing TICKETMASTER. Waiting ${(waitTime / 1000).toFixed(2)}s before next request...`
             )
             await Utils.sleep(waitTime)
         }
@@ -196,8 +192,8 @@ function mapEvent(event: IEvent): IMappedEvent {
                   const maxPrice = priceRange.max
                       ? `-${currencySymbol}${priceRange.max}`
                       : priceRange.min > 0
-                      ? '+'
-                      : ''
+                        ? '+'
+                        : ''
                   const result = `${minPrice}${maxPrice}`
                   const splitted = result.split('-')
 
@@ -258,8 +254,8 @@ function mapEvent(event: IEvent): IMappedEvent {
             event.dates.status?.code === 'onsale'
                 ? true
                 : event.dates.status?.code === 'offsale'
-                ? false
-                : null,
+                  ? false
+                  : null,
         ticketsUrl:
             event.sales && new Date(event.sales.public.startDateTime) <= new Date()
                 ? event.url || null
@@ -525,9 +521,7 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
 
             for (const chunk of chunks) {
                 logger.info(
-                    `Parsing TICKETMASTER. Processing mapped items chunk ${
-                        chunks.indexOf(chunk) + 1
-                    }/${chunks.length}`
+                    `Parsing TICKETMASTER. Processing mapped items chunk ${chunks.indexOf(chunk) + 1}/${chunks.length}`
                 )
 
                 // Additional processors
@@ -626,8 +620,6 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
             counters.missingUrlTotal
         } missing URL, ${counters.missingDateTotal} missing start date, ${
             counters.skippedByFilters
-        } filtered out.\nSession ended under with conditional variables:\n${JSON.stringify(
-            conditionalVariables
-        )}`
+        } filtered out.\nSession ended under with conditional variables:\n${JSON.stringify(conditionalVariables)}`
     )
 }
