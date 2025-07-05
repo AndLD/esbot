@@ -11,15 +11,19 @@ export const DEFAULT_PAGE = 'about:blank'
 
 let browser: Browser
 const allowedTargets = new Set<string>()
+const pageToUrlMap = new Map<Page, string>()
 
 async function closePage(page: Page): Promise<void> {
-    const pageUrl = page.url()
-    if (allowedTargets.has(pageUrl)) {
-        await page.close()
+    const pageUrl = pageToUrlMap.get(page) || page.url() // Get URL from map or fallback to current URL
+    if (pageUrl && allowedTargets.has(pageUrl)) {
         allowedTargets.delete(pageUrl)
-    } else {
-        logger.warn(`Attempted to close an unmanaged page: ${pageUrl}`)
-        await page.close() // Still try to close it, but log a warning
+    }
+    pageToUrlMap.delete(page)
+    page.removeAllListeners('framenavigated') // Remove listener to prevent memory leaks
+    try {
+        await page.close()
+    } catch (error) {
+        logger.warn(`Failed to close page: ${pageUrl}. Error: ${error}`)
     }
 }
 
@@ -71,7 +75,22 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
     let page: Page | undefined
     try {
         page = await browser.newPage()
-        allowedTargets.add(page.url())
+        const initialUrl = page.url()
+        allowedTargets.add(initialUrl)
+        pageToUrlMap.set(page, initialUrl)
+
+        page.on('framenavigated', async (frame) => {
+            if (frame === page?.mainFrame()) {
+                const oldUrl = pageToUrlMap.get(page)
+                const newUrl = page.url()
+                if (oldUrl && oldUrl !== newUrl) {
+                    allowedTargets.delete(oldUrl)
+                    allowedTargets.add(newUrl)
+                    pageToUrlMap.set(page, newUrl)
+                    logger.debug(`Page navigated: ${oldUrl} -> ${newUrl}`)
+                }
+            }
+        })
 
         await Promise.all([
             page.setUserAgent(
@@ -87,7 +106,11 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
     } catch (error: any) {
         if (page) {
             // If page creation failed, ensure it's removed from allowedTargets if it was added
-            allowedTargets.delete(page.url())
+            const pageUrl = pageToUrlMap.get(page) || page.url() // Fallback to page.url() if not in map
+            if (pageUrl) {
+                allowedTargets.delete(pageUrl)
+            }
+            pageToUrlMap.delete(page)
             try {
                 await page.close()
             } catch (closeError) {
@@ -125,10 +148,7 @@ async function pageGoTo(
     const delay = options?.delay || 3_000
 
     try {
-        const oldUrl = page.url()
         await page.goto(url, { waitUntil, timeout })
-        allowedTargets.delete(oldUrl)
-        allowedTargets.add(page.url())
         if (waitUntil === 'domcontentloaded') {
             logger.debug(
                 `Puppeteer is waiting ${(delay / 1000).toFixed(2)}s after "domcontentloaded"... Page URL: ${url}`
