@@ -45,6 +45,21 @@ async function init() {
     // @ts-ignore
     browser = response.browser
 
+    browser.on('targetcreated', async (target) => {
+        if (target.type() === 'page') {
+            // Check if this target was opened by another target (i.e., it's a popup)
+            if (target.opener()) {
+                const newPage = await target.page()
+                if (newPage) {
+                    logger.warn(
+                        `A popup window was opened to "${await newPage.url()}" and was automatically closed.`
+                    )
+                    await newPage.close()
+                }
+            }
+        }
+    })
+
     logger.info('Puppeteer browser started.')
 }
 
@@ -52,7 +67,7 @@ async function getPage(
     url: string,
     options?: { userAgent?: string; waitUntil?: PuppeteerLifeCycleEvent; delay?: number }
 ) {
-    logger.info(`Puppeteer getPage: Creating new page for URL: "${url}`)
+    logger.debug(`Puppeteer getPage: Creating new page for URL: "${url}`)
     const page = await _newPage()
     await pageGoTo(page, url, { waitUntil: options?.waitUntil, delay: options?.delay })
     return page

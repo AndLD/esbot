@@ -77,10 +77,7 @@ async function parseWebsite(baseUrl: WEBSITES, callback?: (messages: ITelegramMe
         jsonService.setWebsiteEnabled(baseUrl, true)
     } catch (error) {
         logger.error(
-            `Parsing ${Utils.getEnumKeyByValue(
-                WEBSITES,
-                baseUrl
-            )}. Parsing session failed unexpectedly. ${
+            `Parsing ${Utils.getEnumKeyByValue(WEBSITES, baseUrl)}. Parsing session failed unexpectedly. ${
                 !(error as any).toString().startsWith('Error: ') ? 'Error: ' : ''
             }${error}`
         )
