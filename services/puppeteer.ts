@@ -8,7 +8,7 @@ import { Utils } from '../utils/utils'
 const logger = getLogger('services/puppeteer')
 
 let browser: Browser
-const allowedTargets = new Set<string>()
+const allowedTargets = new Set<string>(['about:blank'])
 
 async function closePage(page: Page): Promise<void> {
     const pageUrl = page.url()
