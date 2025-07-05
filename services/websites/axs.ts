@@ -263,7 +263,7 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
         })
     } finally {
         if (puppeteerPage) {
-            await puppeteerPage.close()
+            await puppeteerService.closePage(puppeteerPage)
         } else if (headers['x-puppeteer-page-id'] && proxyClient) {
             try {
                 await proxyClient.delete(`/puppeteer-page/${headers['x-puppeteer-page-id']}`)

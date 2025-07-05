@@ -368,6 +368,6 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
             }
         })
     } finally {
-        await puppeteerPage.close()
+        await puppeteerService.closePage(puppeteerPage)
     }
 }
