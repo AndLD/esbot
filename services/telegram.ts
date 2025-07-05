@@ -196,12 +196,20 @@ async function _setupBot(botId: string) {
         } else if (message.startsWith('get_status')) {
             const websites = jsonService.getData().websites
 
-            const [totalEventsCount, notPostedEventsCount, erroredEventsCount] = await Promise.all([
-                eventsService.getCountOfEvents(),
-                eventsService.getCountOfNotPostedEvents(),
-                eventsService.getCountOfErroredEvents()
-            ])
-            const postedEventsCount = totalEventsCount - (notPostedEventsCount + erroredEventsCount)
+            const [totalEventsCount, notPostedEventsCount, eventsCountByStatuses] =
+                await Promise.all([
+                    eventsService.getCountOfEvents(),
+                    eventsService.getCountOfNotPostedEvents(),
+                    eventsService.countAllEventsByStatuses([
+                        EVENT_STATUS.BUILD,
+                        EVENT_STATUS.PROCESSING,
+                        EVENT_STATUS.ERROR
+                    ])
+                ])
+            const postedEventsCount =
+                totalEventsCount -
+                (notPostedEventsCount +
+                    Object.values(eventsCountByStatuses).reduce((acc, curr) => acc + curr, 0))
 
             let message = `Env: ${environment}.\n\nCron ${cronService.isActive() ? 'active' : 'inactive'}.\n`
             message += `Count of bots: ${Object.keys(botRecords).length}.\n`
@@ -235,11 +243,15 @@ async function _setupBot(botId: string) {
             }
 
             message += `\n\nPosted events: ${postedEventsCount}`
-            message += `\n\nNot posted events: ${notPostedEventsCount}`
-            message += `\nErrored events: ${erroredEventsCount}`
+            message += `\nNot posted events: ${notPostedEventsCount}`
+
+            message += `\n\nEvents by statuses:`
+            Object.entries(eventsCountByStatuses).forEach((entry) => {
+                message += `\n${entry[0]}: ${entry[1]}`
+            })
 
             const messagesInQueue = _getTotalMessagesOnQueue()
-            message += `\nMessages queue items: ${messagesInQueue}`
+            message += `\n\nMessages queue items: ${messagesInQueue}`
             message += `\nGenerate tags queue items: ${aiService.getGenerateTagsQueueItemsCount()}`
 
             await ctx.reply(message)
