@@ -112,12 +112,40 @@ async function setEventFieldValue(
     }
 }
 
+async function setEventFieldValues(
+    websiteUrl: WEBSITES,
+    sourceEventId: string,
+    fieldValues: Record<string, any>
+) {
+    try {
+        const result = await dbService.updateDocByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                'event.websiteBaseUrl': websiteUrl,
+                'event.sourceEventId': sourceEventId
+            },
+            { $set: fieldValues }
+        )
+        if (result.modifiedCount === 0) {
+            throw new Error('No documents were updated')
+        }
+        return result
+    } catch (error: any) {
+        throw new Error(
+            `Failed to set event fields (${Object.keys(fieldValues)}) values: ${error.message}`
+        )
+    }
+}
+
 async function setEventPostedAt(websiteUrl: WEBSITES, sourceEventId: string, postedAt: number) {
     return setEventFieldValue(websiteUrl, sourceEventId, 'postedAt', postedAt)
 }
 
 async function setEventError(websiteUrl: WEBSITES, sourceEventId: string, error: string) {
-    return setEventFieldValue(websiteUrl, sourceEventId, 'error', error)
+    return setEventFieldValues(websiteUrl, sourceEventId, {
+        error: error,
+        status: EVENT_STATUS.ERROR
+    })
 }
 
 async function getCountOfEvents(websiteUrl?: WEBSITES) {
@@ -436,6 +464,30 @@ async function getCountEventsByStatus(status: EVENT_STATUS) {
     }
 }
 
+async function countAllEventsByStatuses(
+    statuses?: EVENT_STATUS[]
+): Promise<Record<EVENT_STATUS, number>> {
+    try {
+        const allEvents = await dbService.getDocsByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            statuses ? { status: { $in: statuses } } : {}
+        )
+        const statusCounts: Record<EVENT_STATUS, number> = {} as Record<EVENT_STATUS, number>
+
+        for (const event of allEvents) {
+            if (statusCounts[event.status]) {
+                statusCounts[event.status]++
+            } else {
+                statusCounts[event.status] = 1
+            }
+        }
+        return statusCounts
+    } catch (error: any) {
+        logger.error(`Failed to count all events by statuses: ${error.message}`)
+        return {} as Record<EVENT_STATUS, number>
+    }
+}
+
 export const eventsService = {
     init,
     getEventsByWebsiteAndId,
@@ -455,5 +507,6 @@ export const eventsService = {
     setEventsTagsBulk,
     setEventsStatusBulk,
     getCountEventsByStatus,
+    countAllEventsByStatuses,
     processBuildStatusEvents
 }
