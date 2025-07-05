@@ -47,12 +47,15 @@ async function init() {
 
     browser.on('targetcreated', async (target) => {
         if (target.type() === 'page') {
-            const newPage = await target.page()
-            if (newPage && newPage.opener()) {
-                logger.warn(
-                    `A popup window was opened to "${await newPage.url()}" and was automatically closed.`
-                )
-                await newPage.close()
+            // Check if this target was opened by another target (i.e., it's a popup)
+            if (target.opener()) {
+                const newPage = await target.page()
+                if (newPage) {
+                    logger.warn(
+                        `A popup window was opened to "${await newPage.url()}" and was automatically closed.`
+                    )
+                    await newPage.close()
+                }
             }
         }
     })
