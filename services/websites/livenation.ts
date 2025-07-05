@@ -112,9 +112,7 @@ async function parseCostForTicketmasterOrLivenationEvent(
                 await Utils.sleep(waitTime)
 
                 context.logger.debug(
-                    `Parsing ${context.websiteLabel}. Parsing cost. Retrying attempt ${
-                        attempt + 1
-                    } now.`
+                    `Parsing ${context.websiteLabel}. Parsing cost. Retrying attempt ${attempt + 1} now.`
                 )
 
                 return await parseCostForTicketmasterOrLivenationEvent(event, context, attempt + 1)

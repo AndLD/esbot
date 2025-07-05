@@ -112,19 +112,20 @@ async function _generateTags(events: IGenerateTagsQueueRecord[]) {
 
     try {
         // Prepare the prompt
-        const eventDetails = events.reduce((acc, queueRecord) => {
-            acc[queueRecord.eventId] = {
-                title: queueRecord.title
-            }
-            if (queueRecord.description) {
-                acc[queueRecord.eventId].description = queueRecord.description
-            }
-            return acc
-        }, {} as Record<string, { title: string; description?: string }>)
+        const eventDetails = events.reduce(
+            (acc, queueRecord) => {
+                acc[queueRecord.eventId] = {
+                    title: queueRecord.title
+                }
+                if (queueRecord.description) {
+                    acc[queueRecord.eventId].description = queueRecord.description
+                }
+                return acc
+            },
+            {} as Record<string, { title: string; description?: string }>
+        )
 
-        const prompt = `Here is titles and descriptions by event ids:\n\`\`\`${JSON.stringify(
-            eventDetails
-        )}\`\`\``
+        const prompt = `Here is titles and descriptions by event ids:\n\`\`\`${JSON.stringify(eventDetails)}\`\`\``
 
         // Send the prompt to AI
         const response = await client.responses.create({

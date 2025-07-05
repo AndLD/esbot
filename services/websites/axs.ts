@@ -29,10 +29,10 @@ function mapEvent(event: IEvent): IMappedEvent {
         (allArtists.length && allArtists[0].media.length && allArtists[0].media[0]?.fileName
             ? allArtists[0].media[0].fileName
             : event.venue?.media?.length
-            ? Utils.findRelevantImage(event.venue.media)?.fileName || null
-            : event.relatedMedia?.length
-            ? Utils.findRelevantImage(event.relatedMedia)?.fileName || null
-            : null) || null
+              ? Utils.findRelevantImage(event.venue.media)?.fileName || null
+              : event.relatedMedia?.length
+                ? Utils.findRelevantImage(event.relatedMedia)?.fileName || null
+                : null) || null
     if (imageUrl?.startsWith('https://static.discovery-prod.axs.com')) {
         imageUrl = null
     }
@@ -114,9 +114,7 @@ function generateLogRocketUrl(): string {
     const sessionId = generateHex(16)
     const timestamp = Date.now()
 
-    return `https://app.logrocket.com/kr4aov/axs/s/6-${sessionId}/0/${generateHex(
-        16
-    )}?t=${timestamp}`
+    return `https://app.logrocket.com/kr4aov/axs/s/6-${sessionId}/0/${generateHex(16)}?t=${timestamp}`
 }
 
 export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void) {

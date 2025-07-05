@@ -287,9 +287,7 @@ function mapEvents<T>(
                 return mappings.mapEvent(event)
             } catch (error) {
                 logger.error(
-                    `Parsing ${websiteLabel}. Failed to map event with id=${_getEventId(
-                        event
-                    )} with error: ${error}`
+                    `Parsing ${websiteLabel}. Failed to map event with id=${_getEventId(event)} with error: ${error}`
                 )
                 return null
             }
@@ -326,9 +324,7 @@ async function processMappedEvents(
 
     for (const chunk of chunks) {
         logger.debug(
-            `Parsing ${websiteLabel}. Processing mapped items chunk ${chunks.indexOf(chunk) + 1}/${
-                chunks.length
-            }`
+            `Parsing ${websiteLabel}. Processing mapped items chunk ${chunks.indexOf(chunk) + 1}/${chunks.length}`
         )
 
         if (additionalProcessors.length) {
@@ -682,9 +678,7 @@ async function runParsingSession<ResponseType, EventType>(
             )
         }
         context.logger.info(
-            `Parsing page ${context.page} for ${
-                context.websiteLabel
-            }, from=${mappings.getParamsStartDate()}`
+            `Parsing page ${context.page} for ${context.websiteLabel}, from=${mappings.getParamsStartDate()}`
         )
         const startTime = Date.now()
         const canContinue = await query(context.page)
@@ -703,9 +697,7 @@ async function runParsingSession<ResponseType, EventType>(
             waitTime
         ) {
             logger.info(
-                `Parsing ${context.websiteLabel}. Waiting ${(waitTime / 1000).toFixed(
-                    2
-                )}s before next request...`
+                `Parsing ${context.websiteLabel}. Waiting ${(waitTime / 1000).toFixed(2)}s before next request...`
             )
             await Utils.sleep(waitTime)
         }

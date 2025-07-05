@@ -52,6 +52,7 @@ async function getPage(
     url: string,
     options?: { userAgent?: string; waitUntil?: PuppeteerLifeCycleEvent; delay?: number }
 ) {
+    logger.info(`Puppeteer getPage: Creating new page for URL: "${url}`)
     const page = await _newPage()
     await pageGoTo(page, url, { waitUntil: options?.waitUntil, delay: options?.delay })
     return page
@@ -113,9 +114,7 @@ async function pageGoTo(
         await page.goto(url, { waitUntil, timeout })
         if (waitUntil === 'domcontentloaded') {
             logger.debug(
-                `Puppeteer is waiting ${(delay / 1000).toFixed(
-                    2
-                )}s after "domcontentloaded"... Page URL: ${url}`
+                `Puppeteer is waiting ${(delay / 1000).toFixed(2)}s after "domcontentloaded"... Page URL: ${url}`
             )
             await Utils.sleep(delay)
         }
@@ -146,6 +145,13 @@ async function pageGoTo(
             logger.error(
                 `Puppeteer failed to open page with error. It was last attempt. Page URL: ${url}. Error: ${error}`
             )
+            try {
+                await page.close()
+            } catch (error) {
+                logger.error(
+                    `pageGoTo: Failed to close page during cleanup for url ${url}. Error: ${error}`
+                )
+            }
             throw error
         }
     }
@@ -230,7 +236,7 @@ async function sendRequestFromPage<T>(
         logger,
         logPrefix: 'Send request from Puppeteer page',
         waitTime: [5000, 10_000],
-        lastAttemptCb: () => ({ data: undefined } as Partial<AxiosResponse<T>>)
+        lastAttemptCb: () => ({ data: undefined }) as Partial<AxiosResponse<T>>
     })
 }
 

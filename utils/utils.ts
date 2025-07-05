@@ -146,9 +146,7 @@ export const Utils = {
         },
         link: (text: string, url: string, format: MESSAGE_FORMAT) => {
             if (format === MESSAGE_FORMAT.HTML) {
-                return `<a href="${Utils.encodeTelegramUnsafeChars(url)}">${Utils.escapeText(
-                    text
-                )}</a>`
+                return `<a href="${Utils.encodeTelegramUnsafeChars(url)}">${Utils.escapeText(text)}</a>`
             } else if (format === MESSAGE_FORMAT.MARKDOWN) {
                 return `${Utils.escapeText(text)}: ${Utils.encodeTelegramUnsafeChars(url)}`
             } else if (format === MESSAGE_FORMAT.TELEGRAM_MARKDOWN) {
@@ -168,9 +166,7 @@ export const Utils = {
     },
     convertMappedEventToMessageText(event: IMappedEvent, format: MESSAGE_FORMAT) {
         const sourceTag = `#${Utils.getEnumKeyByValue(WEBSITES, event.websiteBaseUrl)}`
-        const tags = `${sourceTag}${
-            event.tags?.length ? ` ${Utils.refineTags(event.tags).join(' ')}` : ''
-        }`
+        const tags = `${sourceTag}${event.tags?.length ? ` ${Utils.refineTags(event.tags).join(' ')}` : ''}`
         const datePosted = event.datePosted
             ? `🕗 Posted: ${Utils.formatDateRedeable(event.datePosted, {
                   hour: '2-digit',
@@ -183,15 +179,15 @@ export const Utils = {
             event.category && typeof event.category === 'string'
                 ? event.category
                 : event.category && Array.isArray(event.category)
-                ? Array.from(
-                      new Set(
-                          event.category.map((item) => {
-                              const trimmed = item.trim()
-                              return trimmed[0].toUpperCase() + trimmed.slice(1)
-                          })
-                      )
-                  ).join(' - ')
-                : null
+                  ? Array.from(
+                        new Set(
+                            event.category.map((item) => {
+                                const trimmed = item.trim()
+                                return trimmed[0].toUpperCase() + trimmed.slice(1)
+                            })
+                        )
+                    ).join(' - ')
+                  : null
         const category = stringifiedCategory
             ? Utils.formatting.bold(stringifiedCategory, format)
             : null
@@ -212,14 +208,10 @@ export const Utils = {
                       event.venue.venueUrl
                           ? Utils.formatting.link(event.venue.title, event.venue.venueUrl, format)
                           : Utils.formatting.bold(event.venue.title, format)
-                  }${
-                      event.venue.address
-                          ? `\nАдрес: ${Utils.formatting.bold(event.venue.address, format)}`
-                          : ''
-                  }`
+                  }${event.venue.address ? `\nАдрес: ${Utils.formatting.bold(event.venue.address, format)}` : ''}`
                 : event.venue.address
-                ? `📍 Адрес: ${Utils.formatting.bold(event.venue.address, format)}`
-                : null
+                  ? `📍 Адрес: ${Utils.formatting.bold(event.venue.address, format)}`
+                  : null
             : null
         const ageInfo = event.minAge
             ? `👥 Возраст: ${Utils.formatting.bold(`${event.minAge}+`, format)}`
@@ -284,9 +276,7 @@ export const Utils = {
                 }
             }
         } else if (event.summary) {
-            summary = `\n💥 ${Utils.formatting.bold('More info:', format)}\n${Utils.escapeText(
-                event.summary
-            )}`
+            summary = `\n💥 ${Utils.formatting.bold('More info:', format)}\n${Utils.escapeText(event.summary)}`
         }
 
         const ticketsUrl = event.ticketsUrl
@@ -330,11 +320,7 @@ export const Utils = {
         })()
         const ticketInfo = `\n🎟️ ${event.ticketsUrl || cost ? `${ticketsUrl}${cost}` : 'No info'}`
         const source = event.eventUrl
-            ? `💻 ${Utils.formatting.link(
-                  'To event',
-                  Utils.encodeTelegramUnsafeChars(event.eventUrl),
-                  format
-              )}`
+            ? `💻 ${Utils.formatting.link('To event', Utils.encodeTelegramUnsafeChars(event.eventUrl), format)}`
             : null
 
         const getResult = () => {
@@ -512,9 +498,7 @@ export const Utils = {
                         options.logger.error(
                             `${options.logPrefix}. Got error${
                                 errorMatch ? ` "${errorMatch}"` : ''
-                            }. Waiting ${(waitTime / 1000).toFixed()}s before attempt ${
-                                i + 1
-                            }. Raw error: ${error}`
+                            }. Waiting ${(waitTime / 1000).toFixed()}s before attempt ${i + 1}. Raw error: ${error}`
                         )
                         await Utils.sleep(waitTime)
                     } else {
