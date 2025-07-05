@@ -1,5 +1,5 @@
 import { getLogger } from '../utils/logger'
-import { puppeteerService } from './puppeteer'
+import { DEFAULT_PAGE, puppeteerService } from './puppeteer'
 import os from 'os'
 
 const logger = getLogger('services/stat')
@@ -62,7 +62,7 @@ function init() {
                     : ''
             }, allowed_targets: ${allowedTargets.size + 1}${
                 allowedTargets.size + 1 > 1
-                    ? `,\nallowed_targets_list: [\n${Array.from(allowedTargets)
+                    ? `,\nallowed_targets_list: [\n${[DEFAULT_PAGE, ...Array.from(allowedTargets)]
                           .map((url) => `{ url: "${url}" }`)
                           .join(',\n')}\n] }`
                     : ''

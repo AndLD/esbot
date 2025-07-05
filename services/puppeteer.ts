@@ -7,10 +7,10 @@ import { Utils } from '../utils/utils'
 
 const logger = getLogger('services/puppeteer')
 
-const DEFAULT_PAGE = 'about:blank'
+export const DEFAULT_PAGE = 'about:blank'
 
 let browser: Browser
-const allowedTargets = new Set<string>([])
+const allowedTargets = new Set<string>()
 
 async function closePage(page: Page): Promise<void> {
     const pageUrl = page.url()
