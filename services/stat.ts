@@ -42,6 +42,8 @@ function init() {
         const usedMemory = process.memoryUsage.rss() / (1024 * 1024)
         const cpuPercent = getCpuUsagePercent()
 
+        const allowedTargets = puppeteerService.getAllowedTargets()
+
         const pages = (await puppeteerService.getBrowser()?.pages()) || []
         const pagesCount = pages.length
 
@@ -50,12 +52,18 @@ function init() {
                 2
             )}, memory_used: ${usedMemory.toFixed(2)}, total_memory: ${totalMem.toFixed(
                 2
-            )}, puppeteer_pages: ${pagesCount} ${
+            )}, puppeteer_pages: ${pagesCount}${
                 pagesCount > 1
                     ? `,\npuppeteer_pages_list: [\n${pages
-                          .map((page, i) =>
+                          .map((page) =>
                               page.isClosed() ? `{ isClosed: true }` : `{ url: "${page.url()}" }`
                           )
+                          .join(',\n')}\n]`
+                    : ''
+            }, allowed_targets: ${allowedTargets.size + 1}${
+                allowedTargets.size + 1 > 1
+                    ? `,\nallowed_targets_list: [\n${Array.from(allowedTargets)
+                          .map((url) => `{ url: "${url}" }`)
                           .join(',\n')}\n] }`
                     : ''
             }`

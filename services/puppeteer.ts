@@ -7,8 +7,10 @@ import { Utils } from '../utils/utils'
 
 const logger = getLogger('services/puppeteer')
 
+const DEFAULT_PAGE = 'about:blank'
+
 let browser: Browser
-const allowedTargets = new Set<string>(['about:blank'])
+const allowedTargets = new Set<string>([])
 
 async function closePage(page: Page): Promise<void> {
     const pageUrl = page.url()
@@ -41,7 +43,7 @@ async function init() {
             if (!page) return
 
             // Check if this target is explicitly allowed by our code
-            if (!allowedTargets.has(page.url())) {
+            if (!(page.url() == DEFAULT_PAGE || allowedTargets.has(page.url()))) {
                 logger.warn(`Closing unexpected page: ${page.url()}`)
                 try {
                     await page.close()
@@ -85,7 +87,7 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
     } catch (error: any) {
         if (page) {
             // If page creation failed, ensure it's removed from allowedTargets if it was added
-            allowedTargets.delete(await page.url())
+            allowedTargets.delete(page.url())
             try {
                 await page.close()
             } catch (closeError) {
@@ -273,6 +275,10 @@ function getBrowser() {
     return browser
 }
 
+function getAllowedTargets() {
+    return allowedTargets
+}
+
 export const puppeteerService = {
     init,
     getBrowser,
@@ -280,5 +286,6 @@ export const puppeteerService = {
     pageGoTo,
     sendRequestFromPage,
     getPageHtml,
-    closePage
+    closePage,
+    getAllowedTargets
 }
