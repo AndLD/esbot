@@ -277,16 +277,7 @@ async function parseAdditionalInfoFromPage(
             } finally {
                 if (page) {
                     try {
-                        await Promise.race([
-                            page.close(),
-                            new Promise((_, reject) =>
-                                setTimeout(
-                                    () =>
-                                        reject(new Error('page.close() timed out after 5 seconds')),
-                                    5000
-                                )
-                            )
-                        ])
+                        await puppeteerService.closePage(page)
                     } catch (error) {
                         context.logger.error(
                             `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close page during cleanup. Event URL: ${event.eventUrl}. Error: ${error}`

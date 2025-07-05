@@ -8,26 +8,16 @@ import { Utils } from '../utils/utils'
 const logger = getLogger('services/puppeteer')
 
 let browser: Browser
-const activePages = new Map<string, Page>()
+const allowedTargets = new Set<string>()
 
-function getPageId(page: Page): string {
-    for (const [id, activePage] of activePages.entries()) {
-        if (activePage === page) return id
-    }
-    const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-    activePages.set(id, page)
-    return id
-}
-
-function getPageById(pageId: string): Page | undefined {
-    return activePages.get(pageId)
-}
-
-async function closePage(pageId: string): Promise<void> {
-    const page = activePages.get(pageId)
-    if (page) {
+async function closePage(page: Page): Promise<void> {
+    const pageUrl = page.url()
+    if (allowedTargets.has(pageUrl)) {
         await page.close()
-        activePages.delete(pageId)
+        allowedTargets.delete(pageUrl)
+    } else {
+        logger.warn(`Attempted to close an unmanaged page: ${pageUrl}`)
+        await page.close() // Still try to close it, but log a warning
     }
 }
 
@@ -47,14 +37,16 @@ async function init() {
 
     browser.on('targetcreated', async (target) => {
         if (target.type() === 'page') {
-            // Check if this target was opened by another target (i.e., it's a popup)
-            if (target.opener()) {
-                const newPage = await target.page()
-                if (newPage) {
-                    logger.warn(
-                        `A popup window was opened to "${await newPage.url()}" and was automatically closed.`
-                    )
-                    await newPage.close()
+            const page = await target.page()
+            if (!page) return
+
+            // Check if this target is explicitly allowed by our code
+            if (!allowedTargets.has(await page.url())) {
+                logger.warn(`Closing unexpected page: ${await page.url()}`)
+                try {
+                    await page.close()
+                } catch (error) {
+                    logger.error(`Failed to close unexpected page. Error: ${error}`)
                 }
             }
         }
@@ -74,9 +66,10 @@ async function getPage(
 }
 
 async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
-    let page
+    let page: Page | undefined
     try {
         page = await browser.newPage()
+        allowedTargets.add(page.url())
 
         await Promise.all([
             page.setUserAgent(
@@ -91,10 +84,14 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
         return page
     } catch (error: any) {
         if (page) {
+            // If page creation failed, ensure it's removed from allowedTargets if it was added
+            allowedTargets.delete(await page.url())
             try {
                 await page.close()
-            } catch (error) {
-                logger.error(`page.close() failed unexpectedly. Error: ${error}`)
+            } catch (closeError) {
+                logger.error(
+                    `_newPage: Failed to close page during error handling. Error: ${closeError}`
+                )
             }
         }
 
@@ -161,7 +158,8 @@ async function pageGoTo(
                 `Puppeteer failed to open page with error. It was last attempt. Page URL: ${url}. Error: ${error}`
             )
             try {
-                await page.close()
+                const pageToClose = page
+                await puppeteerService.closePage(pageToClose)
             } catch (error) {
                 logger.error(
                     `pageGoTo: Failed to close page during cleanup for url ${url}. Error: ${error}`
@@ -264,7 +262,7 @@ async function getPageHtml(url: string): Promise<HTMLElement> {
 
         return root
     } finally {
-        await puppeteerPage.close()
+        await puppeteerService.closePage(puppeteerPage)
     }
 }
 
@@ -279,7 +277,5 @@ export const puppeteerService = {
     pageGoTo,
     sendRequestFromPage,
     getPageHtml,
-    getPageId,
-    getPageById,
     closePage
 }
