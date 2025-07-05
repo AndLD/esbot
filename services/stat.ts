@@ -54,11 +54,7 @@ function init() {
                 pagesCount > 1
                     ? `,\npuppeteer_pages_list: [\n${pages
                           .map((page, i) =>
-                              page.url() === 'about:blank'
-                                  ? ''
-                                  : page.isClosed()
-                                    ? `{ isClosed: true }`
-                                    : `{ url: "${page.url()}" }`
+                              page.isClosed() ? `{ isClosed: true }` : `{ url: "${page.url()}" }`
                           )
                           .join(',\n')}\n] }`
                     : ''

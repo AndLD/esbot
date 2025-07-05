@@ -41,8 +41,8 @@ async function init() {
             if (!page) return
 
             // Check if this target is explicitly allowed by our code
-            if (!allowedTargets.has(await page.url())) {
-                logger.warn(`Closing unexpected page: ${await page.url()}`)
+            if (!allowedTargets.has(page.url())) {
+                logger.warn(`Closing unexpected page: ${page.url()}`)
                 try {
                     await page.close()
                 } catch (error) {
@@ -123,7 +123,10 @@ async function pageGoTo(
     const delay = options?.delay || 3_000
 
     try {
+        const oldUrl = page.url()
         await page.goto(url, { waitUntil, timeout })
+        allowedTargets.delete(oldUrl)
+        allowedTargets.add(page.url())
         if (waitUntil === 'domcontentloaded') {
             logger.debug(
                 `Puppeteer is waiting ${(delay / 1000).toFixed(2)}s after "domcontentloaded"... Page URL: ${url}`
