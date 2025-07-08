@@ -1,7 +1,7 @@
 import OpenAI from 'openai'
 import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
-import { EVENT_STATUS, IMappedEventRecord } from '../utils/interfaces/events'
+import { EVENT_STATUS, IMappedEventRecord, VALIDATION_REASON } from '../utils/interfaces/events'
 import { SUBCATEGORIES, Utils } from '../utils/utils'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { ITelegramMessage } from '../utils/interfaces/telegram'
@@ -64,39 +64,57 @@ async function _processQueue() {
     const tagsResponse = await _generateTags(queueRecords)
     // Update tags in DB
     await eventsService.setEventsTagsBulk(tagsResponse, true)
-    // Set STATUS="READY" for processed event IDs
-    await eventsService.setEventsStatusBulk(Object.keys(tagsResponse), EVENT_STATUS.READY)
+    const eventIds = Object.keys(tagsResponse)
 
-    // Add messages to queue
-    const eventRecords = await eventsService.getEventsByIds(Object.keys(tagsResponse))
-    const messages = eventRecords.map<ITelegramMessage>(({ event }) =>
-        Utils.convertMappedEventToTelegramMessage(event)
-    )
-    telegramService.addMessagesToQueue(
-        messages.map((message, i) => ({ mappedEvent: eventRecords[i].event, message }))
-    )
+    try {
+        // Add messages to queue
+        let eventRecords = await eventsService.getEventsByIds(eventIds)
+        await eventsService.processBuildStatusEvents(
+            eventRecords,
+            EVENT_STATUS.VALIDATION,
+            VALIDATION_REASON.TAGS_FROM_AI
+        )
+        eventRecords = await eventsService.getEventsByIds(eventIds)
+
+        const messages = eventRecords.map<ITelegramMessage>(({ event }) =>
+            Utils.convertMappedEventToTelegramMessage(event)
+        )
+        telegramService.addMessagesToQueue(
+            messages.map((message, i) => ({ mappedEvent: eventRecords[i].event, message }))
+        )
+    } catch {
+        // Set STATUS="BUILD" for processed event IDs
+        await eventsService.setEventsStatusBulk(eventIds, EVENT_STATUS.BUILD)
+    }
 }
 
-async function addEventIdsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
+async function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
     generateTagsQueue.push(
         ...eventRecords.map((eventRecord) => {
-            const description = eventRecord.event.description || eventRecord.event.summary
+            let description = eventRecord.event.description || eventRecord.event.summary || ''
             const queueRecord: IGenerateTagsQueueRecord = {
                 eventId: eventRecord._id.toString(),
                 title: eventRecord.event.title
             }
+            if (!description) {
+                if (Array.isArray(eventRecord.event.lineup)) {
+                    const performerCategories = eventRecord.event.lineup
+                        .map((artist) => artist.categories)
+                        .flat()
+                        .filter(Boolean)
+                        .join(', ')
+
+                    if (performerCategories) {
+                        description += `Performer categories: ${performerCategories}.`
+                    }
+                }
+                if (eventRecord.event.venue?.title) {
+                    description += `Venue name: "${eventRecord.event.venue.title}".`
+                }
+            }
+
             if (description) {
                 queueRecord.description = description
-            } else if (Array.isArray(eventRecord.event.lineup)) {
-                const performerCategories = eventRecord.event.lineup
-                    .map((artist) => artist.categories)
-                    .flat()
-                    .filter(Boolean)
-                    .join(', ')
-
-                if (performerCategories) {
-                    queueRecord.description = 'Performer categories: ' + performerCategories
-                }
             }
 
             return queueRecord
@@ -157,6 +175,6 @@ function getGenerateTagsQueueItemsCount() {
 
 export const aiService = {
     init,
-    addEventIdsToGenerateTagsQueue,
+    addEventsToGenerateTagsQueue,
     getGenerateTagsQueueItemsCount
 }

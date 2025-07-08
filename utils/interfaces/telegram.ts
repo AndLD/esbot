@@ -1,5 +1,5 @@
 import { Telegraf } from 'telegraf'
-import { IMappedEvent } from './events'
+import { EVENT_STATUS, IMappedEvent } from './events'
 
 export interface ITelegramMessage {
     imageUrl: string | null
@@ -16,4 +16,5 @@ export interface ITelegramBotRecord {
 export interface IMessageQueueRecord {
     message: ITelegramMessage
     mappedEvent: IMappedEvent
+    status?: EVENT_STATUS
 }

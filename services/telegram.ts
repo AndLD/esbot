@@ -1,7 +1,14 @@
 import axios, { AxiosError } from 'axios'
 import { Telegraf, TelegramError } from 'telegraf'
 import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
-import { environment, TELEGRAM_CHANNEL_ID, WEBSITES, WEBSITES_API } from '../utils/constants'
+import {
+    environment,
+    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
+    SEND_PARSED_EVENTS_TO_TELEGRAM,
+    TELEGRAM_CHANNEL_ID,
+    WEBSITES,
+    WEBSITES_API
+} from '../utils/constants'
 import { InputMediaPhoto } from 'telegraf/typings/core/types/typegram'
 import { getLogger } from '../utils/logger'
 import { websitesService } from './websites'
@@ -11,7 +18,7 @@ import { IMessageQueueRecord, ITelegramBotRecord } from '../utils/interfaces/tel
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
 import { aiService } from './ai'
-import { EVENT_STATUS } from '../utils/interfaces/events'
+import { EVENT_STATUS, VALIDATION_REASON } from '../utils/interfaces/events'
 
 const logger = getLogger('services/telegram')
 
@@ -44,7 +51,7 @@ async function init() {
 
     Object.keys(botRecords).map(_setupBot)
 
-    if (process.env.SEND_PARSED_EVENTS_TO_TELEGRAM === '1') {
+    if (SEND_PARSED_EVENTS_TO_TELEGRAM) {
         queueTimeout = setInterval(_processQueue, 1000)
     }
 }
@@ -200,9 +207,11 @@ async function _setupBot(botId: string) {
                 await Promise.all([
                     eventsService.getCountOfEvents(),
                     eventsService.getCountOfNotPostedEvents(),
+                    eventsService.getCountOfErroredEvents(),
                     eventsService.countAllEventsByStatuses([
                         EVENT_STATUS.BUILD,
                         EVENT_STATUS.PROCESSING,
+                        EVENT_STATUS.VALIDATION,
                         EVENT_STATUS.ERROR
                     ])
                 ])
@@ -355,7 +364,7 @@ async function _setupBot(botId: string) {
                 EVENT_STATUS.PROCESSING
             )
             if (processingEventRecords.length > 0) {
-                aiService.addEventIdsToGenerateTagsQueue(processingEventRecords)
+                aiService.addEventsToGenerateTagsQueue(processingEventRecords)
                 await ctx.reply(
                     `Added ${processingEventRecords.length} events to the AI generate tags queue.`
                 )
@@ -410,7 +419,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                         throwError: true
                     }
                 )
-                eventsService.setEventPostedAt(
+                await eventsService.setEventPostedAt(
                     messagesQueueRecord.mappedEvent.websiteBaseUrl,
                     messagesQueueRecord.mappedEvent.sourceEventId,
                     Date.now()
@@ -502,7 +511,9 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     eventsService.setEventError(
                         messagesQueueRecord.mappedEvent.websiteBaseUrl,
                         messagesQueueRecord.mappedEvent.sourceEventId,
-                        error?.toString() || 'unknown error'
+                        error?.toString() || 'unknown error',
+                        EVENT_STATUS.VALIDATION,
+                        VALIDATION_REASON.POSTING_EVENTS_FOR_VALIDATION_ERROR
                     )
                 }
             } finally {
@@ -541,6 +552,12 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
 }
 
 function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
+    if (!SEND_ALL_PARSED_EVENTS_FOR_VALIDATION) {
+        messagesQueueRecords = messagesQueueRecords.filter(
+            (messagesQueueRecord) => messagesQueueRecord.status === EVENT_STATUS.VALIDATION
+        )
+    }
+
     if (!messagesQueueRecords.length) {
         return
     }
