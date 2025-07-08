@@ -1,6 +1,11 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId, UpdateFilter } from 'mongodb'
 import { COLLECTION, DEFAULT_RATING, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
-import { EVENT_STATUS, IMappedEvent, IMappedEventRecord } from '../utils/interfaces/events'
+import {
+    EVENT_STATUS,
+    IMappedEvent,
+    IMappedEventRecord,
+    VALIDATION_REASON
+} from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
 import { dbService } from './db'
 import { Utils } from '../utils/utils'
@@ -14,7 +19,7 @@ function init() {
 }
 
 function _startBuildStatusEventsProcessing() {
-    queueTimeout = setInterval(processBuildStatusEvents, 10 * 60_000)
+    queueTimeout = setInterval(processBuildStatusEvents, 5 * 60_000)
 }
 
 function _stopBuildStatusEventsProcessing() {
@@ -24,8 +29,14 @@ function _stopBuildStatusEventsProcessing() {
     }
 }
 
-async function processBuildStatusEvents() {
-    const eventRecords = await eventsService.getEventsByStatus(EVENT_STATUS.BUILD)
+async function processBuildStatusEvents(
+    eventRecords?: IMappedEventRecord[],
+    resultStatus: EVENT_STATUS = EVENT_STATUS.READY,
+    validationReason?: VALIDATION_REASON
+) {
+    if (!eventRecords) {
+        eventRecords = await eventsService.getEventsByStatus(EVENT_STATUS.BUILD)
+    }
 
     logger.info(`Processing BUILD status events. ${eventRecords.length} items on queue`)
 
@@ -46,7 +57,19 @@ async function processBuildStatusEvents() {
         const bulkOps = Object.entries(messageByEventIds).map(([eventId, messageBuild]) => ({
             updateOne: {
                 filter: { _id: new ObjectId(eventId) },
-                update: { $set: { 'event.messageBuild': messageBuild, status: EVENT_STATUS.READY } }
+                update: {
+                    $set: {
+                        'event.messageBuild': messageBuild,
+                        status: resultStatus
+                    },
+                    ...(validationReason
+                        ? {
+                              $push: {
+                                  validationReasons: validationReason
+                              }
+                          }
+                        : {})
+                }
             }
         }))
 
@@ -112,7 +135,7 @@ async function setEventFieldValue(
     }
 }
 
-async function setEventFieldValues(
+async function _setEventFieldValues(
     websiteUrl: WEBSITES,
     sourceEventId: string,
     fieldValues: Record<string, any>
@@ -137,15 +160,55 @@ async function setEventFieldValues(
     }
 }
 
+async function _updateEvent(
+    websiteUrl: WEBSITES,
+    sourceEventId: string,
+    updates: UpdateFilter<IMappedEventRecord>
+) {
+    try {
+        const result = await dbService.updateDocByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                'event.websiteBaseUrl': websiteUrl,
+                'event.sourceEventId': sourceEventId
+            },
+            updates
+        )
+        if (result.modifiedCount === 0) {
+            throw new Error('No documents were updated')
+        }
+        return result
+    } catch (error: any) {
+        throw new Error(`Failed to update event: ${error.message}`)
+    }
+}
+
 async function setEventPostedAt(websiteUrl: WEBSITES, sourceEventId: string, postedAt: number) {
     return setEventFieldValue(websiteUrl, sourceEventId, 'postedAt', postedAt)
 }
 
-async function setEventError(websiteUrl: WEBSITES, sourceEventId: string, error: string) {
-    return setEventFieldValues(websiteUrl, sourceEventId, {
-        error: error,
-        status: EVENT_STATUS.ERROR
-    })
+async function setEventError(
+    websiteUrl: WEBSITES,
+    sourceEventId: string,
+    error: string,
+    status: EVENT_STATUS.VALIDATION | EVENT_STATUS.ERROR,
+    validationReason?: VALIDATION_REASON
+) {
+    const updates: Record<string, any> = {
+        $set: {
+            error,
+            status
+        },
+        ...(validationReason
+            ? {
+                  $push: {
+                      validationReasons: validationReason
+                  }
+              }
+            : {})
+    }
+
+    return _updateEvent(websiteUrl, sourceEventId, updates)
 }
 
 async function getCountOfEvents(websiteUrl?: WEBSITES) {

@@ -335,6 +335,7 @@ async function processMappedEvents(
             mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
         )
 
+        // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
         const messages = chunk
             .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
             .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
@@ -347,7 +348,7 @@ async function processMappedEvents(
             callback(messages)
         }
 
-        aiService.addEventIdsToGenerateTagsQueue(
+        aiService.addEventsToGenerateTagsQueue(
             mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
         )
         telegramService.addMessagesToQueue(
