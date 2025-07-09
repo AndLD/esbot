@@ -308,8 +308,17 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                     mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
                 )
 
-                const messages = chunk
-                    .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+                const mappedItemsForMessages: IMappedEvent[] = []
+                const messages = mappedItems
+                    .filter((mappedItem, i) => {
+                        if (statuses[i] === EVENT_STATUS.READY) {
+                            mappedItemsForMessages.push(mappedItem)
+
+                            return true
+                        }
+
+                        return false
+                    })
                     .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
                 // Save mapped events to DB
@@ -327,7 +336,11 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 )
 
                 telegramService.addMessagesToQueue(
-                    messages.map((message, i) => ({ mappedEvent: chunk[i], message }))
+                    messages.map((message, i) => ({
+                        message,
+                        mappedEvent: mappedItemsForMessages[i],
+                        status: EVENT_STATUS.READY
+                    }))
                 )
 
                 jsonService.setLastDatePickedForWebsite(

@@ -88,7 +88,11 @@ async function _processQueue() {
             Utils.convertMappedEventToTelegramMessage(event)
         )
         telegramService.addMessagesToQueue(
-            messages.map((message, i) => ({ mappedEvent: eventRecords[i].event, message }))
+            messages.map((message, i) => ({
+                mappedEvent: eventRecords[i].event,
+                message,
+                status: eventRecords[i].status
+            }))
         )
     } catch {
         // Set STATUS="BUILD" for processed event IDs

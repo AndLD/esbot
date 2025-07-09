@@ -434,8 +434,17 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                 mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
             )
 
+            const mappedItemsForMessages: IMappedEvent[] = []
             const messages = mappedItems
-                .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+                .filter((mappedItem, i) => {
+                    if (statuses[i] === EVENT_STATUS.READY) {
+                        mappedItemsForMessages.push(mappedItem)
+
+                        return true
+                    }
+
+                    return false
+                })
                 .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
             // Save mapped events to DB
@@ -451,7 +460,11 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             )
 
             telegramService.addMessagesToQueue(
-                messages.map((message, i) => ({ message, mappedEvent: mappedItems[i] }))
+                messages.map((message, i) => ({
+                    message,
+                    mappedEvent: mappedItemsForMessages[i],
+                    status: EVENT_STATUS.READY
+                }))
             )
             jsonService.setLastDatePickedForWebsite(
                 WEBSITES.RA,

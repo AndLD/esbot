@@ -64,9 +64,9 @@ function init() {
                 allowedTargets.size + 1 > 1
                     ? `,\nallowed_targets_list: [\n${[DEFAULT_PAGE, ...Array.from(allowedTargets)]
                           .map((url) => `{ url: "${url}" }`)
-                          .join(',\n')}\n] }`
+                          .join(',\n')}\n]`
                     : ''
-            }`
+            } }`
         )
     }, 30_000)
 }

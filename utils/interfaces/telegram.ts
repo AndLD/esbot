@@ -16,5 +16,5 @@ export interface ITelegramBotRecord {
 export interface IMessageQueueRecord {
     message: ITelegramMessage
     mappedEvent: IMappedEvent
-    status?: EVENT_STATUS
+    status: EVENT_STATUS
 }
