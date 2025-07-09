@@ -78,11 +78,20 @@ export const Utils = {
     escapeSpecialChars(str: string) {
         return deburr(str)
     },
-    escapeTitle(str: string) {
-        return Utils.escapeText(str).replace(/([()[]])/g, '\\$1')
+    escapeTitle(str: string, format: MESSAGE_FORMAT) {
+        return Utils.escapeDots(Utils.escapeText(str).replace(/([()[]])/g, '\\$1'), format)
     },
     escapeText(str: string) {
         return Utils.escapeSpecialChars(str.replace(/([_`~])/g, '\\$1').replace(/\*/g, ''))
+    },
+    escapeDots(str: string, format: MESSAGE_FORMAT) {
+        // Escape all dots with a backslash (for Markdown/Telegram)
+        // TODO: If connecting other source platforms to Smart Sender that uses MARKDOWN on esbot-webhook (for example, Skype), rework dots escaping usage as only Telegram needs dots escaping
+        if (format === MESSAGE_FORMAT.MARKDOWN || format === MESSAGE_FORMAT.TELEGRAM_MARKDOWN) {
+            return str.replace(/\./g, '\u200B.')
+        }
+
+        return str
     },
     escapeTags(tags: string[]) {
         if (!tags || !tags.length) {
@@ -174,7 +183,7 @@ export const Utils = {
                   minute: '2-digit'
               })}`
             : null
-        const title = `🎤 ${Utils.formatting.bold(Utils.escapeTitle(event.title), format)}`
+        const title = `🎤 ${Utils.formatting.bold(Utils.escapeTitle(event.title, format), format)}`
 
         const stringifiedCategory =
             event.category && typeof event.category === 'string'
@@ -207,8 +216,15 @@ export const Utils = {
             ? event.venue.title
                 ? `📍 Локация: ${
                       event.venue.venueUrl
-                          ? Utils.formatting.link(event.venue.title, event.venue.venueUrl, format)
-                          : Utils.formatting.bold(event.venue.title, format)
+                          ? Utils.formatting.link(
+                                Utils.escapeDots(event.venue.title, format),
+                                event.venue.venueUrl,
+                                format
+                            )
+                          : Utils.formatting.bold(
+                                Utils.escapeDots(event.venue.title, format),
+                                format
+                            )
                   }${event.venue.address ? `\nАдрес: ${Utils.formatting.bold(event.venue.address, format)}` : ''}`
                 : event.venue.address
                   ? `📍 Адрес: ${Utils.formatting.bold(event.venue.address, format)}`
@@ -235,7 +251,7 @@ export const Utils = {
                         .map((item) => {
                             let name = item.name
                             // If event performer name contains a sport game title, remove it from performer name.
-                            if (!keywords || keywords.includes('sports')) {
+                            if (!keywords || keywords.includes('sport')) {
                                 let index = -1
                                 for (const sportGameName of SPORT_GAME_NAMES) {
                                     index = name.toLowerCase().indexOf(sportGameName)
@@ -250,9 +266,7 @@ export const Utils = {
                                 }
                             }
 
-                            return item.url
-                                ? Utils.formatting.link(name, item.url, format)
-                                : item.name
+                            return item.url ? Utils.formatting.link(name, item.url, format) : name
                         })
                         .join('\n')
                 )

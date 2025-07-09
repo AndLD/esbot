@@ -203,18 +203,23 @@ async function _setupBot(botId: string) {
         } else if (message.startsWith('get_status')) {
             const websites = jsonService.getData().websites
 
-            const [totalEventsCount, notPostedEventsCount, eventsCountByStatuses] =
-                await Promise.all([
-                    eventsService.getCountOfEvents(),
-                    eventsService.getCountOfNotPostedEvents(),
-                    eventsService.getCountOfErroredEvents(),
-                    eventsService.countAllEventsByStatuses([
-                        EVENT_STATUS.BUILD,
-                        EVENT_STATUS.PROCESSING,
-                        EVENT_STATUS.VALIDATION,
-                        EVENT_STATUS.ERROR
-                    ])
+            const [
+                totalEventsCount,
+                notPostedEventsCount,
+                eventsWithErrorCount,
+                eventsCountByStatuses
+            ] = await Promise.all([
+                eventsService.getCountOfEvents(),
+                eventsService.getCountOfNotPostedEvents(),
+                eventsService.getCountOfErroredEvents(),
+                eventsService.countAllEventsByStatuses([
+                    EVENT_STATUS.BUILD,
+                    EVENT_STATUS.PROCESSING,
+                    EVENT_STATUS.VALIDATION,
+                    EVENT_STATUS.ERROR
                 ])
+            ])
+
             const postedEventsCount =
                 totalEventsCount -
                 (notPostedEventsCount +
@@ -253,11 +258,14 @@ async function _setupBot(botId: string) {
 
             message += `\n\nPosted events: ${postedEventsCount}`
             message += `\nNot posted events: ${notPostedEventsCount}`
+            message += `\nEvents with error (with / without ERROR status): ${eventsWithErrorCount}`
 
             message += `\n\nEvents by statuses:`
-            Object.entries(eventsCountByStatuses).forEach((entry) => {
-                message += `\n${entry[0]}: ${entry[1]}`
-            })
+            Object.keys(eventsCountByStatuses).length
+                ? Object.entries(eventsCountByStatuses).forEach((entry) => {
+                      message += `\n${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
 
             const messagesInQueue = _getTotalMessagesOnQueue()
             message += `\n\nMessages queue items: ${messagesInQueue}`
@@ -559,11 +567,13 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
     }
 
     if (!messagesQueueRecords.length) {
-        return
+        return []
     }
 
     messagesQueue.push(...messagesQueueRecords)
     logger.debug(`Queued ${messagesQueueRecords.length} messages`)
+
+    return messagesQueueRecords
 }
 
 let i = 0
@@ -617,11 +627,12 @@ function _getTotalMessagesOnQueue() {
 
 async function _pushNotPostedEventsToQueue() {
     const eventRecords = await eventsService.getNotPostedEvents()
-    const messagesQueueRecords = eventRecords.map((eventRecord) => ({
+    let messagesQueueRecords = eventRecords.map((eventRecord) => ({
         message: Utils.convertMappedEventToTelegramMessage(eventRecord.event),
-        mappedEvent: eventRecord.event
+        mappedEvent: eventRecord.event,
+        status: eventRecord.status
     }))
-    telegramService.addMessagesToQueue(messagesQueueRecords)
+    messagesQueueRecords = telegramService.addMessagesToQueue(messagesQueueRecords)
 
     return messagesQueueRecords
 }

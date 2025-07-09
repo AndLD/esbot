@@ -533,8 +533,17 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                     mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
                 )
 
+                const chunkForMessages: IMappedEvent[] = []
                 const messages = chunk
-                    .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+                    .filter((mappedItem, i) => {
+                        if (statuses[i] === EVENT_STATUS.READY) {
+                            chunkForMessages.push(mappedItem)
+
+                            return true
+                        }
+
+                        return false
+                    })
                     .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
                 // Save mapped events to DB
@@ -552,7 +561,11 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                 )
 
                 telegramService.addMessagesToQueue(
-                    messages.map((message, i) => ({ mappedEvent: chunk[i], message }))
+                    messages.map((message, i) => ({
+                        message,
+                        mappedEvent: chunkForMessages[i],
+                        status: EVENT_STATUS.READY
+                    }))
                 )
 
                 jsonService.setLastDatePickedForWebsite(

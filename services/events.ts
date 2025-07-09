@@ -258,7 +258,7 @@ async function getNotPostedEvents() {
             {
                 postedAt: { $exists: false },
                 error: { $exists: false },
-                status: EVENT_STATUS.READY
+                status: { $in: [EVENT_STATUS.READY, EVENT_STATUS.VALIDATION] }
             },
             {
                 sort: { createdAt: 1 }

@@ -359,8 +359,17 @@ async function processMappedEvents(
         )
 
         // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
+        const chunkForMessages: IMappedEvent[] = []
         const messages = chunk
-            .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+            .filter((mappedItem, i) => {
+                if (statuses[i] === EVENT_STATUS.READY) {
+                    chunkForMessages.push(mappedItem)
+
+                    return true
+                }
+
+                return false
+            })
             .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
         // Save mapped events to DB
@@ -375,7 +384,11 @@ async function processMappedEvents(
             mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
         )
         telegramService.addMessagesToQueue(
-            messages.map((message, i) => ({ mappedEvent: chunk[i], message }))
+            messages.map((message, i) => ({
+                message,
+                mappedEvent: chunkForMessages[i],
+                status: EVENT_STATUS.READY
+            }))
         )
 
         jsonService.setLastDatePickedForWebsite(
