@@ -7,7 +7,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import {
@@ -22,6 +22,7 @@ import { getLogger } from '../../utils/logger'
 import { eventsService } from '../events'
 import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
+import { aiService } from '../ai'
 
 const logger = getLogger('services/websites/dice')
 
@@ -303,17 +304,27 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 await parseLineup(client, chunk)
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
 
-                const messages = chunk.map<ITelegramMessage>(
-                    Utils.convertMappedEventToTelegramMessage
+                const statuses = chunk.map((mappedEvent) =>
+                    mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
                 )
 
+                const messages = chunk
+                    .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+                    .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+
                 // Save mapped events to DB
-                await eventsService.addEventsBatch(chunk)
+                const mappedEventRecords = await eventsService.addEventsBatch(chunk, statuses)
                 eventsTotal += chunk.length
 
                 if (callback) {
                     callback(messages)
                 }
+
+                aiService.addEventsToGenerateTagsQueue(
+                    mappedEventRecords.filter(
+                        (records) => records.status === EVENT_STATUS.PROCESSING
+                    )
+                )
 
                 telegramService.addMessagesToQueue(
                     messages.map((message, i) => ({ mappedEvent: chunk[i], message }))

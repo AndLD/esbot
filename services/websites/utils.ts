@@ -13,6 +13,7 @@ import { telegramService } from '../telegram'
 import { jsonService } from '../json'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
+import { CATEGORIES } from '../../utils/constants'
 import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
@@ -295,6 +296,24 @@ function mapEvents<T>(
         .filter<IMappedEvent>((event): event is IMappedEvent => !!event)
 }
 
+function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
+    if (!tags || !tags.length) {
+        return false
+    }
+
+    for (const tag of tags) {
+        if (CATEGORIES[tag]) {
+            for (const subCategory of tags) {
+                if (CATEGORIES[tag][subCategory]) {
+                    return true
+                }
+            }
+        }
+    }
+
+    return false
+}
+
 async function processMappedEvents(
     mappedItems: IMappedEvent[],
     additionalProcessors: Array<(mappedEvents: IMappedEvent[]) => Promise<void> | void>,
@@ -324,7 +343,9 @@ async function processMappedEvents(
 
     for (const chunk of chunks) {
         logger.debug(
-            `Parsing ${websiteLabel}. Processing mapped items chunk ${chunks.indexOf(chunk) + 1}/${chunks.length}`
+            `Parsing ${websiteLabel}. Processing mapped items chunk ${chunks.indexOf(chunk) + 1}/${
+                chunks.length
+            }`
         )
 
         if (additionalProcessors.length) {
@@ -332,7 +353,9 @@ async function processMappedEvents(
         }
 
         const statuses = chunk.map((mappedEvent) =>
-            mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
+            !mappedEvent.tags?.length || !isCategorySubcategoryPairPresentInTags(mappedEvent.tags)
+                ? EVENT_STATUS.PROCESSING
+                : EVENT_STATUS.READY
         )
 
         // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
@@ -975,5 +998,6 @@ export const websiteServiceUtils = {
     unifyCostAdditionalProcessor,
 
     // Utility
-    incrementSpamCounter
+    incrementSpamCounter,
+    isCategorySubcategoryPairPresentInTags
 }

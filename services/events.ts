@@ -475,19 +475,32 @@ async function getEventsByIds(eventIds: string[]) {
     }
 }
 
-async function setEventsTagsBulk(eventTagsByIds: Record<string, string[]>, isTagsFromAi?: boolean) {
+async function setEventsTagsBulk(
+    eventTagsByIds: Record<string, string[]>,
+    initialTagsByIds?: Record<string, string[] | null>,
+    isTagsFromAi?: boolean
+) {
     try {
-        const bulkOps = Object.entries(eventTagsByIds).map(([eventId, tags]) => ({
-            updateOne: {
-                filter: { _id: new ObjectId(eventId) },
-                update: {
-                    $set: {
-                        'event.tags': Utils.refineTags(tags),
-                        'event.isTagsFromAi': isTagsFromAi || false
+        const bulkOps = Object.entries(eventTagsByIds).map(([eventId, tags]) => {
+            const updates: Record<string, any> = {
+                'event.tags': Utils.refineTags(tags)
+            }
+            if (initialTagsByIds) {
+                updates['event.initialTags'] = initialTagsByIds[eventId]
+            }
+            if (isTagsFromAi) {
+                updates['event.isTagsFromAi'] = isTagsFromAi
+            }
+
+            return {
+                updateOne: {
+                    filter: { _id: new ObjectId(eventId) },
+                    update: {
+                        $set: updates
                     }
                 }
             }
-        }))
+        })
 
         const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, bulkOps)
 

@@ -10,12 +10,13 @@ import { Utils } from '../../utils/utils'
 import { jsonService } from '../json'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
-import { IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_STATUS, IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { IApiResponse, IEvent, IOfferResponse } from '../../utils/interfaces/websites/ticketmaster'
 import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
 import { Counters } from '../../utils/interfaces/websites/utils'
+import { aiService } from '../ai'
 
 const logger = getLogger('services/websites/ticketmaster')
 
@@ -528,17 +529,27 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                 await parseCost(chunk, websiteDetails.headers)
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
 
-                const messages = chunk.map<ITelegramMessage>(
-                    Utils.convertMappedEventToTelegramMessage
+                const statuses = chunk.map((mappedEvent) =>
+                    mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
                 )
 
+                const messages = chunk
+                    .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+                    .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+
                 // Save mapped events to DB
-                await eventsService.addEventsBatch(chunk)
+                const mappedEventRecords = await eventsService.addEventsBatch(chunk, statuses)
                 counters.eventsTotal += chunk.length
 
                 if (callback) {
                     callback(messages)
                 }
+
+                aiService.addEventsToGenerateTagsQueue(
+                    mappedEventRecords.filter(
+                        (records) => records.status === EVENT_STATUS.PROCESSING
+                    )
+                )
 
                 telegramService.addMessagesToQueue(
                     messages.map((message, i) => ({ mappedEvent: chunk[i], message }))

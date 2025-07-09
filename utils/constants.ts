@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { getLogger } from './logger'
+import { Utils } from './utils'
 
 const logger = getLogger('utils/constants')
 
@@ -288,3 +289,241 @@ export const DEFAULT_RATING = 5
 export const SEND_PARSED_EVENTS_TO_TELEGRAM = process.env.SEND_PARSED_EVENTS_TO_TELEGRAM === '1'
 export const SEND_ALL_PARSED_EVENTS_FOR_VALIDATION =
     process.env.SEND_ALL_PARSED_EVENTS_FOR_VALIDATION === '1'
+
+export const CATEGORIES = (() => {
+    const RAW_CATEGORIES = {
+        Concerts: {
+            Rock: [
+                'rock',
+                'alternative rock',
+                'hard rock',
+                'classic rock',
+                'punk rock',
+                'alt rock',
+                'metal',
+                'rock show'
+            ],
+            Pop: ['pop', 'kpop', 'indiepop', 'poprock'],
+            Classical: [
+                'classical',
+                'symphony',
+                'orchestra',
+                'chamber music',
+                'string quartet',
+                'philharmonic',
+                'opera',
+                'ballet'
+            ],
+            'Hip-hop': ['hip-hop', 'rap', 'trap', 'old school', 'new school', 'freestyle', 'drill'],
+            'R&B': ['rb', 'soul', 'slow jam', 'funk'],
+            Alternative: [
+                'alternative',
+                'indie',
+                'indie rock',
+                'indie pop',
+                'alternative pop',
+                'lo-fi',
+                'bedroom pop',
+                'dream pop'
+            ],
+            Jazz: ['jazz', 'live jazz', 'bebop', 'smooth jazz', 'blues'],
+            Indie: ['indie', 'indie rock', 'indie pop', 'alternative pop'],
+            Latin: ['latin', 'reggaeton', 'salsa', 'bachata', 'cumbia', 'merengue', 'latin pop'],
+            'World Music': [
+                'world music',
+                'global sounds',
+                'international music',
+                'cultural rhythms',
+                'ethnic music',
+                'traditional music',
+                'folklore',
+                'heritage music'
+            ]
+        },
+        Sport: {
+            Basketball: [
+                'basketball',
+                'nba',
+                'clippers',
+                'lakers',
+                'hoops',
+                '3x3',
+                'dunk',
+                'basket',
+                'court',
+                'slam dunk',
+                'pickup'
+            ],
+            Soccer: ['football match', 'mls', 'lafc', 'fifa', 'world cup', 'soccer game'],
+            Football: ['football', 'nfl', 'college football', 'super bowl', 'high school football'],
+            Tennis: ['tennis', 'serve', 'match point', 'racket'],
+            MMA: ['mma', 'ufc', 'mixed martial arts', 'fight night'],
+            'Car Racing': [
+                'car racing',
+                'drift',
+                'drag race',
+                'track day',
+                'auto show',
+                'racing event',
+                'rally',
+                'motorsport',
+                'street race'
+            ],
+            'Running Events': [
+                'marathon',
+                '5k',
+                '10k',
+                'half marathon',
+                'trail run',
+                'city run',
+                'fun run',
+                'charity run',
+                'run club',
+                'night run'
+            ]
+        },
+        Theater: {
+            Spectacle: ['spectacle', 'immersive show', 'large-scale', 'theatrical experience'],
+            Plays: [
+                'play',
+                'stage play',
+                'drama',
+                'theatrical performance',
+                'broadway play',
+                'one-act'
+            ],
+            Musicals: [
+                'musical',
+                'musical theater',
+                'broadway',
+                'show tunes',
+                'singing',
+                'choreography',
+                'musical number'
+            ],
+            Magic: [
+                'magic',
+                'illusionist',
+                'magician',
+                'escape act',
+                'card tricks',
+                'magic show',
+                'hypnosis'
+            ],
+            Circus: ['circus', 'acrobats', 'clown', 'ringmaster', 'juggling', 'trapeze', 'cirque'],
+            Ballet: ['ballet', 'choreography', 'classical dance', 'ensemble'],
+            Opera: [
+                'opera',
+                'aria',
+                'libretto',
+                'soprano',
+                'tenor',
+                'mezzo',
+                'overture',
+                'philharmonic',
+                'classical vocals'
+            ],
+            'Stand-up': ['stand-up', 'comedy', 'open mic', 'comic', 'comedian', 'comedy night']
+        },
+        Art: {
+            'Gallery Openings': [
+                'gallery opening',
+                'vernissage',
+                'new exhibit',
+                'art show',
+                'artist reception',
+                'gallery night'
+            ],
+            'Art Fairs': ['art fair', 'art expo', 'artist booths', 'art market', 'popup fair'],
+            Museums: [
+                'museum',
+                'exhibition',
+                'permanent collection',
+                'lacma',
+                'the broad',
+                'getty',
+                'moca',
+                'museum night',
+                'free museum day'
+            ],
+            Installations: ['installation', 'immersive', 'light art'],
+            'Street Art': ['street art', 'mural', 'graffiti', 'live painting'],
+            Talks: [
+                'artist talk',
+                'curator talk',
+                'panel',
+                'art discussion',
+                'moderated talk',
+                'keynote speaker'
+            ],
+            'Performance Art': ['performance art', 'live act'],
+            Workshops: [
+                'art workshop',
+                'painting class',
+                'sculpture workshop',
+                'ceramics',
+                'creative class',
+                'printmaking'
+            ]
+        },
+        Family: {
+            'Holiday Specials': [
+                'holiday event',
+                'christmas',
+                'halloween',
+                'easter',
+                'valentine',
+                'santa',
+                'pumpkin patch'
+            ],
+            'Family Festivals': ['family festival', 'cultural fest', 'family market'],
+            'Amusement Parks': [
+                'amusement park',
+                'carnival rides',
+                'disneyland',
+                'universal studios',
+                'family ride'
+            ],
+            'Zoo & Aquarium': [
+                'zoo',
+                'aquarium',
+                'petting zoo',
+                'animal encounter',
+                'exotic animals',
+                'nature park'
+            ],
+            'Kids’ Concerts': [
+                'kids concert',
+                'family music',
+                "children's music",
+                'live kids show',
+                'kids band'
+            ],
+            'Science Events': ['science event', 'science center', 'kids lab', 'discovery center'],
+            'Outdoor Games': ['outdoor games', 'relay', 'family picnic'],
+            'Craft Workshops': ['craft workshop', 'arts & crafts', 'kids art', 'family art']
+        }
+    }
+
+    // Escape category tags and trigger tags
+    const escapedCategories: Record<string, Record<string, string[]>> = {}
+    for (const [category, subcategories] of Object.entries(RAW_CATEGORIES)) {
+        const escapedCategory = Utils.escapeTags([category])[0]
+        escapedCategories[escapedCategory] = {}
+        for (const [subcategory, triggers] of Object.entries(subcategories)) {
+            const escapedSubcategory = Utils.escapeTags([subcategory])[0]
+            escapedCategories[escapedCategory][escapedSubcategory] = Utils.escapeTags(triggers)
+        }
+    }
+    return escapedCategories
+})()
+
+export const CATEGORIES_SUBCATEGORIES = (() => {
+    const result: Record<string, string[]> = {}
+
+    for (const category in CATEGORIES) {
+        result[category] = Object.keys(CATEGORIES[category])
+    }
+
+    return result
+})()

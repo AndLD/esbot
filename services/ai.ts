@@ -2,7 +2,8 @@ import OpenAI from 'openai'
 import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
 import { EVENT_STATUS, IMappedEventRecord, VALIDATION_REASON } from '../utils/interfaces/events'
-import { SUBCATEGORIES, Utils } from '../utils/utils'
+import { Utils } from '../utils/utils'
+import { CATEGORIES_SUBCATEGORIES } from '../utils/constants'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { ITelegramMessage } from '../utils/interfaces/telegram'
 import { telegramService } from './telegram'
@@ -62,8 +63,15 @@ async function _processQueue() {
 
     const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
     const tagsResponse = await _generateTags(queueRecords)
+    const initialTagsByIds = queueRecords.reduce(
+        (acc, record) => {
+            acc[record.eventId] = record.tags || null
+            return acc
+        },
+        {} as Record<string, string[] | null>
+    )
     // Update tags in DB
-    await eventsService.setEventsTagsBulk(tagsResponse, true)
+    await eventsService.setEventsTagsBulk(tagsResponse, initialTagsByIds, true)
     const eventIds = Object.keys(tagsResponse)
 
     try {
@@ -96,6 +104,11 @@ async function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) 
                 eventId: eventRecord._id.toString(),
                 title: eventRecord.event.title
             }
+
+            if (eventRecord.event.tags?.length) {
+                queueRecord.tags = eventRecord.event.tags
+            }
+
             if (!description) {
                 if (Array.isArray(eventRecord.event.lineup)) {
                     const performerCategories = eventRecord.event.lineup
@@ -138,19 +151,22 @@ async function _generateTags(events: IGenerateTagsQueueRecord[]) {
                 if (queueRecord.description) {
                     acc[queueRecord.eventId].description = queueRecord.description
                 }
+                if (queueRecord.tags) {
+                    acc[queueRecord.eventId].tags = queueRecord.tags
+                }
                 return acc
             },
-            {} as Record<string, { title: string; description?: string }>
+            {} as Record<string, { title: string; description?: string; tags?: string[] }>
         )
 
-        const prompt = `Here is titles and descriptions by event ids:\n\`\`\`${JSON.stringify(eventDetails)}\`\`\``
+        const prompt = `Here is titles, descriptions and tags by event ids:\`\`\`${JSON.stringify(eventDetails)}\`\`\``
 
         // Send the prompt to AI
         const response = await client.responses.create({
             model: 'gpt-4o',
-            instructions: `You are tags picker assistant. Your task is to choose 1-3 tags for event titles and descriptions input based available tags list:\n\`\`\`${JSON.stringify(
-                SUBCATEGORIES
-            )}\`\`\`. \nRespond in the following pure json format:\n\`\`\`{"eventId1": ["tag1", "tag2", ...], "eventIdN": ["tag1", "tag2", ...]}\`\`\``,
+            instructions: `You are tags picker assistant. Your task is to choose up to 2 tags for event titles and descriptions input based available tags list:\n\`\`\`${JSON.stringify(
+                CATEGORIES_SUBCATEGORIES
+            )}\n\`\`\`.\nYour response must include exactly one category and exactly one subcategory tag relevant to this category. Category tags are top-level keys in available tags list. Subcategory tags are nested keys in available tags list. For example, if you choose "concerts" as a category tag, you must also choose one of its subcategories, such as "rock", "pop", etc. The subcategory tag must be a direct child of the category tag in the available tags list.\nRespond in the following pure json format:\n\`\`\`{"eventId1": ["tag1", "tag2", ...], "eventIdN": ["tag1", "tag2", ...], }\`\`\``,
             input: prompt
         })
 

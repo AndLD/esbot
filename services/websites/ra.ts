@@ -8,7 +8,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { IEvent, IEventListing, IArtist, ITicket } from '../../utils/interfaces/websites/ra'
 import { Utils } from '../../utils/utils'
@@ -17,6 +17,7 @@ import { telegramService } from '../telegram'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
 import { websiteServiceUtils } from './utils'
+import { aiService } from '../ai'
 
 const logger = getLogger('services/websites/ra')
 
@@ -429,17 +430,25 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             // Additional processors
             websiteServiceUtils.unifyCostAdditionalProcessor(mappedItems)
 
-            const messages = mappedItems.map<ITelegramMessage>(
-                Utils.convertMappedEventToTelegramMessage
+            const statuses = mappedItems.map((mappedEvent) =>
+                mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
             )
 
+            const messages = mappedItems
+                .filter((_, i) => statuses[i] === EVENT_STATUS.READY)
+                .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+
             // Save mapped events to DB
-            await eventsService.addEventsBatch(mappedItems)
+            const mappedEventRecords = await eventsService.addEventsBatch(mappedItems, statuses)
             eventsTotal += mappedItems.length
 
             if (callback) {
                 callback(messages)
             }
+
+            aiService.addEventsToGenerateTagsQueue(
+                mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
+            )
 
             telegramService.addMessagesToQueue(
                 messages.map((message, i) => ({ message, mappedEvent: mappedItems[i] }))
