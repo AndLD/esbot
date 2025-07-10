@@ -81,16 +81,34 @@ async function _processQueue() {
     try {
         // Add messages to queue
         let eventRecords = await eventsService.getEventsByIds(eventIds)
+
+        const validationReasons = eventRecords.map((eventRecord) => {
+            if (tagsResponse[eventRecord._id.toString()]?.length) {
+                return VALIDATION_REASON.TAGS_FROM_AI
+            } else {
+                return VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS
+            }
+        })
+
         await eventsService.processBuildStatusEvents(
             eventRecords,
             EVENT_STATUS.VALIDATION,
-            VALIDATION_REASON.TAGS_FROM_AI
+            validationReasons
         )
+
         eventRecords = await eventsService.getEventsByIds(eventIds)
 
-        const messages = eventRecords.map<ITelegramMessage>(({ event }) =>
-            Utils.convertMappedEventToTelegramMessage(event)
-        )
+        const messages = eventRecords.map<ITelegramMessage>((eventRecord) => {
+            const message = Utils.convertMappedEventToTelegramMessage(eventRecord.event)
+            if (eventRecord.status === EVENT_STATUS.VALIDATION) {
+                message.text = Utils.appendTechnicalInfoToMessage(
+                    message.text,
+                    eventRecord.event,
+                    eventRecord.validationReasons
+                )
+            }
+            return message
+        })
         telegramService.addMessagesToQueue(
             messages.map((message, i) => ({
                 mappedEvent: eventRecords[i].event,

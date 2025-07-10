@@ -631,11 +631,21 @@ function _getTotalMessagesOnQueue() {
 
 async function _pushNotPostedEventsToQueue() {
     const eventRecords = await eventsService.getNotPostedEvents()
-    let messagesQueueRecords = eventRecords.map((eventRecord) => ({
-        message: Utils.convertMappedEventToTelegramMessage(eventRecord.event),
-        mappedEvent: eventRecord.event,
-        status: eventRecord.status
-    }))
+    let messagesQueueRecords = eventRecords.map((eventRecord) => {
+        const message = Utils.convertMappedEventToTelegramMessage(eventRecord.event)
+        if (eventRecord.status === EVENT_STATUS.VALIDATION) {
+            message.text = Utils.appendTechnicalInfoToMessage(
+                message.text,
+                eventRecord.event,
+                eventRecord.validationReasons
+            )
+        }
+        return {
+            message,
+            mappedEvent: eventRecord.event,
+            status: eventRecord.status
+        }
+    })
     messagesQueueRecords = telegramService.addMessagesToQueue(messagesQueueRecords)
 
     return messagesQueueRecords
