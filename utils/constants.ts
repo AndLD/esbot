@@ -528,4 +528,16 @@ export const CATEGORIES_SUBCATEGORIES = (() => {
     return result
 })()
 
+export const SUBCATEGORIES_CATEGORIES = (() => {
+    const result: Record<string, string> = {}
+
+    for (const category in CATEGORIES) {
+        for (const subcategory in CATEGORIES[category]) {
+            result[subcategory] = category
+        }
+    }
+
+    return result
+})()
+
 export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o'

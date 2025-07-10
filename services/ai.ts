@@ -170,9 +170,9 @@ async function _generateTags(events: IGenerateTagsQueueRecord[]) {
         // Send the prompt to AI
         const response = await client.responses.create({
             model: OPENAI_MODEL,
-            instructions: `You are tags picker assistant. Your task is to choose up to 2 tags for event titles and descriptions input based available tags list:\n\`\`\`${JSON.stringify(
+            instructions: `You are tags picker assistant. Your task is to choose up to 2 tags for event titles, descriptions and current tags input based available tags list:\n\`\`\`${JSON.stringify(
                 CATEGORIES_SUBCATEGORIES
-            )}\n\`\`\`.\nYour response must include exactly one category and exactly one subcategory tag relevant to this category. Category tags are top-level keys in available tags list. Subcategory tags are nested keys in available tags list. For example, if you choose "concerts" as a category tag, you must also choose one of its subcategories, such as "rock", "pop", etc. The subcategory tag must be a direct child of the category tag in the available tags list.\nRespond in the following pure json format:\n\`\`\`{"eventId1": ["tag1", "tag2", ...], "eventIdN": ["tag1", "tag2", ...], }\`\`\``,
+            )}\n\`\`\`.\nPay attention to current tags input as current tags input may include one tag which is valid category or subcategory\nYour response must include exactly one category and exactly one subcategory tag relevant to this category. Category tags are top-level keys in available tags list. Subcategory tags are nested keys in available tags list. For example, if you choose "concerts" as a category tag, you must also choose one of its subcategories, such as "rock", "pop", etc. The subcategory tag must be a direct child of the category tag in the available tags list.\nRespond in the following pure json format:\n\`\`\`{"eventId1": ["tag1", "tag2", ...], "eventIdN": ["tag1", "tag2", ...], }\`\`\``,
             input: prompt
         })
 

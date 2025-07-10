@@ -303,6 +303,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 // Additional processors
                 await parseLineup(client, chunk)
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
+                websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
 
                 const statuses = chunk.map((mappedEvent) =>
                     mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING

@@ -6,6 +6,7 @@ import {
     COUNTIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
+    SUBCATEGORIES_CATEGORIES,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
@@ -339,7 +340,7 @@ async function processMappedEvents(
             }
         }
     })
-    additionalProcessors.push(unifyCostAdditionalProcessor)
+    additionalProcessors.push(unifyCostAdditionalProcessor, addMissingTagsAdditionalProcessor)
 
     for (const chunk of chunks) {
         logger.debug(
@@ -981,6 +982,36 @@ function unifyCostAdditionalProcessor(chunk: IMappedEvent[]) {
     }
 }
 
+function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
+    for (const event of chunk) {
+        if (event.tags) {
+            event.tags = event.tags.map((tag) => {
+                if (tag === '#sports') {
+                    return '#sport'
+                }
+                if (tag === '#music' || tag === '#concert') {
+                    return '#concerts'
+                }
+
+                return tag
+            })
+
+            for (const tag of event.tags) {
+                const category = SUBCATEGORIES_CATEGORIES[tag]
+                if (category && !event.tags.includes(category)) {
+                    event.tags.unshift(category)
+                    const subCategoryIndex = event.tags.indexOf(tag, 1)
+                    if (subCategoryIndex !== 1) {
+                        event.tags.splice(subCategoryIndex, 1)
+                        event.tags.splice(1, 0, tag)
+                    }
+                    break
+                }
+            }
+        }
+    }
+}
+
 function incrementSpamCounter(context: Pick<QueryContext, 'counters' | 'websiteLabel' | 'logger'>) {
     context.counters.spamTotal++
     if (context.counters.spamTotal % 50 === 0) {
@@ -1009,6 +1040,7 @@ export const websiteServiceUtils = {
     parseCost,
     parseAdditionalInfo,
     unifyCostAdditionalProcessor,
+    addMissingTagsAdditionalProcessor,
 
     // Utility
     incrementSpamCounter,

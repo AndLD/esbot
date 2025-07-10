@@ -528,6 +528,7 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                 // Additional processors
                 await parseCost(chunk, websiteDetails.headers)
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
+                websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
 
                 const statuses = chunk.map((mappedEvent) =>
                     mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
