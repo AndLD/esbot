@@ -24,34 +24,38 @@ let client: OpenAI | null = null // Placeholder for the ChatGPT SDK client
 
 async function init() {
     try {
-        const apiKey = process.env.OPENAI_API_KEY
+        if (!client) {
+            const apiKey = process.env.OPENAI_API_KEY
 
-        if (!apiKey) {
-            throw new Error('API key for ChatGPT is missing')
+            if (!apiKey) {
+                throw new Error('API key for ChatGPT is missing')
+            }
+
+            client = new OpenAI({
+                apiKey
+            })
+
+            logger.info('ChatGPT service successfully initialized')
         }
-
-        client = new OpenAI({
-            apiKey
-        })
-
-        logger.info('ChatGPT service successfully initialized')
-
-        _startQueue()
     } catch (error) {
         logger.error(`Failed to initialize ChatGPT: ${(error as any).message}`)
         throw error
     }
 }
 
-function _startQueue() {
+function startQueue() {
     queueTimeout = setInterval(_processQueue, 2 * 60_000)
 }
 
-function _stopQueue() {
+function stopQueue() {
     if (queueTimeout) {
         clearInterval(queueTimeout)
         queueTimeout = null
     }
+}
+
+function isActive() {
+    return !!queueTimeout
 }
 
 async function _processQueue() {
@@ -240,6 +244,9 @@ function getGenerateTagsQueueItemsCount() {
 
 export const aiService = {
     init,
+    startQueue,
+    stopQueue,
+    isActive,
     addEventsToGenerateTagsQueue,
     getGenerateTagsQueueItemsCount
 }
