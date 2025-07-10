@@ -186,6 +186,12 @@ async function _setupBot(botId: string) {
         } else if (message === 'start_cron') {
             cronService.init()
             await ctx.reply('Cron started')
+        } else if (message === 'stop_ai') {
+            aiService.stopQueue()
+            await ctx.reply('AI queue stopped')
+        } else if (message === 'start_ai') {
+            aiService.startQueue()
+            await ctx.reply('AI queue started')
         } else if (message.startsWith('set_date')) {
             const splitted = message.split(' ')
             const websiteLabel = splitted[1] as keyof typeof WEBSITES
@@ -213,6 +219,7 @@ async function _setupBot(botId: string) {
                 eventsService.getCountOfEventsByPostedAtExist(false),
                 eventsService.getCountOfErroredEvents(),
                 eventsService.countAllEventsByStatuses([
+                    EVENT_STATUS.READY,
                     EVENT_STATUS.BUILD,
                     EVENT_STATUS.PROCESSING,
                     EVENT_STATUS.VALIDATION,
@@ -220,8 +227,10 @@ async function _setupBot(botId: string) {
                 ])
             ])
 
-            let message = `Env: ${environment}.\n\nCron ${cronService.isActive() ? 'active' : 'inactive'}.\n`
-            message += `Count of bots: ${Object.keys(botRecords).length}.\n`
+            let message = `Env: ${environment}.\n`
+            message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nAI queue ${aiService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
                 .map(
                     (botRecord) =>
