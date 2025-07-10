@@ -86,7 +86,6 @@ export const Utils = {
     },
     escapeDots(str: string, format: MESSAGE_FORMAT) {
         // Escape all dots with a backslash (for Markdown/Telegram)
-        // TODO: If connecting other source platforms to Smart Sender that uses MARKDOWN on esbot-webhook (for example, Skype), rework dots escaping usage as only Telegram needs dots escaping
         if (format === MESSAGE_FORMAT.MARKDOWN || format === MESSAGE_FORMAT.TELEGRAM_MARKDOWN) {
             return str.replace(/\./g, '\u200B.')
         }
