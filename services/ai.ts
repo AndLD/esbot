@@ -165,6 +165,8 @@ async function _generateTags(events: IGenerateTagsQueueRecord[]) {
 
         const prompt = `Here is titles, descriptions and tags by event ids:\`\`\`${JSON.stringify(eventDetails)}\`\`\``
 
+        logger.debug(`AI tags generation. Sending prompt: \`${prompt}\``)
+
         // Send the prompt to AI
         const response = await client.responses.create({
             model: OPENAI_MODEL,
@@ -180,6 +182,8 @@ async function _generateTags(events: IGenerateTagsQueueRecord[]) {
         }
 
         const tagsResponse: ITagsByEventIds = JSON.parse(messageContent)
+
+        logger.debug(`AI tags generation. AI result: \`${messageContent}\``)
 
         logger.info(`Tags generated and updated for ${Object.keys(tagsResponse).length} events`)
 
