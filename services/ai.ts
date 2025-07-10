@@ -44,7 +44,7 @@ async function init() {
 }
 
 function _startQueue() {
-    queueTimeout = setInterval(_processQueue, 30_000)
+    queueTimeout = setInterval(_processQueue, 2 * 60_000)
 }
 
 function _stopQueue() {
