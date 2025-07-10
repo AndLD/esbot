@@ -186,9 +186,34 @@ async function _generateTags(events: IGenerateTagsQueueRecord[]) {
         // Send the prompt to AI
         const response = await client.responses.create({
             model: OPENAI_MODEL,
-            instructions: `You are tags picker assistant. Your task is to choose up to 2 tags for event titles, descriptions, current tags array and categories string input based available tags list:\n\`\`\`${JSON.stringify(
-                CATEGORIES_SUBCATEGORIES
-            )}\n\`\`\`.\nPay attention to current tags and categories string input as current tags and categories string input may include one tag which is valid category or subcategory\nYour response must include exactly one category and exactly one subcategory tag relevant to this category. Category tags are top-level keys in available tags list. Subcategory tags are nested keys in available tags list. For example, if you choose "concerts" as a category tag, you must also choose one of its subcategories, such as "rock", "pop", etc. The subcategory tag must be a direct child of the category tag in the available tags list.\nRespond in the following pure json format:\n\`\`\`{"eventId1": ["tag1", "tag2", ...], "eventIdN": ["tag1", "tag2", ...], }\`\`\``,
+            instructions: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
+
+Follow these rules strictly:
+
+1.  **Analyze Input in Order:** For each event, analyze the data in this specific order of priority:
+    1.  \`category\` (string, if provided)
+    2.  \`tags\` (array of strings, if provided)
+    3.  \`title\` (string)
+    4.  \`description\` (string, if provided)
+
+2.  **Use the Available Tags List:** You MUST choose tags from this list:
+    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
+    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
+    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
+
+3.  **Selection Criteria:**
+    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
+    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
+    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
+
+4.  **Handling Uncertainty:**
+    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
+    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
+
+5.  **Output Format:**
+    *   Respond in pure JSON format, with no additional text or explanations.
+    *   The JSON object should have event IDs as keys and the tag array as values.
+    *   Example: \`{"eventId1": ["#concerts", "#rock"], "eventId2": [], "eventIdN": ["#sport", "#basketball"]}`,
             input: prompt
         })
 
