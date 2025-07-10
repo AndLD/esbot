@@ -3,4 +3,5 @@ export interface IGenerateTagsQueueRecord {
     title: string
     description?: string
     tags?: string[]
+    category?: string
 }
