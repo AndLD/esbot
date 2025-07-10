@@ -204,13 +204,13 @@ async function _setupBot(botId: string) {
             const websites = jsonService.getData().websites
 
             const [
-                totalEventsCount,
+                postedEventsCount,
                 notPostedEventsCount,
                 eventsWithErrorCount,
                 eventsCountByStatuses
             ] = await Promise.all([
-                eventsService.getCountOfEvents(),
-                eventsService.getCountOfNotPostedEvents(),
+                eventsService.getCountOfEventsByPostedAtExist(true),
+                eventsService.getCountOfEventsByPostedAtExist(false),
                 eventsService.getCountOfErroredEvents(),
                 eventsService.countAllEventsByStatuses([
                     EVENT_STATUS.BUILD,
@@ -219,11 +219,6 @@ async function _setupBot(botId: string) {
                     EVENT_STATUS.ERROR
                 ])
             ])
-
-            const postedEventsCount =
-                totalEventsCount -
-                (notPostedEventsCount +
-                    Object.values(eventsCountByStatuses).reduce((acc, curr) => acc + curr, 0))
 
             let message = `Env: ${environment}.\n\nCron ${cronService.isActive() ? 'active' : 'inactive'}.\n`
             message += `Count of bots: ${Object.keys(botRecords).length}.\n`

@@ -211,7 +211,7 @@ async function setEventError(
     return _updateEvent(websiteUrl, sourceEventId, updates)
 }
 
-async function getCountOfEvents(websiteUrl?: WEBSITES) {
+async function getTotalCountOfEvents(websiteUrl?: WEBSITES) {
     try {
         const count = await dbService.getDocsCountByFilter<IMappedEventRecord>(
             COLLECTION.EVENTS,
@@ -224,12 +224,12 @@ async function getCountOfEvents(websiteUrl?: WEBSITES) {
     }
 }
 
-async function getCountOfNotPostedEvents() {
+async function getCountOfEventsByPostedAtExist(posted: boolean) {
     try {
         const count = await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
-            postedAt: { $exists: false },
+            postedAt: { $exists: posted },
             error: { $exists: false },
-            status: EVENT_STATUS.READY
+            status: { $in: [EVENT_STATUS.READY, EVENT_STATUS.VALIDATION] }
         })
         return count
     } catch (error: any) {
@@ -569,8 +569,8 @@ export const eventsService = {
     getEventsByWebsiteAndId,
     addEventsBatch,
     setEventPostedAt,
-    getCountOfEvents,
-    getCountOfNotPostedEvents,
+    getTotalCountOfEvents,
+    getCountOfEventsByPostedAtExist,
     getCountOfErroredEvents,
     getNotPostedEvents,
     getEventsByStatus,
