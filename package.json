@@ -6,6 +6,7 @@
     "scripts": {
         "pm2": "pm2 startOrRestart ecosystem.config.json",
         "pm2-staging": "pm2 startOrRestart ecosystem.config.json --env staging",
+        "pm2-dev": "pm2 startOrRestart ecosystem.config.json --env development",
         "prod": "node ts-built/index",
         "dev": "nodemon index.ts",
         "staging": "NODE_ENV=staging nodemon index.ts",
