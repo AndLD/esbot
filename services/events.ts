@@ -32,7 +32,7 @@ function _stopBuildStatusEventsProcessing() {
 async function processBuildStatusEvents(
     eventRecords?: IMappedEventRecord[],
     resultStatus: EVENT_STATUS = EVENT_STATUS.READY,
-    validationReason?: VALIDATION_REASON
+    validationReason?: VALIDATION_REASON | VALIDATION_REASON[]
 ) {
     if (!eventRecords) {
         eventRecords = await eventsService.getEventsByStatus(EVENT_STATUS.BUILD)
@@ -54,24 +54,30 @@ async function processBuildStatusEvents(
     )
 
     try {
-        const bulkOps = Object.entries(messageByEventIds).map(([eventId, messageBuild]) => ({
-            updateOne: {
-                filter: { _id: new ObjectId(eventId) },
-                update: {
-                    $set: {
-                        'event.messageBuild': messageBuild,
-                        status: resultStatus
-                    },
-                    ...(validationReason
-                        ? {
-                              $push: {
-                                  validationReasons: validationReason
+        const bulkOps = eventRecords.map((eventRecord, i) => {
+            const eventId = eventRecord._id.toString()
+            const messageBuild = messageByEventIds[eventId]
+            const reason = Array.isArray(validationReason) ? validationReason[i] : validationReason
+
+            return {
+                updateOne: {
+                    filter: { _id: new ObjectId(eventId) },
+                    update: {
+                        $set: {
+                            'event.messageBuild': messageBuild,
+                            status: resultStatus
+                        },
+                        ...(reason
+                            ? {
+                                  $push: {
+                                      validationReasons: reason
+                                  }
                               }
-                          }
-                        : {})
+                            : {})
+                    }
                 }
             }
-        }))
+        })
 
         const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, bulkOps)
 

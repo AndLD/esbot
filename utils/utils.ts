@@ -9,7 +9,7 @@ import {
     SPORT_GAME_NAMES,
     WEBSITES
 } from './constants'
-import { IMappedCost, IMappedEvent } from './interfaces/events'
+import { IMappedCost, IMappedEvent, VALIDATION_REASON } from './interfaces/events'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { getLogger } from './logger'
 import { deburr } from 'lodash'
@@ -377,6 +377,29 @@ export const Utils = {
                 MESSAGE_FORMAT.TELEGRAM_MARKDOWN
             )
         }
+    },
+    appendTechnicalInfoToMessage(
+        message: string,
+        event: IMappedEvent,
+        validationReasons?: VALIDATION_REASON[]
+    ): string {
+        const technicalInfo = []
+        if (event.initialTags) {
+            technicalInfo.push(`Initial tags: ${event.initialTags.join(', ')}`)
+        }
+        if (validationReasons) {
+            technicalInfo.push(`Validation reasons: ${validationReasons.join(', ')}`)
+        }
+        if (event.isTagsFromAi) {
+            const aiResult = event.tags?.length ? '✅' : '❌'
+            technicalInfo.push(`AI tags: ${aiResult}`)
+        }
+
+        if (technicalInfo.length) {
+            return `${message}\n\n---\n\n${technicalInfo.join('\n')}`
+        }
+
+        return message
     },
     convertMappedEventToTelegramMessage(item: IMappedEvent) {
         if (!item.messageBuild) {
