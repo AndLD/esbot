@@ -429,6 +429,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
         if (mappedItems.length) {
             // Additional processors
             websiteServiceUtils.unifyCostAdditionalProcessor(mappedItems)
+            websiteServiceUtils.addMissingTagsAdditionalProcessor(mappedItems)
 
             const statuses = mappedItems.map((mappedEvent) =>
                 mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
