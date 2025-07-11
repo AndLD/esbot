@@ -371,7 +371,7 @@ async function _setupBot(botId: string) {
             } else {
                 await ctx.reply('Missing website label')
             }
-        } else if (message === 'process_ai') {
+        } else if (message === 'feel_ai_queue') {
             const processingEventRecords = await eventsService.getEventsByStatus(
                 EVENT_STATUS.PROCESSING
             )
@@ -383,6 +383,9 @@ async function _setupBot(botId: string) {
             } else {
                 await ctx.reply('No events with "PROCESSING" status found.')
             }
+        } else if (message === 'process_ai') {
+            ctx.reply(`Processing AI queue`)
+            aiService.processQueue()
         } else if (message === 'process_build') {
             ctx.reply('Processing "BUILD" status events...')
             eventsService.processBuildStatusEvents()

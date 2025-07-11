@@ -3,7 +3,7 @@ import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
 import { EVENT_STATUS, IMappedEventRecord, VALIDATION_REASON } from '../utils/interfaces/events'
 import { Utils } from '../utils/utils'
-import { CATEGORIES_SUBCATEGORIES, OPENAI_MODEL } from '../utils/constants'
+import { CATEGORIES_SUBCATEGORIES, OPENAI_MODEL, ALL_AVAILABLE_TAGS } from '../utils/constants'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { ITelegramMessage } from '../utils/interfaces/telegram'
 import { telegramService } from './telegram'
@@ -20,7 +20,7 @@ const BULK_SIZE = 20
 let generateTagsQueue: IGenerateTagsQueueRecord[] = []
 let queueTimeout: NodeJS.Timeout | null = null
 
-let client: OpenAI | null = null // Placeholder for the ChatGPT SDK client
+let client: OpenAI | null = null
 
 async function init() {
     try {
@@ -44,7 +44,7 @@ async function init() {
 }
 
 function startQueue() {
-    queueTimeout = setInterval(_processQueue, 2 * 60_000)
+    queueTimeout = setInterval(aiService.processQueue, 2 * 60_000)
 }
 
 function stopQueue() {
@@ -58,7 +58,7 @@ function isActive() {
     return !!queueTimeout
 }
 
-async function _processQueue() {
+async function processQueue() {
     logger.info(`Processing generate tags queue. ${generateTagsQueue.length} items on queue`)
 
     if (generateTagsQueue.length === 0) {
@@ -74,9 +74,18 @@ async function _processQueue() {
         },
         {} as Record<string, string[] | null>
     )
-    // Update tags in DB
-    await eventsService.setEventsTagsBulk(tagsResponse, initialTagsByIds, true)
+
     const eventIds = Object.keys(tagsResponse)
+    const mergedTagsByIds: Record<string, string[]> = {}
+    for (const eventId of eventIds) {
+        const initialTags = initialTagsByIds[eventId] || []
+        const aiTags = tagsResponse[eventId] || []
+        const filteredInitialTags = initialTags.filter((tag) => ALL_AVAILABLE_TAGS.includes(tag))
+        mergedTagsByIds[eventId] = [...new Set([...aiTags, ...filteredInitialTags])]
+    }
+
+    // Update tags in DB
+    await eventsService.setEventsTagsBulk(mergedTagsByIds, initialTagsByIds, tagsResponse)
 
     try {
         // Add messages to queue
@@ -125,7 +134,11 @@ async function _processQueue() {
 async function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
     generateTagsQueue.push(
         ...eventRecords.map((eventRecord) => {
-            let description = eventRecord.event.description || eventRecord.event.summary || ''
+            let description = (
+                eventRecord.event.description ||
+                eventRecord.event.summary ||
+                ''
+            ).slice(0, 200)
             const queueRecord: IGenerateTagsQueueRecord = {
                 eventId: eventRecord._id.toString(),
                 title: eventRecord.event.title
@@ -264,6 +277,7 @@ export const aiService = {
     init,
     startQueue,
     stopQueue,
+    processQueue,
     isActive,
     addEventsToGenerateTagsQueue,
     getGenerateTagsQueueItemsCount
