@@ -39,6 +39,7 @@ export interface IMappedEvent {
     category: string | string[] | null
     tags: string[] | null
     initialTags?: string[] | null
+    aiTags?: string[] | null
     isTagsFromAi?: boolean
     venue: {
         title: string | null

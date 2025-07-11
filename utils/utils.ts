@@ -2,6 +2,7 @@ import moment from 'moment-timezone'
 import {
     CATEGORIES,
     CITIES,
+    COUNTRIES,
     COUNTRIES_BY_CODES,
     EVENT_STATUSES_TO_SKIP,
     MAX_MESSAGE_CAPTION_SIZE,
@@ -387,16 +388,20 @@ export const Utils = {
         if (event.initialTags) {
             technicalInfo.push(`Initial tags: ${event.initialTags.join(', ')}`)
         }
-        if (validationReasons) {
-            technicalInfo.push(`Validation reasons: ${validationReasons.join(', ')}`)
-        }
         if (event.isTagsFromAi) {
-            const aiResult = event.tags?.length ? '✅' : '❌'
-            technicalInfo.push(`AI tags: ${aiResult}`)
+            const aiResult = event.aiTags?.length ? '✅' : '❌'
+            technicalInfo.push(
+                `AI tags: ${aiResult}${event.aiTags?.length ? event.aiTags.join(', ') : ''}`
+            )
+        }
+        if (validationReasons) {
+            technicalInfo.push(
+                `Validation reasons:\n${validationReasons.map((reason) => `- ${reason}`).join(',\n')}`
+            )
         }
 
         if (technicalInfo.length) {
-            return `${message}\n\n---\n\n${technicalInfo.join('\n')}`
+            return `${message}\n\n---TECHNICAL-INFO---\n\n${technicalInfo.join('\n')}`
         }
 
         return message
@@ -589,8 +594,11 @@ export const Utils = {
         // TODO: When removing hardcoded, remember city passed from arguments can be a part of county. City name in DB should be county name
         // Los Angeles
         const normalizedCity = CITIES.LOS_ANGELES // city
-        const normalizedCountry =
-            country.length <= 3 ? COUNTRIES_BY_CODES[country] || country : country
+        const normalizedCountry = country
+            ? country.length <= 3
+                ? COUNTRIES_BY_CODES[country] || country
+                : country
+            : COUNTRIES.USA
 
         return {
             city: normalizedCity,

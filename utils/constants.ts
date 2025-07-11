@@ -518,6 +518,18 @@ export const CATEGORIES = (() => {
     return escapedCategories
 })()
 
+export const ALL_AVAILABLE_TAGS = (() => {
+    const allTags: string[] = []
+    for (const category in CATEGORIES) {
+        allTags.push(category)
+        for (const subcategory in CATEGORIES[category]) {
+            allTags.push(subcategory)
+            allTags.push(...CATEGORIES[category][subcategory])
+        }
+    }
+    return [...new Set(allTags)]
+})()
+
 export const CATEGORIES_SUBCATEGORIES = (() => {
     const result: Record<string, string[]> = {}
 
