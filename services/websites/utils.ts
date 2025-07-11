@@ -985,16 +985,20 @@ function unifyCostAdditionalProcessor(chunk: IMappedEvent[]) {
 function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
     for (const event of chunk) {
         if (event.tags) {
-            event.tags = event.tags.map((tag) => {
-                if (tag === '#sports') {
-                    return '#sport'
-                }
-                if (tag === '#music' || tag === '#concert') {
-                    return '#concerts'
-                }
+            event.tags = Array.from(
+                new Set(
+                    event.tags.map((tag) => {
+                        if (tag === '#sports') {
+                            return '#sport'
+                        }
+                        if (tag === '#music' || tag === '#concert') {
+                            return '#concerts'
+                        }
 
-                return tag
-            })
+                        return tag
+                    })
+                )
+            )
 
             for (const tag of event.tags) {
                 const category = SUBCATEGORIES_CATEGORIES[tag]
