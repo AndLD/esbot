@@ -495,9 +495,7 @@ async function setEventsTagsBulk(
                 updates['event.initialTags'] = initialTagsByIds[eventId]
             }
             if (aiTagsByIds) {
-                updates['event.aiTags'] = aiTagsByIds[eventId]
-                    ? Utils.refineTags(aiTagsByIds[eventId])
-                    : []
+                updates['event.aiTags'] = aiTagsByIds[eventId] ? aiTagsByIds[eventId] : []
                 updates['event.isTagsFromAi'] = true
             }
 

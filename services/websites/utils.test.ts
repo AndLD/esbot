@@ -39,47 +39,43 @@ describe('isCategorySubcategoryPairPresentInTags', () => {
 })
 
 describe('addMissingTagsAdditionalProcessor', () => {
-    it('should add category tag if subcategory is present and category is missing', () => {
+    it('should add #sport and #baseball tags if a baseball team name is in the title', () => {
         const chunk: IMappedEvent[] = [
-            { tags: ['#rock'] } as any,
-            { tags: ['#pop', '#concerts'] } as any,
-            { tags: ['#basketball'] } as any
+            { title: 'Go Dodgers!', tags: [] } as any
         ]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
-        expect(chunk[0].tags).toContain('#concerts')
-        expect(chunk[1].tags).toHaveLength(2)
-        expect(chunk[2].tags).toContain('#sport')
+        expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
 
-    it('should not add category tag if category is already present', () => {
+    it('should add #sport and #baseball tags if a baseball team name is in the lineup', () => {
         const chunk: IMappedEvent[] = [
-            { tags: ['#concerts', '#rock'] } as any
+            { title: 'Some event', lineup: 'Featuring the Angels', tags: [] } as any
         ]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
-        expect(chunk[0].tags).toHaveLength(2)
+        expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
 
-    it('should handle events with no tags', () => {
+    it('should not add tags if no baseball team name is found', () => {
         const chunk: IMappedEvent[] = [
-            {} as any
+            { title: 'A regular event', tags: [] } as any
         ]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
-        expect(chunk[0].tags).toBeUndefined()
+        expect(chunk[0].tags).toEqual([])
     })
 
-    it('should handle events with empty tags array', () => {
+    it('should only add #baseball if #sport is already present', () => {
         const chunk: IMappedEvent[] = [
-            { tags: [] } as any
+            { title: 'Yankees Game', tags: ['#sport'] } as any
         ]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
-        expect(chunk[0].tags).toHaveLength(0)
+        expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
 
-    it('should move category and subcategory to the beginning of the tags array', () => {
+    it('should only add #sport if #baseball is already present', () => {
         const chunk: IMappedEvent[] = [
-            { tags: ['#other', '#rock'] } as any
+            { title: 'Mets Match', tags: ['#baseball'] } as any
         ]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
-        expect(chunk[0].tags).toEqual(['#concerts', '#rock', '#other'])
+        expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
 });
