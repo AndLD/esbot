@@ -571,6 +571,18 @@ async function countAllEventsByStatuses(
     }
 }
 
+async function getCountOfEventsWithEmptyTags() {
+    try {
+        return await dbService.getDocsCountByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            status: EVENT_STATUS.VALIDATION,
+            $or: [{ 'event.tags': { $exists: true, $eq: [] } }, { 'event.tags': null }]
+        })
+    } catch (error: any) {
+        logger.error(`Failed to get count of events with empty tags: ${error.message}`)
+        return 0
+    }
+}
+
 export const eventsService = {
     init,
     getEventsByWebsiteAndId,
@@ -591,5 +603,6 @@ export const eventsService = {
     setEventsStatusBulk,
     getCountEventsByStatus,
     countAllEventsByStatuses,
+    getCountOfEventsWithEmptyTags,
     processBuildStatusEvents
 }
