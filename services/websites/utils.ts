@@ -7,7 +7,7 @@ import {
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
     SPORT_USA_BASEBALL_TEAM_NAMES,
-    SUBCATEGORIES_CATEGORIES,
+    SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
@@ -1001,7 +1001,7 @@ function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
                   ? lineup.toLowerCase()
                   : ''
 
-            for (const team of SPORT_USA_BASEBALL_TEAM_NAMES) {
+            for (const team of SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES) {
                 const teamLowerCase = team.toLowerCase()
 
                 if (title.includes(teamLowerCase) || lineupString.includes(teamLowerCase)) {
