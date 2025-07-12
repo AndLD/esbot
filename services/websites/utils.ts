@@ -1,4 +1,9 @@
-import { EVENT_STATUS, IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
+import {
+    EVENT_STATUS,
+    IMappedCost,
+    IMappedEvent,
+    VALIDATION_REASON
+} from '../../utils/interfaces/events'
 import {
     BLACKLIST_KEYWORDS,
     cert,
@@ -6,16 +11,20 @@ import {
     COUNTIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
-    SPORT_USA_BASEBALL_TEAM_NAMES,
     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
+import {
+    ALL_NOT_USED_TAGS,
+    CATEGORIES_WITHOUT_NOT_USED_CATEGORIES,
+    SUBCATEGORIES_CATEGORIES
+} from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
-import { CATEGORIES } from '../../utils/constants'
+import { CATEGORIES } from '../../utils/utils'
 import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
@@ -298,24 +307,6 @@ function mapEvents<T>(
         .filter<IMappedEvent>((event): event is IMappedEvent => !!event)
 }
 
-function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
-    if (!tags || !tags.length) {
-        return false
-    }
-
-    for (const tag of tags) {
-        if (CATEGORIES[tag]) {
-            for (const subCategory of tags) {
-                if (CATEGORIES[tag][subCategory]) {
-                    return true
-                }
-            }
-        }
-    }
-
-    return false
-}
-
 async function processMappedEvents(
     mappedItems: IMappedEvent[],
     additionalProcessors: Array<(mappedEvents: IMappedEvent[]) => Promise<void> | void>,
@@ -354,17 +345,13 @@ async function processMappedEvents(
             await Promise.all(additionalProcessors.map((fn) => fn(chunk)))
         }
 
-        const statuses = chunk.map((mappedEvent) =>
-            !mappedEvent.tags?.length || !isCategorySubcategoryPairPresentInTags(mappedEvent.tags)
-                ? EVENT_STATUS.PROCESSING
-                : EVENT_STATUS.READY
-        )
+        const eventRecordDetails = determineEventStatuses(chunk)
 
         // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
         const chunkForMessages: IMappedEvent[] = []
         const messages = chunk
             .filter((mappedItem, i) => {
-                if (statuses[i] === EVENT_STATUS.READY) {
+                if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
                     chunkForMessages.push(mappedItem)
 
                     return true
@@ -375,7 +362,7 @@ async function processMappedEvents(
             .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
         // Save mapped events to DB
-        const mappedEventRecords = await eventsService.addEventsBatch(chunk, statuses)
+        const mappedEventRecords = await eventsService.addEventsBatch(chunk, eventRecordDetails)
         counters.eventsTotal += chunk.length
 
         if (callback) {
@@ -1027,6 +1014,43 @@ function incrementSpamCounter(context: Pick<QueryContext, 'counters' | 'websiteL
     }
 }
 
+function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
+    if (!tags || !tags.length) {
+        return false
+    }
+
+    for (const tag of tags) {
+        if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag]) {
+            for (const subCategory of tags) {
+                if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag][subCategory]) {
+                    return true
+                }
+            }
+        }
+    }
+
+    return false
+}
+
+function determineEventStatuses(
+    events: IMappedEvent[]
+): { status: EVENT_STATUS; validationReasons?: VALIDATION_REASON[] }[] {
+    return events.map((event) => {
+        if (event.tags?.every((tag) => ALL_NOT_USED_TAGS.includes(tag))) {
+            return {
+                status: EVENT_STATUS.VALIDATION,
+                validationReasons: [VALIDATION_REASON.ALL_NOT_USED_TAGS]
+            }
+        }
+
+        if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
+            return { status: EVENT_STATUS.PROCESSING }
+        }
+
+        return { status: EVENT_STATUS.READY }
+    })
+}
+
 export const websiteServiceUtils = {
     validateCookies,
     validateHeaders,
@@ -1050,5 +1074,6 @@ export const websiteServiceUtils = {
 
     // Utility
     incrementSpamCounter,
-    isCategorySubcategoryPairPresentInTags
+    isCategorySubcategoryPairPresentInTags,
+    determineEventStatuses
 }

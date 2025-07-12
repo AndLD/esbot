@@ -305,14 +305,12 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
                 websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
 
-                const statuses = chunk.map((mappedEvent) =>
-                    mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
-                )
+                const eventRecordDetails = websiteServiceUtils.determineEventStatuses(chunk)
 
                 const mappedItemsForMessages: IMappedEvent[] = []
                 const messages = mappedItems
                     .filter((mappedItem, i) => {
-                        if (statuses[i] === EVENT_STATUS.READY) {
+                        if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
                             mappedItemsForMessages.push(mappedItem)
 
                             return true
@@ -323,7 +321,10 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                     .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
                 // Save mapped events to DB
-                const mappedEventRecords = await eventsService.addEventsBatch(chunk, statuses)
+                const mappedEventRecords = await eventsService.addEventsBatch(
+                    chunk,
+                    eventRecordDetails
+                )
                 eventsTotal += chunk.length
 
                 if (callback) {
