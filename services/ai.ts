@@ -257,6 +257,10 @@ Follow these rules strictly:
             throw new Error('AI response content is null or undefined')
         }
 
+        logger.info(
+            `AI tags generation. Input tokens: ${response.usage?.input_tokens}, output tokens: ${response.usage?.output_tokens}`
+        )
+
         const tagsResponse: ITagsByEventIds = JSON.parse(messageContent)
 
         logger.debug(`AI tags generation. AI result: \`${messageContent}\``)
