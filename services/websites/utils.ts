@@ -985,57 +985,33 @@ function unifyCostAdditionalProcessor(chunk: IMappedEvent[]) {
 
 function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
     for (const event of chunk) {
-        if (event.tags) {
-            event.tags = Array.from(
-                new Set(
-                    event.tags.map((tag) => {
-                        if (tag === '#sports') {
-                            return '#sport'
-                        }
-                        if (tag === '#music' || tag === '#concert') {
-                            return '#concerts'
-                        }
+        if (!event.tags) {
+            event.tags = []
+        }
 
-                        return tag
-                    })
-                )
-            )
+        const hasSportTag = event.tags.includes('#sport')
+        const hasBaseballTag = event.tags.includes('#baseball')
 
-            for (const tag of event.tags) {
-                const category = SUBCATEGORIES_CATEGORIES[tag]
-                if (category && !event.tags.includes(category)) {
-                    event.tags.unshift(category)
-                    const subCategoryIndex = event.tags.indexOf(tag, 1)
-                    if (subCategoryIndex !== 1) {
-                        event.tags.splice(subCategoryIndex, 1)
-                        event.tags.splice(1, 0, tag)
+        if (!hasSportTag || !hasBaseballTag) {
+            const title = event.title.toLowerCase()
+            const lineup = event.lineup
+            const lineupString = Array.isArray(lineup)
+                ? lineup.map((item) => item.name.toLowerCase()).join(' ')
+                : typeof lineup === 'string'
+                  ? lineup.toLowerCase()
+                  : ''
+
+            for (const team of SPORT_USA_BASEBALL_TEAM_NAMES) {
+                const teamLowerCase = team.toLowerCase()
+
+                if (title.includes(teamLowerCase) || lineupString.includes(teamLowerCase)) {
+                    if (!hasSportTag) {
+                        event.tags.unshift('#sport')
+                    }
+                    if (!hasBaseballTag) {
+                        event.tags.splice(1, 0, '#baseball')
                     }
                     break
-                }
-            }
-
-            const hasSportTag = event.tags.includes('#sport')
-            const hasBaseballTag = event.tags.includes('#baseball')
-
-            if (!hasSportTag || !hasBaseballTag) {
-                const title = event.title.toLowerCase()
-                const lineup = event.lineup
-                const lineupString = Array.isArray(lineup)
-                    ? lineup.map((item) => item.name.toLowerCase()).join(' ')
-                    : typeof lineup === 'string'
-                    ? lineup.toLowerCase()
-                    : ''
-
-                for (const team of SPORT_USA_BASEBALL_TEAM_NAMES) {
-                    if (title.includes(team) || lineupString.includes(team)) {
-                        if (!hasSportTag) {
-                            event.tags.unshift('#sport')
-                        }
-                        if (!hasBaseballTag) {
-                            event.tags.splice(1, 0, '#baseball')
-                        }
-                        break
-                    }
                 }
             }
         }

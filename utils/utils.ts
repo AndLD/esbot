@@ -126,16 +126,43 @@ export const Utils = {
         )
     },
     refineTags(tags: string[]) {
-        const escapedTags = Utils.escapeTags(tags)
+        let escapedTags = Utils.escapeTags(tags)
+
+        escapedTags = Array.from(
+            new Set(
+                escapedTags.map((tag) => {
+                    if (tag === '#sports') {
+                        return '#sport'
+                    }
+                    if (tag === '#music' || tag === '#concert') {
+                        return '#concerts'
+                    }
+
+                    return tag
+                })
+            )
+        )
 
         // Add category tag if any of its subcategories is present in the tags
         for (const [categoryTag, subcategories] of Object.entries(CATEGORIES)) {
-            if (!escapedTags.includes(categoryTag)) {
-                for (const triggers of Object.values(subcategories)) {
-                    if (triggers.some((trigger) => escapedTags.includes(trigger))) {
-                        escapedTags.unshift(categoryTag)
-                        break
+            const hasCategoryTag = escapedTags.includes(categoryTag)
+
+            for (const [subcategoryTag, triggers] of Object.entries(subcategories)) {
+                const hasSubcategoryTag = escapedTags.includes(subcategoryTag)
+
+                if (triggers.some((trigger) => escapedTags.includes(trigger))) {
+                    if (!hasSubcategoryTag) {
+                        escapedTags.unshift(subcategoryTag)
                     }
+                    if (!hasCategoryTag) {
+                        escapedTags.unshift(categoryTag)
+                    }
+
+                    break
+                }
+                if (!hasCategoryTag && hasSubcategoryTag) {
+                    escapedTags.unshift(categoryTag)
+                    break
                 }
             }
         }
