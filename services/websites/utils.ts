@@ -5,7 +5,6 @@ import {
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
 import {
-    ALL_NOT_USED_TAGS,
     BLACKLIST_KEYWORDS,
     cert,
     CITIES,
@@ -13,15 +12,19 @@ import {
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
-    SUBCATEGORIES_CATEGORIES,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
+import {
+    ALL_NOT_USED_TAGS,
+    CATEGORIES_WITHOUT_NOT_USED_CATEGORIES,
+    SUBCATEGORIES_CATEGORIES
+} from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
-import { CATEGORIES } from '../../utils/constants'
+import { CATEGORIES } from '../../utils/utils'
 import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
@@ -1017,9 +1020,9 @@ function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
     }
 
     for (const tag of tags) {
-        if (CATEGORIES[tag]) {
+        if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag]) {
             for (const subCategory of tags) {
-                if (CATEGORIES[tag][subCategory]) {
+                if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag][subCategory]) {
                     return true
                 }
             }
