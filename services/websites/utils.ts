@@ -6,6 +6,7 @@ import {
     COUNTIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
+    SPORT_USA_BASEBALL_TEAM_NAMES,
     SUBCATEGORIES_CATEGORIES,
     WEBSITES,
     WEBSITES_API
@@ -1010,6 +1011,31 @@ function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
                         event.tags.splice(1, 0, tag)
                     }
                     break
+                }
+            }
+
+            const hasSportTag = event.tags.includes('#sport')
+            const hasBaseballTag = event.tags.includes('#baseball')
+
+            if (!hasSportTag || !hasBaseballTag) {
+                const title = event.title.toLowerCase()
+                const lineup = event.lineup
+                const lineupString = Array.isArray(lineup)
+                    ? lineup.map((item) => item.name.toLowerCase()).join(' ')
+                    : typeof lineup === 'string'
+                    ? lineup.toLowerCase()
+                    : ''
+
+                for (const team of SPORT_USA_BASEBALL_TEAM_NAMES) {
+                    if (title.includes(team) || lineupString.includes(team)) {
+                        if (!hasSportTag) {
+                            event.tags.unshift('#sport')
+                        }
+                        if (!hasBaseballTag) {
+                            event.tags.splice(1, 0, '#baseball')
+                        }
+                        break
+                    }
                 }
             }
         }
