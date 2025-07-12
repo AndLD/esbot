@@ -431,14 +431,12 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             websiteServiceUtils.unifyCostAdditionalProcessor(mappedItems)
             websiteServiceUtils.addMissingTagsAdditionalProcessor(mappedItems)
 
-            const statuses = mappedItems.map((mappedEvent) =>
-                mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
-            )
+            const eventRecordDetails = websiteServiceUtils.determineEventStatuses(mappedItems)
 
             const mappedItemsForMessages: IMappedEvent[] = []
             const messages = mappedItems
                 .filter((mappedItem, i) => {
-                    if (statuses[i] === EVENT_STATUS.READY) {
+                    if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
                         mappedItemsForMessages.push(mappedItem)
 
                         return true
@@ -449,7 +447,10 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                 .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
             // Save mapped events to DB
-            const mappedEventRecords = await eventsService.addEventsBatch(mappedItems, statuses)
+            const mappedEventRecords = await eventsService.addEventsBatch(
+                mappedItems,
+                eventRecordDetails
+            )
             eventsTotal += mappedItems.length
 
             if (callback) {

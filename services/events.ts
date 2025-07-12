@@ -101,16 +101,25 @@ async function getEventsByWebsiteAndId(
     }
 }
 
-async function addEventsBatch(events: IMappedEvent[], statuses?: EVENT_STATUS[]) {
+async function addEventsBatch(
+    events: IMappedEvent[],
+    eventRecordDetails?: { status: EVENT_STATUS; validationReasons?: VALIDATION_REASON[] }[]
+) {
     try {
         return await dbService.addDocsBatch<IMappedEventRecord>(
             COLLECTION.EVENTS,
-            events.map((event, i) => ({
-                event,
-                createdAt: Date.now(),
-                status: statuses?.length ? statuses[i] : EVENT_STATUS.READY,
-                rating: DEFAULT_RATING
-            }))
+            events.map((event, i) => {
+                const details = eventRecordDetails?.[i]
+                return {
+                    event,
+                    createdAt: Date.now(),
+                    status: details ? details.status : EVENT_STATUS.READY,
+                    ...(details?.validationReasons
+                        ? { validationReasons: details.validationReasons }
+                        : {}),
+                    rating: DEFAULT_RATING
+                }
+            })
         )
     } catch (error: any) {
         throw new Error(`Failed to add events batch: ${error.message}`)

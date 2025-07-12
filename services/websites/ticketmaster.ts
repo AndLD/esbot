@@ -530,14 +530,12 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
                 websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
 
-                const statuses = chunk.map((mappedEvent) =>
-                    mappedEvent.tags?.length ? EVENT_STATUS.READY : EVENT_STATUS.PROCESSING
-                )
+                const eventRecordDetails = websiteServiceUtils.determineEventStatuses(chunk)
 
                 const chunkForMessages: IMappedEvent[] = []
                 const messages = chunk
                     .filter((mappedItem, i) => {
-                        if (statuses[i] === EVENT_STATUS.READY) {
+                        if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
                             chunkForMessages.push(mappedItem)
 
                             return true
@@ -548,7 +546,10 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                     .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
 
                 // Save mapped events to DB
-                const mappedEventRecords = await eventsService.addEventsBatch(chunk, statuses)
+                const mappedEventRecords = await eventsService.addEventsBatch(
+                    chunk,
+                    eventRecordDetails
+                )
                 counters.eventsTotal += chunk.length
 
                 if (callback) {

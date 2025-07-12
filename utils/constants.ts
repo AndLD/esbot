@@ -707,7 +707,19 @@ export const NOT_USED_CATEGORIES = (() => {
 
     return Utils.escapeCategoryAndTriggerTags(RAW_NOT_USED_CATEGORIES)
 })()
-export const CATEGORIES = (() => {
+
+export const ALL_NOT_USED_TAGS = (() => {
+    const allTags: string[] = []
+    for (const category in NOT_USED_CATEGORIES) {
+        allTags.push(category)
+        for (const subcategory in NOT_USED_CATEGORIES[category]) {
+            allTags.push(subcategory)
+            allTags.push(...NOT_USED_CATEGORIES[category][subcategory])
+        }
+    }
+    return [...new Set(allTags)]
+})()
+export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
     const RAW_CATEGORIES = {
         Concerts: {
             Rock: [
@@ -934,12 +946,16 @@ export const CATEGORIES = (() => {
             'Science Events': ['science event', 'science center', 'kids lab', 'discovery center'],
             'Outdoor Games': ['outdoor games', 'relay', 'family picnic'],
             'Craft Workshops': ['craft workshop', 'arts & crafts', 'kids art', 'family art']
-        },
-
-        ...NOT_USED_CATEGORIES
+        }
     }
 
     return Utils.escapeCategoryAndTriggerTags(RAW_CATEGORIES)
+})()
+export const CATEGORIES = (() => {
+    return {
+        ...CATEGORIES_WITHOUT_NOT_USED_CATEGORIES,
+        ...NOT_USED_CATEGORIES
+    }
 })()
 
 export const ALL_AVAILABLE_TAGS = (() => {
