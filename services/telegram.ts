@@ -213,7 +213,8 @@ async function _setupBot(botId: string) {
                 postedEventsCount,
                 notPostedEventsCount,
                 eventsWithErrorCount,
-                eventsCountByStatuses
+                eventsCountByStatuses,
+                eventsWithEmptyTagsCount
             ] = await Promise.all([
                 eventsService.getCountOfEventsByPostedAtExist(true),
                 eventsService.getCountOfEventsByPostedAtExist(false),
@@ -224,7 +225,8 @@ async function _setupBot(botId: string) {
                     EVENT_STATUS.PROCESSING,
                     EVENT_STATUS.VALIDATION,
                     EVENT_STATUS.ERROR
-                ])
+                ]),
+                eventsService.getCountOfEventsWithEmptyTags()
             ])
 
             let message = `Env: ${environment}.\n`
@@ -261,8 +263,12 @@ async function _setupBot(botId: string) {
             }
 
             message += `\n\nPosted events: ${postedEventsCount}`
-            message += `\nNot posted events: ${notPostedEventsCount}`
-            message += `\nEvents with error (with / without ERROR status): ${eventsWithErrorCount}`
+            message += `
+Not posted events: ${notPostedEventsCount}`
+            message += `
+Events with empty tags: ${eventsWithEmptyTagsCount}`
+            message += `
+Events with error (with / without ERROR status): ${eventsWithErrorCount}`
 
             message += `\n\nEvents by statuses:`
             Object.keys(eventsCountByStatuses).length
@@ -371,7 +377,7 @@ async function _setupBot(botId: string) {
             } else {
                 await ctx.reply('Missing website label')
             }
-        } else if (message === 'feel_ai_queue') {
+        } else if (message === 'load_ai_queue') {
             const processingEventRecords = await eventsService.getEventsByStatus(
                 EVENT_STATUS.PROCESSING
             )
