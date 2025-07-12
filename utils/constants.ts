@@ -454,6 +454,185 @@ export const SPORT_USA_BASEBALL_TEAM_NAMES = [
     'Washington Wild Things',
     'Windy City ThunderBolts'
 ]
+export const SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES = [
+    'Orioles',
+    'Red Sox',
+    'White Sox',
+    'Guardians',
+    'Tigers',
+    'Astros',
+    'Royals',
+    'Angels',
+    'Twins',
+    'Yankees',
+    'Athletics',
+    'Mariners',
+    'Rays',
+    'Rangers',
+    'Blue Jays',
+    'Diamondbacks',
+    'Braves',
+    'Cubs',
+    'Reds',
+    'Rockies',
+    'Dodgers',
+    'Marlins',
+    'Brewers',
+    'Mets',
+    'Phillies',
+    'Pirates',
+    'Padres',
+    'Giants',
+    'Cardinals',
+    'Nationals',
+    'Bisons',
+    'Knights',
+    'Bulls',
+    'Jumbo Shrimp',
+    'IronPigs',
+    'Tides',
+    'Red Wings',
+    'RailRiders',
+    'Mets',
+    'Red Sox',
+    'Isotopes',
+    'Chihuahuas',
+    'Aviators',
+    'Comets',
+    'Aces',
+    'Express',
+    'River Cats',
+    'Bees',
+    'Space Cowboys',
+    'Rainier’s',
+    'RubberDucks',
+    'Curve',
+    'Rumble Ponies',
+    'Baysox',
+    'SeaWolves',
+    'Senators',
+    'Yard Goats',
+    'Fisher Cats',
+    'Sea Dogs',
+    'Fightin Phils',
+    'Flying Squirrels',
+    'Patriots',
+    'Shuckers',
+    'Barons',
+    'Lookouts',
+    'Clippers',
+    'Smokies',
+    'Biscuits',
+    'Blue Wahoos',
+    'Trash Pandas',
+    'Sod Poodles',
+    'Travelers',
+    'Hooks',
+    'RoughRiders',
+    'RockHounds',
+    'Naturals',
+    'Missions',
+    'Cardinals',
+    'Drillers',
+    'Wind Surge',
+    'Sky Carp',
+    'Kernels',
+    'Dragons',
+    'TinCaps',
+    'Loons',
+    'Captains',
+    'Lugnuts',
+    'Chiefs',
+    'River Bandits',
+    'Cubs',
+    'Whitecaps',
+    'Timber Rattlers',
+    'IronBirds',
+    'Tourists',
+    'Hot Rods',
+    'Cyclones',
+    'Grasshoppers',
+    'Drive',
+    'Spartanburgers',
+    'Renegades',
+    'BlueClaws',
+    'Emperors',
+    'Blue Rocks',
+    'Dash',
+    'Emeralds',
+    'AquaSox',
+    'Hops',
+    'Indians',
+    'Dust Devils',
+    'Canadians',
+    'GreenJackets',
+    'Mudcats',
+    'RiverDogs',
+    'Fireflies',
+    'Shorebirds',
+    'Woodpeckers',
+    'Nationals',
+    'Crawdads',
+    'Cannon Ballers',
+    'Hillcats',
+    'Pelicans',
+    'Red Sox',
+    'Marauders',
+    'Threshers',
+    'Tortugas',
+    'Blue Jays',
+    'Mighty Mussels',
+    'Hammerheads',
+    'Flying Tigers',
+    'Cardinals',
+    'Mets',
+    'Tarpons',
+    'Grizzlies',
+    '66ers',
+    'Storm',
+    'Nuts',
+    'Quakes',
+    'Giants',
+    'Ports',
+    'Rawhide',
+    'Dirty Birds',
+    'Ghost Peppers',
+    'Flying Boxcars',
+    'Rockers',
+    'Stormers',
+    'Legends',
+    'Ducks',
+    'Blue Crabs',
+    'FerryHawks',
+    'Revolution',
+    'Dogs',
+    'Railroaders',
+    'RedHawks',
+    'RailCats',
+    'Cougars',
+    'Monarchs',
+    'DockHounds',
+    'Saltdogs',
+    'Milkmen',
+    'Explorers',
+    'Canaries',
+    'Goldeyes',
+    'Rox',
+    'Otters',
+    'Y’alls',
+    'Grizzlies',
+    'Slammers',
+    'Crushers',
+    'Jackals',
+    'Boulders',
+    'Titans',
+    'Capitales',
+    'Boomers',
+    'Miners',
+    'ValleyCats',
+    'Wild Things',
+    'ThunderBolts'
+]
 
 export const cert = fs.existsSync('./cert/cert.pem') ? fs.readFileSync('./cert/cert.pem') : null
 
@@ -469,6 +648,65 @@ export const SEND_PARSED_EVENTS_TO_TELEGRAM = process.env.SEND_PARSED_EVENTS_TO_
 export const SEND_ALL_PARSED_EVENTS_FOR_VALIDATION =
     process.env.SEND_ALL_PARSED_EVENTS_FOR_VALIDATION === '1'
 
+// Not for search categories, just for definitions
+export const NOT_USED_CATEGORIES = (() => {
+    const RAW_NOT_USED_CATEGORIES = {
+        Business: {
+            business: [
+                'career',
+                'finance',
+                'technology',
+                'professional',
+                'realestate',
+                'ai',
+                'medical',
+                'wts',
+                'marketing',
+                'networking',
+                'meetup',
+                'industryevent'
+            ],
+            education: ['highschool', 'schoolactivities']
+        },
+        Film: {
+            film: ['movie', 'tv', 'filmmedia', 'screening', 'nightmares']
+        },
+        Religion: {
+            religion: [
+                'spirituality',
+                'mystic',
+                'easternreligion',
+                'christianity',
+                'church',
+                'religious'
+            ]
+        },
+        lgbt: {
+            lgbt: ['lgbtq', 'lgbtqevents'],
+            lesbian: ['lesbianevents']
+        },
+        Dating: {
+            dating: [
+                'home',
+                'lifestyle',
+                'singles',
+                'singlesevents',
+                'speeddating',
+                'speeddate',
+                'speeddatingevents'
+            ]
+        }
+        // TODO: Remove?
+        // Party: {
+        //     party: ['poolparty', 'poolparties', 'whiteparty', 'birthdayparty']
+        // },
+        // Food: {
+        //     food: ['food', 'drink', 'pasta', 'wine', 'foodanddrink']
+        // }
+    }
+
+    return Utils.escapeCategoryAndTriggerTags(RAW_NOT_USED_CATEGORIES)
+})()
 export const CATEGORIES = (() => {
     const RAW_CATEGORIES = {
         Concerts: {
@@ -507,7 +745,18 @@ export const CATEGORIES = (() => {
             ],
             Jazz: ['jazz', 'live jazz', 'bebop', 'smooth jazz', 'blues'],
             Indie: ['indie', 'indie rock', 'indie pop', 'alternative pop'],
-            Latin: ['latin', 'reggaeton', 'salsa', 'bachata', 'cumbia', 'merengue', 'latin pop'],
+            Latin: [
+                'latin',
+                'reggaeton',
+                'salsa',
+                'bachata',
+                'cumbia',
+                'merengue',
+                'latin pop',
+                // Items added later:
+                'latino',
+                'afro-latino'
+            ],
             'World Music': [
                 'world music',
                 'global sounds',
@@ -516,7 +765,9 @@ export const CATEGORIES = (() => {
                 'ethnic music',
                 'traditional music',
                 'folklore',
-                'heritage music'
+                'heritage music',
+                // Items added later:
+                'afrobeats'
             ]
         },
         Sport: {
@@ -643,7 +894,9 @@ export const CATEGORIES = (() => {
                 'ceramics',
                 'creative class',
                 'printmaking'
-            ]
+            ],
+            // Items added later:
+            books: ['author', 'authors', 'authortalks', 'booksigning', 'bookevents', 'romance']
         },
         Family: {
             'Holiday Specials': [
@@ -681,20 +934,12 @@ export const CATEGORIES = (() => {
             'Science Events': ['science event', 'science center', 'kids lab', 'discovery center'],
             'Outdoor Games': ['outdoor games', 'relay', 'family picnic'],
             'Craft Workshops': ['craft workshop', 'arts & crafts', 'kids art', 'family art']
-        }
+        },
+
+        ...NOT_USED_CATEGORIES
     }
 
-    // Escape category tags and trigger tags
-    const escapedCategories: Record<string, Record<string, string[]>> = {}
-    for (const [category, subcategories] of Object.entries(RAW_CATEGORIES)) {
-        const escapedCategory = Utils.escapeTags([category])[0]
-        escapedCategories[escapedCategory] = {}
-        for (const [subcategory, triggers] of Object.entries(subcategories)) {
-            const escapedSubcategory = Utils.escapeTags([subcategory])[0]
-            escapedCategories[escapedCategory][escapedSubcategory] = Utils.escapeTags(triggers)
-        }
-    }
-    return escapedCategories
+    return Utils.escapeCategoryAndTriggerTags(RAW_CATEGORIES)
 })()
 
 export const ALL_AVAILABLE_TAGS = (() => {

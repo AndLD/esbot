@@ -108,7 +108,7 @@ export const Utils = {
                         }
 
                         const unified = Utils.escapeSpecialChars(
-                            item.replace(/([_`~\s.,!?\-])/g, '')
+                            item.replace(/([_`~\s.,!?’\-])/g, '')
                         ).toLowerCase()
 
                         if (unified.length === 3) {
@@ -168,6 +168,19 @@ export const Utils = {
         }
 
         return escapedTags
+    },
+    // Escape category tags and trigger tags
+    escapeCategoryAndTriggerTags(RAW_CATEGORIES: Record<string, Record<string, Array<string>>>) {
+        const escapedCategories: Record<string, Record<string, string[]>> = {}
+        for (const [category, subcategories] of Object.entries(RAW_CATEGORIES)) {
+            const escapedCategory = Utils.escapeTags([category])[0]
+            escapedCategories[escapedCategory] = {}
+            for (const [subcategory, triggers] of Object.entries(subcategories)) {
+                const escapedSubcategory = Utils.escapeTags([subcategory])[0]
+                escapedCategories[escapedCategory][escapedSubcategory] = Utils.escapeTags(triggers)
+            }
+        }
+        return escapedCategories
     },
     formatting: {
         bold: (text: string, format: MESSAGE_FORMAT) => {
@@ -412,9 +425,7 @@ export const Utils = {
         validationReasons?: VALIDATION_REASON[]
     ): string {
         const technicalInfo = []
-        if (event.initialTags) {
-            technicalInfo.push(`Initial tags: ${event.initialTags.join(', ')}`)
-        }
+        technicalInfo.push(`Initial tags: ${event.initialTags?.join(', ') || '❌'}`)
         if (event.isTagsFromAi) {
             const aiResult = event.aiTags?.length ? '✅' : '❌'
             technicalInfo.push(
