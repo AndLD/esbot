@@ -40,9 +40,7 @@ describe('isCategorySubcategoryPairPresentInTags', () => {
 
 describe('addMissingTagsAdditionalProcessor', () => {
     it('should add #sport and #baseball tags if a baseball team name is in the title', () => {
-        const chunk: IMappedEvent[] = [
-            { title: 'Go Dodgers!', tags: [] } as any
-        ]
+        const chunk: IMappedEvent[] = [{ title: 'Go Dodgers!', tags: [] } as any]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
         expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
@@ -56,26 +54,20 @@ describe('addMissingTagsAdditionalProcessor', () => {
     })
 
     it('should not add tags if no baseball team name is found', () => {
-        const chunk: IMappedEvent[] = [
-            { title: 'A regular event', tags: [] } as any
-        ]
+        const chunk: IMappedEvent[] = [{ title: 'A regular event', tags: [] } as any]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
         expect(chunk[0].tags).toEqual([])
     })
 
     it('should only add #baseball if #sport is already present', () => {
-        const chunk: IMappedEvent[] = [
-            { title: 'Yankees Game', tags: ['#sport'] } as any
-        ]
+        const chunk: IMappedEvent[] = [{ title: 'Yankees Game', tags: ['#sport'] } as any]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
         expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
 
     it('should only add #sport if #baseball is already present', () => {
-        const chunk: IMappedEvent[] = [
-            { title: 'Mets Match', tags: ['#baseball'] } as any
-        ]
+        const chunk: IMappedEvent[] = [{ title: 'Mets Match', tags: ['#baseball'] } as any]
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
         expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
-});
+})
