@@ -783,6 +783,16 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
             ]
         },
         'Party’s': {
+            House: [
+                'house',
+                'deep house',
+                'tech house',
+                'funky house',
+                'progressive house',
+                'chicago house',
+                'groove',
+                'sunset session'
+            ],
             Techno: [
                 'techno',
                 'minimal techno',
@@ -795,15 +805,14 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'darkroom',
                 'underground rave'
             ],
-            House: [
-                'house',
-                'deep house',
-                'tech house',
-                'funky house',
-                'progressive house',
-                'chicago house',
-                'groove',
-                'sunset session'
+            Electronica: ['electronica', 'synth', 'idm', 'downtempo', 'ambient', 'experimental'],
+            Afrobeat: [
+                'afrobeat',
+                'afrobeats',
+                'afro house',
+                'amapiano',
+                'afrofusion',
+                'afro rhythms'
             ],
             Latin: [
                 'reggaeton',
@@ -815,15 +824,6 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'latin vibes',
                 'spanish music'
             ],
-            Afrobeat: [
-                'afrobeat',
-                'afrobeats',
-                'afro house',
-                'amapiano',
-                'afrofusion',
-                'afro rhythms'
-            ],
-            Electronica: ['electronica', 'synth', 'idm', 'downtempo', 'ambient', 'experimental'],
             'Hip-Hop': [
                 'hip-hop',
                 'rap',
@@ -888,19 +888,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
             Soccer: ['football match', 'mls', 'lafc', 'fifa', 'world cup', 'soccer game'],
             Football: ['football', 'nfl', 'college football', 'super bowl', 'high school football'],
             Tennis: ['tennis', 'serve', 'match point', 'racket'],
-            MMA: ['mma', 'ufc', 'mixed martial arts', 'fight night'],
-            'Car Racing': [
-                'car racing',
-                'drift',
-                'drag race',
-                'track day',
-                'auto show',
-                'racing event',
-                'rally',
-                'motorsport',
-                'street race'
-            ],
-            'Running Events': [
+            'Combat Sports': ['mma', 'ufc', 'mixed martial arts', 'fight night'],
+            Running: [
                 'marathon',
                 '5k',
                 '10k',
@@ -911,6 +900,17 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'charity run',
                 'run club',
                 'night run'
+            ],
+            'Car Racing': [
+                'car racing',
+                'drift',
+                'drag race',
+                'track day',
+                'auto show',
+                'racing event',
+                'rally',
+                'motorsport',
+                'street race'
             ],
             // Items added later:
             Horses: ['horses', 'horse', 'horsebackriding']
@@ -934,6 +934,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'choreography',
                 'musical number'
             ],
+            'Stand-up': ['stand-up', 'comedy', 'open mic', 'comic', 'comedian', 'comedy night'],
             // TODO: Include into More subcategory
             // Magic: [
             //     'magic',
@@ -956,19 +957,9 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'overture',
                 'philharmonic',
                 'classical vocals'
-            ],
-            'Stand-up': ['stand-up', 'comedy', 'open mic', 'comic', 'comedian', 'comedy night']
+            ]
         },
         Art: {
-            'Gallery Openings': [
-                'gallery opening',
-                'vernissage',
-                'new exhibit',
-                'art show',
-                'artist reception',
-                'gallery night'
-            ],
-            'Art Fairs': ['art fair', 'art expo', 'artist booths', 'art market', 'popup fair'],
             Museums: [
                 'museum',
                 'exhibition',
@@ -980,6 +971,15 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'museum night',
                 'free museum day'
             ],
+            'Gallery Openings': [
+                'gallery opening',
+                'vernissage',
+                'new exhibit',
+                'art show',
+                'artist reception',
+                'gallery night'
+            ],
+            'Art Fairs': ['art fair', 'art expo', 'artist booths', 'art market', 'popup fair'],
             Installations: ['installation', 'immersive', 'light art'],
             'Street Art': ['street art', 'mural', 'graffiti', 'live painting'],
             Talks: [
