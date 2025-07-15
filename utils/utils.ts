@@ -166,7 +166,7 @@ export const Utils = {
             }
         }
 
-        return escapedTags
+        return Array.from(new Set(escapedTags))
     },
     // Escape category tags and trigger tags
     escapeCategoryAndTriggerTags(RAW_CATEGORIES: Record<string, Record<string, Array<string>>>) {
@@ -316,7 +316,7 @@ export const Utils = {
                 ) {
                     lineup = `\n💥 ${Utils.formatting.bold('Lineup:', format)}\n${lineupItems}`
                 } else if (
-                    keywords.includes('sports') &&
+                    keywords.includes('sport') &&
                     event.lineup.length === 2 &&
                     !sportKeywordsToExclude.find(
                         (keywordToExclude) =>
@@ -648,11 +648,12 @@ export const Utils = {
 export const NOT_USED_CATEGORIES = (() => {
     const RAW_NOT_USED_CATEGORIES = {
         Business: {
-            business: [
+            professional: [
+                'professional',
+                'business',
                 'career',
                 'finance',
                 'technology',
-                'professional',
                 'realestate',
                 'ai',
                 'medical',
@@ -664,11 +665,12 @@ export const NOT_USED_CATEGORIES = (() => {
             ],
             education: ['highschool', 'schoolactivities']
         },
-        Film: {
-            film: ['movie', 'tv', 'filmmedia', 'screening', 'nightmares']
+        tv: {
+            film: ['movie', 'filmmedia', 'screening', 'nightmares']
         },
         Religion: {
-            religion: [
+            spirituality: [
+                'religion',
                 'spirituality',
                 'mystic',
                 'easternreligion',
@@ -682,15 +684,18 @@ export const NOT_USED_CATEGORIES = (() => {
             lesbian: ['lesbianevents']
         },
         Dating: {
-            dating: [
+            singles: [
+                'singles',
                 'home',
                 'lifestyle',
-                'singles',
                 'singlesevents',
                 'speeddating',
                 'speeddate',
                 'speeddatingevents'
             ]
+        },
+        Charity: {
+            pets: ['pets', 'animalwelfare', 'animalrescue', 'animalshelter', 'animaladoption']
         }
         // TODO: Remove?
         // Party: {
@@ -817,7 +822,9 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'charity run',
                 'run club',
                 'night run'
-            ]
+            ],
+            // Items added later:
+            Horses: ['horses', 'horse', 'horsebackriding']
         },
         Theater: {
             Spectacle: ['spectacle', 'immersive show', 'large-scale', 'theatrical experience'],
