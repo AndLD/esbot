@@ -782,6 +782,87 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'afrobeats'
             ]
         },
+        'Party’s': {
+            Techno: [
+                'techno',
+                'minimal techno',
+                'hard techno',
+                'warehouse',
+                'acid',
+                'modular',
+                'industrial',
+                'berghain-style',
+                'darkroom',
+                'underground rave'
+            ],
+            House: [
+                'house',
+                'deep house',
+                'tech house',
+                'funky house',
+                'progressive house',
+                'chicago house',
+                'groove',
+                'sunset session'
+            ],
+            Latin: [
+                'reggaeton',
+                'salsa',
+                'bachata',
+                'latin night',
+                'cumbia',
+                'mambo',
+                'latin vibes',
+                'spanish music'
+            ],
+            Afrobeat: [
+                'afrobeat',
+                'afrobeats',
+                'afro house',
+                'amapiano',
+                'afrofusion',
+                'afro rhythms'
+            ],
+            Electronica: [
+                'electronica',
+                'synth',
+                'idm',
+                'downtempo',
+                'ambient',
+                'experimental'
+            ],
+            'Hip-Hop': [
+                'hip-hop',
+                'rap',
+                'trap',
+                'old school',
+                'new school',
+                'freestyle',
+                'drill',
+                'R&B'
+            ],
+            '80s–2000s': ['80s', '90s', '2000s', 'throwback', 'retro night', 'nostalgia party', 'y2k'],
+            Disco: ['disco', 'funk', 'boogie', 'nu-disco', 'groovy'],
+            'LGBTQ+': ['queer', 'lgbtq', 'drag', 'vogue', 'pride party'],
+            'Scenic Parties': [
+                'rooftop',
+                'pool party',
+                'villa',
+                'mansion',
+                'private party',
+                'invite only',
+                'sunset view',
+                'backyard'
+            ]
+        },
+        Festivals: {
+            Dance: ['dance festival', 'edm festival', 'music fest', 'open air'],
+            Food: ['food festival', 'street food festival', 'bbq fest', 'brunch fest', 'taco fest', 'noodle fest'],
+            Film: ['film festival', 'movie festival', 'animation festival', 'short films festival'],
+            Art: ['art festival', 'art fair', 'live painting', 'mural festival'],
+            'Beer & Wine': ['beer fest', 'wine fest', 'craft beer fest'],
+            Cars: ['car show', 'car festival', 'auto expo', 'drift event']
+        },
         Sport: {
             Basketball: [
                 'basketball',
