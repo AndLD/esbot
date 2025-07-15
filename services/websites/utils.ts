@@ -15,16 +15,10 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import {
-    ALL_NOT_USED_TAGS,
-    CATEGORIES_WITHOUT_NOT_USED_CATEGORIES,
-    SUBCATEGORIES_CATEGORIES
-} from '../../utils/utils'
+import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
-import { Utils } from '../../utils/utils'
-import { CATEGORIES } from '../../utils/utils'
 import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
@@ -1020,9 +1014,9 @@ function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
     }
 
     for (const tag of tags) {
-        if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag]) {
+        if (CATEGORIES[tag]) {
             for (const subCategory of tags) {
-                if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag][subCategory]) {
+                if (CATEGORIES[tag][subCategory]) {
                     return true
                 }
             }
@@ -1036,7 +1030,7 @@ function determineEventStatuses(
     events: IMappedEvent[]
 ): { status: EVENT_STATUS; validationReasons?: VALIDATION_REASON[] }[] {
     return events.map((event) => {
-        if (event.tags?.every((tag) => ALL_NOT_USED_TAGS.includes(tag))) {
+        if (event.tags?.length && event.tags?.every((tag) => ALL_NOT_USED_TAGS.includes(tag))) {
             return {
                 status: EVENT_STATUS.VALIDATION,
                 validationReasons: [VALIDATION_REASON.ALL_NOT_USED_TAGS]

@@ -370,7 +370,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
         const mappedItems: IMappedEvent[] = events
             .map<IMappedEvent | null>((event) => {
                 try {
-                    const tags = ['Music', ...(event.genres?.map((genre) => genre.name) || [])]
+                    const tags = ['Party’s', ...(event.genres?.map((genre) => genre.name) || [])]
 
                     const { city, country } = Utils.getNormalizedAddressComponents(
                         CITIES.LOS_ANGELES,

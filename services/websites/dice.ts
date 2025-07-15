@@ -308,7 +308,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 const eventRecordDetails = websiteServiceUtils.determineEventStatuses(chunk)
 
                 const mappedItemsForMessages: IMappedEvent[] = []
-                const messages = mappedItems
+                const messages = chunk
                     .filter((mappedItem, i) => {
                         if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
                             mappedItemsForMessages.push(mappedItem)
@@ -333,7 +333,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
 
                 aiService.addEventsToGenerateTagsQueue(
                     mappedEventRecords.filter(
-                        (records) => records.status === EVENT_STATUS.PROCESSING
+                        (eventRecord) => eventRecord.status === EVENT_STATUS.PROCESSING
                     )
                 )
 
