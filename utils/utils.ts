@@ -114,7 +114,7 @@ export const Utils = {
                             return unified.replace('&', '')
                         }
 
-                        return unified.split('&')
+                        return unified.replace('&', 'n')
                     })
                     .flat()
                     .filter((item) => item)
@@ -135,6 +135,9 @@ export const Utils = {
                     }
                     if (tag === '#music' || tag === '#concert') {
                         return '#concerts'
+                    }
+                    if (tag === '#rnb') {
+                        return '#rb'
                     }
 
                     return tag
@@ -805,7 +808,17 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'darkroom',
                 'underground rave'
             ],
-            Electronica: ['electronica', 'synth', 'idm', 'downtempo', 'ambient', 'experimental'],
+            Electronica: [
+                'electronica',
+                'synth',
+                'idm',
+                'downtempo',
+                'ambient',
+                'experimental',
+                // Items added later:
+                'electronicmusic',
+                'edm'
+            ],
             Afrobeat: [
                 'afrobeat',
                 'afrobeats',
