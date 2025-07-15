@@ -15,7 +15,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { ALL_NOT_USED_TAGS, CATEGORIES_WITHOUT_NOT_USED_CATEGORIES, Utils } from '../../utils/utils'
+import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
@@ -1014,9 +1014,9 @@ function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
     }
 
     for (const tag of tags) {
-        if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag]) {
+        if (CATEGORIES[tag]) {
             for (const subCategory of tags) {
-                if (CATEGORIES_WITHOUT_NOT_USED_CATEGORIES[tag][subCategory]) {
+                if (CATEGORIES[tag][subCategory]) {
                     return true
                 }
             }

@@ -136,6 +136,9 @@ export const Utils = {
                     if (tag === '#music' || tag === '#concert') {
                         return '#concerts'
                     }
+                    if (tag === '#partys') {
+                        return '#party'
+                    }
                     if (tag === '#rnb') {
                         return '#rb'
                     }
@@ -660,17 +663,13 @@ export const NOT_USED_CATEGORIES = (() => {
                 'technology',
                 'realestate',
                 'ai',
-                'medical',
                 'wts',
                 'marketing',
                 'networking',
-                'meetup',
+                // 'meetup',
                 'industryevent'
             ],
             education: ['highschool', 'schoolactivities']
-        },
-        tv: {
-            film: ['movie', 'filmmedia', 'screening', 'nightmares']
         },
         Religion: {
             spirituality: [
@@ -683,10 +682,6 @@ export const NOT_USED_CATEGORIES = (() => {
                 'religious'
             ]
         },
-        lgbt: {
-            lgbt: ['lgbtq', 'lgbtqevents'],
-            lesbian: ['lesbianevents']
-        },
         Dating: {
             singles: [
                 'singles',
@@ -697,11 +692,11 @@ export const NOT_USED_CATEGORIES = (() => {
                 'speeddate',
                 'speeddatingevents'
             ]
-        },
-        Charity: {
-            pets: ['pets', 'animalwelfare', 'animalrescue', 'animalshelter', 'animaladoption']
         }
         // TODO: Remove?
+        // Charity: {
+        //     pets: ['pets', 'animalwelfare', 'animalrescue', 'animalshelter', 'animaladoption']
+        // },
         // Party: {
         //     party: ['poolparty', 'poolparties', 'whiteparty', 'birthdayparty']
         // },
@@ -783,10 +778,10 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'folklore',
                 'heritage music',
                 // Items added later:
-                'afrobeats'
+                'indianmusic'
             ]
         },
-        'Party’s': {
+        Party: {
             House: [
                 'house',
                 'deep house',
@@ -818,7 +813,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'experimental',
                 // Items added later:
                 'electronicmusic',
-                'edm'
+                'edm',
+                'electro'
             ],
             Afrobeat: [
                 'afrobeat',
@@ -848,7 +844,9 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'drill',
                 'R&B'
             ],
-            '80s–00s': [
+            // TODO: Tag starting with digits not accepted
+            // '80s–00s': [
+            'retro night': [
                 '80s',
                 '90s',
                 '2000s',
@@ -858,7 +856,15 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'y2k'
             ],
             Disco: ['disco', 'funk', 'boogie', 'nu-disco', 'groovy'],
-            'LGBTQ+': ['queer', 'lgbtq', 'drag', 'vogue', 'pride party'],
+            'LGBTQ+': [
+                'queer',
+                'lgbtq',
+                'drag',
+                'vogue',
+                'pride party',
+                // Items added later:
+                'lgbt'
+            ],
             'Scenic Parties': [
                 'rooftop',
                 'pool party',
@@ -880,7 +886,18 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'taco fest',
                 'noodle fest'
             ],
-            Film: ['film festival', 'movie festival', 'animation festival', 'short films festival'],
+            Film: [
+                'film festival',
+                'movie festival',
+                'animation festival',
+                'short films festival',
+                // Items added later:
+                'movie',
+                'filmmedia',
+                'screening',
+                'nightmares',
+                'tv'
+            ],
             Art: ['art festival', 'art fair', 'live painting', 'mural festival'],
             'Beer & Wine': ['beer fest', 'wine fest', 'craft beer fest'],
             Cars: ['car show', 'car festival', 'auto expo', 'drift event']
@@ -927,7 +944,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'street race'
             ],
             // Items added later:
-            Horses: ['horses', 'horse', 'horsebackriding']
+            Horses: ['horses', 'horse', 'horsebackriding'],
+            Baseball: ['baseball']
         },
         Theater: {
             Spectacle: ['spectacle', 'immersive show', 'large-scale', 'theatrical experience'],
