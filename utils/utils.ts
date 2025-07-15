@@ -145,26 +145,27 @@ export const Utils = {
             )
         )
 
+        const originalTags = new Set(escapedTags)
+
         // Add category tag if any of its subcategories is present in the tags
         for (const [categoryTag, subcategories] of Object.entries(CATEGORIES)) {
-            const hasCategoryTag = escapedTags.includes(categoryTag)
-
             for (const [subcategoryTag, triggers] of Object.entries(subcategories)) {
-                const hasSubcategoryTag = escapedTags.includes(subcategoryTag)
+                const allPossibleTriggers = [subcategoryTag, ...triggers]
+                let isMatch = false
+                for (const trigger of allPossibleTriggers) {
+                    if (originalTags.has(trigger) && !OVERLAPPED_TAGS.has(trigger)) {
+                        isMatch = true
+                        break // Found a match for this subcategory, no need to check other triggers
+                    }
+                }
 
-                if (triggers.some((trigger) => escapedTags.includes(trigger))) {
-                    if (!hasSubcategoryTag) {
+                if (isMatch) {
+                    if (!escapedTags.includes(subcategoryTag)) {
                         escapedTags.unshift(subcategoryTag)
                     }
-                    if (!hasCategoryTag) {
+                    if (!escapedTags.includes(categoryTag)) {
                         escapedTags.unshift(categoryTag)
                     }
-
-                    break
-                }
-                if (!hasCategoryTag && hasSubcategoryTag) {
-                    escapedTags.unshift(categoryTag)
-                    break
                 }
             }
         }
@@ -1074,6 +1075,29 @@ export const ALL_AVAILABLE_TAGS = (() => {
         }
     }
     return [...new Set(allTags)]
+})()
+export const OVERLAPPED_TAGS = (() => {
+    const tagToCategories = new Map<string, Set<string>>()
+
+    for (const categoryTag in CATEGORIES) {
+        for (const subcategoryTag in CATEGORIES[categoryTag]) {
+            const triggers = [subcategoryTag, ...CATEGORIES[categoryTag][subcategoryTag]]
+            for (const trigger of triggers) {
+                if (!tagToCategories.has(trigger)) {
+                    tagToCategories.set(trigger, new Set<string>())
+                }
+                tagToCategories.get(trigger)!.add(categoryTag)
+            }
+        }
+    }
+
+    const overlapped = new Set<string>()
+    for (const [tag, categories] of tagToCategories.entries()) {
+        if (categories.size > 1) {
+            overlapped.add(tag)
+        }
+    }
+    return overlapped
 })()
 export const CATEGORIES_SUBCATEGORIES = (() => {
     const result: Record<string, string[]> = {}
