@@ -823,14 +823,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'afrofusion',
                 'afro rhythms'
             ],
-            Electronica: [
-                'electronica',
-                'synth',
-                'idm',
-                'downtempo',
-                'ambient',
-                'experimental'
-            ],
+            Electronica: ['electronica', 'synth', 'idm', 'downtempo', 'ambient', 'experimental'],
             'Hip-Hop': [
                 'hip-hop',
                 'rap',
@@ -841,7 +834,15 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'drill',
                 'R&B'
             ],
-            '80s–2000s': ['80s', '90s', '2000s', 'throwback', 'retro night', 'nostalgia party', 'y2k'],
+            '80s–00s': [
+                '80s',
+                '90s',
+                '2000s',
+                'throwback',
+                'retro night',
+                'nostalgia party',
+                'y2k'
+            ],
             Disco: ['disco', 'funk', 'boogie', 'nu-disco', 'groovy'],
             'LGBTQ+': ['queer', 'lgbtq', 'drag', 'vogue', 'pride party'],
             'Scenic Parties': [
@@ -857,7 +858,14 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
         },
         Festivals: {
             Dance: ['dance festival', 'edm festival', 'music fest', 'open air'],
-            Food: ['food festival', 'street food festival', 'bbq fest', 'brunch fest', 'taco fest', 'noodle fest'],
+            Food: [
+                'food festival',
+                'street food festival',
+                'bbq fest',
+                'brunch fest',
+                'taco fest',
+                'noodle fest'
+            ],
             Film: ['film festival', 'movie festival', 'animation festival', 'short films festival'],
             Art: ['art festival', 'art fair', 'live painting', 'mural festival'],
             'Beer & Wine': ['beer fest', 'wine fest', 'craft beer fest'],
@@ -926,15 +934,16 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'choreography',
                 'musical number'
             ],
-            Magic: [
-                'magic',
-                'illusionist',
-                'magician',
-                'escape act',
-                'card tricks',
-                'magic show',
-                'hypnosis'
-            ],
+            // TODO: Include into More subcategory
+            // Magic: [
+            //     'magic',
+            //     'illusionist',
+            //     'magician',
+            //     'escape act',
+            //     'card tricks',
+            //     'magic show',
+            //     'hypnosis'
+            // ],
             Circus: ['circus', 'acrobats', 'clown', 'ringmaster', 'juggling', 'trapeze', 'cirque'],
             Ballet: ['ballet', 'choreography', 'classical dance', 'ensemble'],
             Opera: [
@@ -981,7 +990,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'moderated talk',
                 'keynote speaker'
             ],
-            'Performance Art': ['performance art', 'live act'],
+            // TODO: Include into More subcategory
+            // 'Performance Art': ['performance art', 'live act'],
             Workshops: [
                 'art workshop',
                 'painting class',
@@ -1028,7 +1038,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
             ],
             'Science Events': ['science event', 'science center', 'kids lab', 'discovery center'],
             'Outdoor Games': ['outdoor games', 'relay', 'family picnic'],
-            'Craft Workshops': ['craft workshop', 'arts & crafts', 'kids art', 'family art']
+            'Craft Workshops': ['craft workshop', 'arts & crafts', 'kids art', 'family art'],
+            Circus: []
         }
     }
 
