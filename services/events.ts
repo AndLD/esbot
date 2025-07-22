@@ -4,6 +4,7 @@ import {
     EVENT_STATUS,
     IMappedEvent,
     IMappedEventRecord,
+    IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
@@ -101,25 +102,15 @@ async function getEventsByWebsiteAndId(
     }
 }
 
-async function addEventsBatch(
-    events: IMappedEvent[],
-    eventRecordDetails?: { status: EVENT_STATUS; validationReasons?: VALIDATION_REASON[] }[]
-) {
+async function addEventsBatch(eventRecordBodies: IMappedEventRecordBody[]) {
     try {
         return await dbService.addDocsBatch<IMappedEventRecord>(
             COLLECTION.EVENTS,
-            events.map((event, i) => {
-                const details = eventRecordDetails?.[i]
-                return {
-                    event,
-                    createdAt: Date.now(),
-                    status: details ? details.status : EVENT_STATUS.READY,
-                    ...(details?.validationReasons
-                        ? { validationReasons: details.validationReasons }
-                        : {}),
-                    rating: DEFAULT_RATING
-                }
-            })
+            eventRecordBodies.map((eventRecordBody) => ({
+                ...eventRecordBody,
+                createdAt: Date.now(),
+                rating: DEFAULT_RATING
+            }))
         )
     } catch (error: any) {
         throw new Error(`Failed to add events batch: ${error.message}`)

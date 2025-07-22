@@ -9,7 +9,14 @@ import {
     SPORT_GAME_NAMES,
     WEBSITES
 } from './constants'
-import { IMappedCost, IMappedEvent, VALIDATION_REASON } from './interfaces/events'
+import {
+    EVENT_STATUS,
+    IMappedCost,
+    IMappedEvent,
+    IMappedEventRecord,
+    IMappedEventRecordBody,
+    VALIDATION_REASON
+} from './interfaces/events'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { getLogger } from './logger'
 import { deburr } from 'lodash'
@@ -478,15 +485,24 @@ export const Utils = {
 
         return message
     },
-    convertMappedEventToTelegramMessage(item: IMappedEvent) {
-        if (!item.messageBuild) {
-            item.messageBuild = Utils.buildMessage(item)
+    convertMappedEventToTelegramMessage(eventRecord: IMappedEventRecord | IMappedEventRecordBody) {
+        if (!eventRecord.event.messageBuild) {
+            eventRecord.event.messageBuild = Utils.buildMessage(eventRecord.event)
         }
 
-        return {
-            imageUrl: item.imageUrl,
-            text: item.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN]
+        const queueRecord = {
+            imageUrl: eventRecord.event.imageUrl,
+            text: eventRecord.event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN]
         }
+        if (eventRecord.status === EVENT_STATUS.VALIDATION) {
+            queueRecord.text = Utils.appendTechnicalInfoToMessage(
+                queueRecord.text,
+                eventRecord.event,
+                eventRecord.validationReasons
+            )
+        }
+
+        return queueRecord
     },
     chunkArray<T>(array: T[], chunkSize: number): T[][] {
         const chunks: T[][] = []

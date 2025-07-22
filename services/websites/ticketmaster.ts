@@ -2,10 +2,12 @@ import axios, { Axios, AxiosError, AxiosResponse } from 'axios'
 import {
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
+    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
+    SEND_PARSED_EVENTS_TO_TELEGRAM,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { ITelegramMessage } from '../../utils/interfaces/telegram'
+import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import { jsonService } from '../json'
 import { eventsService } from '../events'
@@ -530,30 +532,33 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
                 websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
 
-                const eventRecordDetails = websiteServiceUtils.determineEventStatuses(chunk)
+                const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 
-                const chunkForMessages: IMappedEvent[] = []
-                const messages = chunk
-                    .filter((mappedItem, i) => {
-                        if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
-                            chunkForMessages.push(mappedItem)
-
-                            return true
-                        }
-
-                        return false
-                    })
-                    .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+                // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
+                const messageQueueRecords: IMessageQueueRecord[] = []
+                for (const eventRecordBody of eventRecordBodies) {
+                    if (
+                        (SEND_ALL_PARSED_EVENTS_FOR_VALIDATION &&
+                            eventRecordBody.status === EVENT_STATUS.READY) ||
+                        (SEND_PARSED_EVENTS_TO_TELEGRAM &&
+                            eventRecordBody.status === EVENT_STATUS.VALIDATION)
+                    ) {
+                        messageQueueRecords.push({
+                            message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
+                            mappedEvent: eventRecordBody.event,
+                            status: eventRecordBody.status
+                        })
+                    }
+                }
 
                 // Save mapped events to DB
-                const mappedEventRecords = await eventsService.addEventsBatch(
-                    chunk,
-                    eventRecordDetails
-                )
+                const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
                 counters.eventsTotal += chunk.length
 
                 if (callback) {
-                    callback(messages)
+                    callback(
+                        messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message)
+                    )
                 }
 
                 aiService.addEventsToGenerateTagsQueue(
@@ -562,16 +567,10 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                     )
                 )
 
-                telegramService.addMessagesToQueue(
-                    messages.map((message, i) => ({
-                        message,
-                        mappedEvent: chunkForMessages[i],
-                        status: EVENT_STATUS.READY
-                    }))
-                )
+                telegramService.addMessagesToQueue(messageQueueRecords)
 
                 jsonService.setLastDatePickedForWebsite(
-                    WEBSITES.DICE,
+                    WEBSITES.TICKETMASTER,
                     chunk[chunk.length - 1].startDate
                 )
             }

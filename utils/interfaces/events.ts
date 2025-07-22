@@ -19,6 +19,11 @@ export enum VALIDATION_REASON {
     NEED_FINAL_REVIEW = 'Need final review'
 }
 
+export type IMappedEventRecordBody = Pick<
+    IMappedEventRecord,
+    'event' | 'status' | 'validationReasons'
+>
+
 export interface IMappedEventRecord {
     _id: ObjectId
     event: IMappedEvent
