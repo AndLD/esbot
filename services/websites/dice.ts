@@ -206,6 +206,13 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                         COUNTRIES.USA
                     )
 
+                    const tags =
+                        Array.isArray(event.tags_types) && event.tags_types.length
+                            ? event.tags_types
+                                  .map((tags_type) => tags_type.value.split(':'))
+                                  .flat()
+                            : null
+
                     const mappedEvent: IMappedEvent = {
                         websiteBaseUrl: WEBSITES.DICE,
                         sourceEventId: event.id,
@@ -226,14 +233,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                                       })
                                       .join(', ')
                                 : event.event_tag,
-                        tags:
-                            Array.isArray(event.tags_types) && event.tags_types.length
-                                ? Utils.refineTags(
-                                      event.tags_types
-                                          .map((tags_type) => tags_type.value.split(':'))
-                                          .flat()
-                                  )
-                                : null,
+                        ...Utils.getAllTagFields(tags, event.name),
                         venue: {
                             title: event.venues[0].name,
                             venueUrl: `${WEBSITES.DICE}/venue/${event.venues[0].perm_name}`,

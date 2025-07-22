@@ -101,14 +101,12 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             : null
 
         const tags = event.performers?.length
-            ? Utils.refineTags(
-                  event.performers
-                      .map((performer) => [
-                          performer.category.name,
-                          ...performer.category.subCategories.map((category) => category.name)
-                      ])
-                      .flat()
-              )
+            ? event.performers
+                  .map((performer) => [
+                      performer.category.name,
+                      ...performer.category.subCategories.map((category) => category.name)
+                  ])
+                  .flat()
             : null
 
         const { city, country } = Utils.getNormalizedAddressComponents(
@@ -124,7 +122,7 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             startDate: event.utcDate,
             endDate: null,
             category: categories,
-            tags,
+            ...Utils.getAllTagFields(tags, event.name),
             venue: {
                 title: event.venue.name,
                 venueUrl: `${WEBSITES.VIVIDSEATS}${event.venue.webPath}`,

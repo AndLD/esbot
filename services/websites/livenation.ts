@@ -334,7 +334,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                   )
                 : null),
         category: null,
-        tags: null,
+        ...Utils.getAllTagFields(null, event.name),
         venue: {
             title: event.venue.name,
             venueUrl: event.venue.url || null,

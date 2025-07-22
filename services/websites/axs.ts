@@ -50,7 +50,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: event.eventStartDatetimeUtc,
         endDate: event.eventEndDatetimeUtc,
         category: categories,
-        tags: Utils.refineTags(categories),
+        ...Utils.getAllTagFields(categories, title),
         venue: event.venue
             ? {
                   title: event.venue.venueTitle,

@@ -97,7 +97,7 @@ export const Utils = {
             return []
         }
 
-        return Array.from(
+        let escapedTags = Array.from(
             new Set(
                 tags
                     .map((item) => {
@@ -123,10 +123,8 @@ export const Utils = {
                     .map((item) => (item.startsWith('#') ? item : `#${item}`))
             )
         )
-    },
-    refineTags(tags: string[]) {
-        let escapedTags = Utils.escapeTags(tags)
 
+        // Replace particular tags
         escapedTags = Array.from(
             new Set(
                 escapedTags.map((tag) => {
@@ -142,38 +140,64 @@ export const Utils = {
                     if (tag === '#rnb') {
                         return '#rb'
                     }
+                    if (tag === '#festival') {
+                        return '#festivals'
+                    }
 
                     return tag
                 })
             )
         )
 
-        const originalTags = new Set(escapedTags)
+        return escapedTags
+    },
+    refineTags(tags: string[] | null, eventTextToParseTags?: string) {
+        const escapedTags = Utils.escapeTags(tags || [])
 
-        // Add category tag if any of its subcategories is present in the tags
-        for (const [categoryTag, subcategories] of Object.entries(CATEGORIES)) {
-            for (const [subcategoryTag, triggers] of Object.entries(subcategories)) {
-                const allPossibleTriggers = [subcategoryTag, ...triggers]
-                let isMatch = false
-                for (const trigger of allPossibleTriggers) {
-                    if (originalTags.has(trigger) && !OVERLAPPED_TAGS.has(trigger)) {
-                        isMatch = true
-                        break // Found a match for this subcategory, no need to check other triggers
+        const processTags = (tagsToProcess: string[], currentTags: string[]) => {
+            for (const [categoryTag, subcategories] of Object.entries(CATEGORIES)) {
+                for (const [subcategoryTag, triggers] of Object.entries(subcategories)) {
+                    const allPossibleTriggers = [subcategoryTag, ...triggers]
+                    let isMatch = false
+                    for (const trigger of allPossibleTriggers) {
+                        if (tagsToProcess.includes(trigger) && !OVERLAPPED_TAGS.has(trigger)) {
+                            isMatch = true
+                            break // Found a match for this subcategory, no need to check other triggers
+                        }
                     }
-                }
 
-                if (isMatch) {
-                    if (!escapedTags.includes(subcategoryTag)) {
-                        escapedTags.unshift(subcategoryTag)
-                    }
-                    if (!escapedTags.includes(categoryTag)) {
-                        escapedTags.unshift(categoryTag)
+                    if (isMatch) {
+                        if (!currentTags.includes(subcategoryTag)) {
+                            currentTags.unshift(subcategoryTag)
+                        }
+                        if (!currentTags.includes(categoryTag)) {
+                            currentTags.unshift(categoryTag)
+                        }
                     }
                 }
             }
         }
 
+        if (tags) {
+            processTags(escapedTags, escapedTags)
+        }
+
+        if (eventTextToParseTags) {
+            const eventTextTags = Utils.escapeTags(eventTextToParseTags.split(' '))
+            processTags(eventTextTags, escapedTags)
+        }
+
         return Array.from(new Set(escapedTags))
+    },
+    getAllTagFields(tags: string[] | null | undefined, eventTextToParseTags: string) {
+        const initialTags = tags ? Utils.escapeTags(tags) : null
+        const processedTags = Utils.refineTags(initialTags, eventTextToParseTags)
+
+        return {
+            initialTags,
+            processedTags,
+            tags: processedTags
+        }
     },
     // Escape category tags and trigger tags
     escapeCategoryAndTriggerTags(RAW_CATEGORIES: Record<string, Record<string, Array<string>>>) {
@@ -222,7 +246,7 @@ export const Utils = {
     },
     convertMappedEventToMessageText(event: IMappedEvent, format: MESSAGE_FORMAT) {
         const sourceTag = `#${Utils.getEnumKeyByValue(WEBSITES, event.websiteBaseUrl)}`
-        const tags = `${sourceTag}${event.tags?.length ? ` ${Utils.refineTags(event.tags).join(' ')}` : ''}`
+        const tags = `${sourceTag}${event.tags?.length ? ` ${Utils.refineTags(event.tags, event.title).join(' ')}` : ''}`
         const datePosted = event.datePosted
             ? `🕗 Posted: ${Utils.formatDateRedeable(event.datePosted, {
                   hour: '2-digit',
@@ -387,7 +411,7 @@ export const Utils = {
         const getResult = () => {
             return `${tags}${datePosted ? `\n${datePosted},` : ''}${
                 category ? `\n${category}\n` : ''
-            }\n${title}\n${dateInfo}${venueInfo ? `\n${venueInfo}` : ''}${
+            }\n${title}\n${dateInfo}${venueInfo ? `\n${Utils.escapeDots(venueInfo, format)}` : ''}${
                 ageInfo ? `\n${ageInfo}` : ''
             }${lineup ? `\n${lineup}` : ''}${summary ? `\n${summary}` : ''}\n${ticketInfo}${
                 source ? `\n${source}` : ''
@@ -430,8 +454,12 @@ export const Utils = {
         event: IMappedEvent,
         validationReasons?: VALIDATION_REASON[]
     ): string {
+        const getTagsStr = (tags: string[] | null) =>
+            tags ? (tags.length ? tags.join(', ') : '❌ Empty') : `❌ ${typeof tags}`
+
         const technicalInfo = []
-        technicalInfo.push(`Initial tags: ${event.initialTags?.join(', ') || '❌'}`)
+        technicalInfo.push(`Initial tags: ${getTagsStr(event.initialTags)}`)
+        technicalInfo.push(`Processed tags: ${getTagsStr(event.processedTags)}`)
         if (event.isTagsFromAi) {
             const aiResult = event.aiTags?.length ? '✅' : '❌'
             technicalInfo.push(
@@ -914,7 +942,9 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'basket',
                 'court',
                 'slam dunk',
-                'pickup'
+                'pickup',
+                // Items added later:
+                'wnba'
             ],
             Soccer: ['football match', 'mls', 'lafc', 'fifa', 'world cup', 'soccer game'],
             Football: ['football', 'nfl', 'college football', 'super bowl', 'high school football'],

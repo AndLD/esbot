@@ -67,8 +67,10 @@ async function processQueue() {
     }
 
     const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
-    const tagsResponse = await _generateTags(queueRecords)
-    const initialTagsByIds = queueRecords.reduce(
+    // AI tags response
+    const aiTagsByIds = await _generateTags(queueRecords)
+    // Processed tags are tags that have been sent to AI for tags generation
+    const processedTagsByIds = queueRecords.reduce(
         (acc, record) => {
             acc[record.eventId] = record.tags || null
             return acc
@@ -76,24 +78,26 @@ async function processQueue() {
         {} as Record<string, string[] | null>
     )
 
-    const eventIds = Object.keys(tagsResponse)
+    const eventIds = Object.keys(aiTagsByIds)
     const mergedTagsByIds: Record<string, string[]> = {}
     for (const eventId of eventIds) {
-        const initialTags = initialTagsByIds[eventId] || []
-        const aiTags = tagsResponse[eventId] || []
-        const filteredInitialTags = initialTags.filter((tag) => ALL_AVAILABLE_TAGS.includes(tag))
-        mergedTagsByIds[eventId] = [...new Set([...aiTags, ...filteredInitialTags])]
+        const processedTags = processedTagsByIds[eventId] || []
+        const aiTags = aiTagsByIds[eventId] || []
+        const filteredProcessedTags = processedTags.filter((tag) =>
+            ALL_AVAILABLE_TAGS.includes(tag)
+        )
+        mergedTagsByIds[eventId] = [...new Set([...aiTags, ...filteredProcessedTags])]
     }
 
     // Update tags in DB
-    await eventsService.setEventsTagsBulk(mergedTagsByIds, initialTagsByIds, tagsResponse)
+    await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds)
 
     try {
         // Add messages to queue
         let eventRecords = await eventsService.getEventsByIds(eventIds)
 
         const validationReasons = eventRecords.map((eventRecord) => {
-            if (tagsResponse[eventRecord._id.toString()]?.length) {
+            if (aiTagsByIds[eventRecord._id.toString()]?.length) {
                 return VALIDATION_REASON.TAGS_FROM_AI
             } else {
                 return VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS

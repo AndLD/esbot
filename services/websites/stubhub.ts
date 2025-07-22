@@ -329,14 +329,21 @@ async function applyAdditionalInfoForEvent(
                             .join(' ')
                     )
                     ?.join(', ') || null
-            event.tags = Utils.refineTags(result.lineupItem.categories)
+
+            const { initialTags, processedTags, tags } = Utils.getAllTagFields(
+                [...(event.initialTags || []), ...result.lineupItem.categories],
+                event.title
+            )
+            event.initialTags = initialTags
+            event.processedTags = processedTags
+            event.tags = tags
         }
     }
 }
 
 function mapEvent(event: IEvent): IMappedEvent {
     const category = findCategoryName(event.categoryId.toString())
-    const tags = category ? Utils.refineTags([category]) : null
+    const tags = category ? [category] : null
 
     // Los Angeles
     const { city, country } = Utils.getNormalizedAddressComponents(
@@ -352,7 +359,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: getEventStartDate(event),
         endDate: null, // StubHub API does not provide end date
         category,
-        tags,
+        ...Utils.getAllTagFields(tags, event.name),
         venue: {
             title: event.venueName || null,
             venueUrl: null, // StubHub API does not provide venue URL
