@@ -1033,7 +1033,7 @@ function determineEventStatuses(
         if (event.tags?.length && event.tags?.every((tag) => ALL_NOT_USED_TAGS.includes(tag))) {
             return {
                 status: EVENT_STATUS.VALIDATION,
-                validationReasons: [VALIDATION_REASON.ALL_NOT_USED_TAGS]
+                validationReasons: [VALIDATION_REASON.ALL_TAGS_NOT_USED_FOR_SEARCH]
             }
         }
 
@@ -1041,7 +1041,13 @@ function determineEventStatuses(
             return { status: EVENT_STATUS.PROCESSING }
         }
 
-        return { status: EVENT_STATUS.READY }
+        // TODO: Uncomment when need to apply READY status for events that passed all checks. Currently all events are sent for validation
+        // return { status: EVENT_STATUS.READY }
+
+        return {
+            status: EVENT_STATUS.VALIDATION,
+            validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
+        }
     })
 }
 
