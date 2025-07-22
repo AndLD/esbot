@@ -4,11 +4,13 @@ import {
     COUNTRIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
+    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
+    SEND_PARSED_EVENTS_TO_TELEGRAM,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
 import { EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
-import { ITelegramMessage } from '../../utils/interfaces/telegram'
+import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import {
     IEventsResponse,
@@ -208,9 +210,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
 
                     const tags =
                         Array.isArray(event.tags_types) && event.tags_types.length
-                            ? event.tags_types
-                                  .map((tags_type) => tags_type.value.split(':'))
-                                  .flat()
+                            ? event.tags_types.map((tags_type) => tags_type.value.split(':')).flat()
                             : null
 
                     const mappedEvent: IMappedEvent = {
@@ -305,30 +305,33 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
                 websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
 
-                const eventRecordDetails = websiteServiceUtils.determineEventStatuses(chunk)
+                const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 
-                const mappedItemsForMessages: IMappedEvent[] = []
-                const messages = chunk
-                    .filter((mappedItem, i) => {
-                        if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
-                            mappedItemsForMessages.push(mappedItem)
-
-                            return true
-                        }
-
-                        return false
-                    })
-                    .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+                // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
+                const messageQueueRecords: IMessageQueueRecord[] = []
+                for (const eventRecordBody of eventRecordBodies) {
+                    if (
+                        (SEND_ALL_PARSED_EVENTS_FOR_VALIDATION &&
+                            eventRecordBody.status === EVENT_STATUS.READY) ||
+                        (SEND_PARSED_EVENTS_TO_TELEGRAM &&
+                            eventRecordBody.status === EVENT_STATUS.VALIDATION)
+                    ) {
+                        messageQueueRecords.push({
+                            message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
+                            mappedEvent: eventRecordBody.event,
+                            status: eventRecordBody.status
+                        })
+                    }
+                }
 
                 // Save mapped events to DB
-                const mappedEventRecords = await eventsService.addEventsBatch(
-                    chunk,
-                    eventRecordDetails
-                )
+                const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
                 eventsTotal += chunk.length
 
                 if (callback) {
-                    callback(messages)
+                    callback(
+                        messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message)
+                    )
                 }
 
                 aiService.addEventsToGenerateTagsQueue(
@@ -337,13 +340,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                     )
                 )
 
-                telegramService.addMessagesToQueue(
-                    messages.map((message, i) => ({
-                        message,
-                        mappedEvent: mappedItemsForMessages[i],
-                        status: EVENT_STATUS.READY
-                    }))
-                )
+                telegramService.addMessagesToQueue(messageQueueRecords)
 
                 jsonService.setLastDatePickedForWebsite(
                     WEBSITES.DICE,

@@ -2,6 +2,8 @@ import {
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
+    IMappedEventRecord,
+    IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
 import {
@@ -11,6 +13,8 @@ import {
     COUNTIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
+    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
+    SEND_PARSED_EVENTS_TO_TELEGRAM,
     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
     WEBSITES,
     WEBSITES_API
@@ -18,7 +22,7 @@ import {
 import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
-import { ITelegramMessage } from '../../utils/interfaces/telegram'
+import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
 import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
@@ -339,40 +343,37 @@ async function processMappedEvents(
             await Promise.all(additionalProcessors.map((fn) => fn(chunk)))
         }
 
-        const eventRecordDetails = determineEventStatuses(chunk)
+        const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 
         // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
-        const chunkForMessages: IMappedEvent[] = []
-        const messages = chunk
-            .filter((mappedItem, i) => {
-                if (eventRecordDetails[i].status === EVENT_STATUS.READY) {
-                    chunkForMessages.push(mappedItem)
-
-                    return true
-                }
-
-                return false
-            })
-            .map<ITelegramMessage>(Utils.convertMappedEventToTelegramMessage)
+        const messageQueueRecords: IMessageQueueRecord[] = []
+        for (const eventRecordBody of eventRecordBodies) {
+            if (
+                (SEND_ALL_PARSED_EVENTS_FOR_VALIDATION &&
+                    eventRecordBody.status === EVENT_STATUS.READY) ||
+                (SEND_PARSED_EVENTS_TO_TELEGRAM &&
+                    eventRecordBody.status === EVENT_STATUS.VALIDATION)
+            ) {
+                messageQueueRecords.push({
+                    message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
+                    mappedEvent: eventRecordBody.event,
+                    status: eventRecordBody.status
+                })
+            }
+        }
 
         // Save mapped events to DB
-        const mappedEventRecords = await eventsService.addEventsBatch(chunk, eventRecordDetails)
+        const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
         counters.eventsTotal += chunk.length
 
         if (callback) {
-            callback(messages)
+            callback(messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message))
         }
 
         aiService.addEventsToGenerateTagsQueue(
             mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
         )
-        telegramService.addMessagesToQueue(
-            messages.map((message, i) => ({
-                message,
-                mappedEvent: chunkForMessages[i],
-                status: EVENT_STATUS.READY
-            }))
-        )
+        telegramService.addMessagesToQueue(messageQueueRecords)
 
         jsonService.setLastDatePickedForWebsite(
             WEBSITES[websiteLabel],
@@ -1026,25 +1027,25 @@ function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
     return false
 }
 
-function determineEventStatuses(
-    events: IMappedEvent[]
-): { status: EVENT_STATUS; validationReasons?: VALIDATION_REASON[] }[] {
+function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] {
     return events.map((event) => {
         if (event.tags?.length && event.tags?.every((tag) => ALL_NOT_USED_TAGS.includes(tag))) {
             return {
+                event,
                 status: EVENT_STATUS.VALIDATION,
                 validationReasons: [VALIDATION_REASON.ALL_TAGS_NOT_USED_FOR_SEARCH]
             }
         }
 
         if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
-            return { status: EVENT_STATUS.PROCESSING }
+            return { event, status: EVENT_STATUS.PROCESSING }
         }
 
         // TODO: Uncomment when need to apply READY status for events that passed all checks. Currently all events are sent for validation
         // return { status: EVENT_STATUS.READY }
 
         return {
+            event,
             status: EVENT_STATUS.VALIDATION,
             validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
         }
@@ -1075,5 +1076,5 @@ export const websiteServiceUtils = {
     // Utility
     incrementSpamCounter,
     isCategorySubcategoryPairPresentInTags,
-    determineEventStatuses
+    getEventRecordBodies
 }

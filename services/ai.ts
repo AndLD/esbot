@@ -112,17 +112,9 @@ async function processQueue() {
 
         eventRecords = await eventsService.getEventsByIds(eventIds)
 
-        const messages = eventRecords.map<ITelegramMessage>((eventRecord) => {
-            const message = Utils.convertMappedEventToTelegramMessage(eventRecord.event)
-            if (eventRecord.status === EVENT_STATUS.VALIDATION) {
-                message.text = Utils.appendTechnicalInfoToMessage(
-                    message.text,
-                    eventRecord.event,
-                    eventRecord.validationReasons
-                )
-            }
-            return message
-        })
+        const messages = eventRecords.map<ITelegramMessage>(
+            Utils.convertMappedEventToTelegramMessage
+        )
         telegramService.addMessagesToQueue(
             messages.map((message, i) => ({
                 mappedEvent: eventRecords[i].event,
