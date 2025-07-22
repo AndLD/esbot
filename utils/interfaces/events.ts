@@ -38,10 +38,11 @@ export interface IMappedEvent {
     localStartDate?: string | null
     endDate: string | null
     category: string | string[] | null
-    tags: string[] | null
-    initialTags?: string[] | null
+    initialTags: string[] | null
+    processedTags: string[] | null
     aiTags?: string[] | null
     isTagsFromAi?: boolean
+    tags: string[] | null
     venue: {
         title: string | null
         venueUrl: string | null

@@ -385,7 +385,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                         startDate: event.startTime,
                         endDate: event.endTime,
                         category: tags.join(' - '),
-                        tags: Utils.refineTags(tags),
+                        ...Utils.getAllTagFields(tags, event.title),
                         venue: {
                             title: event.venue.name,
                             venueUrl: event.venue.contentUrl
