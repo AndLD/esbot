@@ -984,11 +984,16 @@ function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
                   ? lineup.toLowerCase()
                   : ''
 
-            for (let i = 0; i < SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES.length; i++) {
+            for (let i = 0; i < SPORT_USA_BASEBALL_TEAM_NAMES.length; i++) {
+                const team = SPORT_USA_BASEBALL_TEAM_NAMES[i].toLowerCase()
                 const teamWithoutCity =
                     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES[i].toLowerCase()
 
-                if (title.includes(teamWithoutCity) || lineupString.includes(teamWithoutCity)) {
+                if (
+                    hasSportTag
+                        ? title.includes(teamWithoutCity) || lineupString.includes(teamWithoutCity)
+                        : title.includes(team) || lineupString.includes(team)
+                ) {
                     if (!hasSportTag) {
                         event.tags.unshift('#sport')
                     }

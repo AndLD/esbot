@@ -470,7 +470,7 @@ export const Utils = {
         validationReasons?: VALIDATION_REASON[]
     ): string {
         const getTagsStr = (tags: string[] | null) =>
-            tags ? (tags.length ? tags.join(', ') : '❌ Empty') : `❌ ${typeof tags}`
+            tags ? (tags.length ? tags.join(', ') : '❌ Empty') : '❌'
 
         const technicalInfo = []
         technicalInfo.push(`Initial tags: ${getTagsStr(event.initialTags)}`)
