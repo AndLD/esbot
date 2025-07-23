@@ -431,7 +431,8 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
         if (mappedItems.length) {
             // Additional processors
             websiteServiceUtils.unifyCostAdditionalProcessor(mappedItems)
-            websiteServiceUtils.addMissingTagsAdditionalProcessor(mappedItems)
+            // TODO: Pay attention websiteServiceUtils.addMissingTagsAdditionalProcessor should not be called for RA
+            // websiteServiceUtils.addMissingTagsAdditionalProcessor(mappedItems)
 
             const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(mappedItems)
 
