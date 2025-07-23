@@ -15,6 +15,7 @@ import {
     IS_MOCK,
     SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
+    SPORT_USA_BASEBALL_TEAM_NAMES,
     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
     WEBSITES,
     WEBSITES_API
@@ -983,10 +984,11 @@ function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
                   ? lineup.toLowerCase()
                   : ''
 
-            for (const team of SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES) {
-                const teamLowerCase = team.toLowerCase()
+            for (let i = 0; i < SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES.length; i++) {
+                const teamWithoutCity =
+                    SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES[i].toLowerCase()
 
-                if (title.includes(teamLowerCase) || lineupString.includes(teamLowerCase)) {
+                if (title.includes(teamWithoutCity) || lineupString.includes(teamWithoutCity)) {
                     if (!hasSportTag) {
                         event.tags.unshift('#sport')
                     }

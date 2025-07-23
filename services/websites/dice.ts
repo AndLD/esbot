@@ -303,7 +303,8 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 // Additional processors
                 await parseLineup(client, chunk)
                 websiteServiceUtils.unifyCostAdditionalProcessor(chunk)
-                websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
+                // TODO: Pay attention websiteServiceUtils.addMissingTagsAdditionalProcessor should not be called for DICE
+                // websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
 
                 const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 

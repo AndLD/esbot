@@ -163,24 +163,28 @@ export const Utils = {
 
         const processTags = (tagsToProcess: string[], currentTags: string[]) => {
             for (const [categoryTag, subcategories] of Object.entries(CATEGORIES)) {
+                let categoryShouldBeAdded = tagsToProcess.includes(categoryTag)
+
                 for (const [subcategoryTag, triggers] of Object.entries(subcategories)) {
                     const allPossibleTriggers = [subcategoryTag, ...triggers]
-                    let isMatch = false
+                    let subcategoryFound = false
                     for (const trigger of allPossibleTriggers) {
                         if (tagsToProcess.includes(trigger) && !OVERLAPPED_TAGS.has(trigger)) {
-                            isMatch = true
-                            break // Found a match for this subcategory, no need to check other triggers
+                            subcategoryFound = true
+                            break
                         }
                     }
 
-                    if (isMatch) {
+                    if (subcategoryFound) {
                         if (!currentTags.includes(subcategoryTag)) {
                             currentTags.unshift(subcategoryTag)
                         }
-                        if (!currentTags.includes(categoryTag)) {
-                            currentTags.unshift(categoryTag)
-                        }
+                        categoryShouldBeAdded = true
                     }
+                }
+
+                if (categoryShouldBeAdded && !currentTags.includes(categoryTag)) {
+                    currentTags.unshift(categoryTag)
                 }
             }
         }
@@ -200,11 +204,15 @@ export const Utils = {
         const initialTags = tags ? Utils.escapeTags(tags) : null
         const processedTags = Utils.refineTags(initialTags, eventTextToParseTags)
 
-        return {
+        const result = {
             initialTags,
             processedTags,
             tags: processedTags
         }
+
+        logger.debug(`getAllTagFields result: ${JSON.stringify(result)}`)
+
+        return result
     },
     // Escape category tags and trigger tags
     escapeCategoryAndTriggerTags(RAW_CATEGORIES: Record<string, Record<string, Array<string>>>) {
@@ -900,9 +908,9 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'y2k'
             ],
             Disco: ['disco', 'funk', 'boogie', 'nu-disco', 'groovy'],
-            'LGBTQ+': [
+            LGBTQ: [
                 'queer',
-                'lgbtq',
+                'lgbtq+',
                 'drag',
                 'vogue',
                 'pride party',
