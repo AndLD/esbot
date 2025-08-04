@@ -86,7 +86,18 @@ async function processQueue() {
         const filteredProcessedTags = processedTags.filter((tag) =>
             ALL_AVAILABLE_TAGS.includes(tag)
         )
-        mergedTagsByIds[eventId] = [...new Set([...aiTags, ...filteredProcessedTags])]
+        const mergedTags = [...new Set([...aiTags, ...filteredProcessedTags])]
+
+        const category = aiTags.find((tag) => tag in CATEGORIES_SUBCATEGORIES)
+        const subcategory = category
+            ? aiTags.find((tag) => tag in CATEGORIES_SUBCATEGORIES[category])
+            : undefined
+
+        if (category && !subcategory) {
+            mergedTags.push('more')
+        }
+
+        mergedTagsByIds[eventId] = [...new Set(mergedTags)]
     }
 
     // Update tags in DB

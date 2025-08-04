@@ -150,6 +150,9 @@ export const Utils = {
                     if (tag === '#festival') {
                         return '#festivals'
                     }
+                    if (tag === '#theatre') {
+                        return '#theater'
+                    }
 
                     return tag
                 })
