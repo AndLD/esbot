@@ -88,13 +88,13 @@ async function processQueue() {
         )
         const mergedTags = [...new Set([...aiTags, ...filteredProcessedTags])]
 
-        const category = aiTags.find((tag) => tag in CATEGORIES_SUBCATEGORIES)
+        const category = aiTags.find((tag) => Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag))
         const subcategory = category
-            ? aiTags.find((tag) => tag in CATEGORIES_SUBCATEGORIES[category])
+            ? aiTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
             : undefined
 
         if (category && !subcategory) {
-            mergedTags.push('more')
+            mergedTags.push('#more')
         }
 
         mergedTagsByIds[eventId] = [...new Set(mergedTags)]
