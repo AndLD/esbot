@@ -372,7 +372,7 @@ async function processMappedEvents(
         }
 
         aiService.addEventsToGenerateTagsQueue(
-            mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
+            mappedEventRecords.filter((record) => record.status === EVENT_STATUS.PROCESSING)
         )
         telegramService.addMessagesToQueue(messageQueueRecords)
 

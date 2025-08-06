@@ -108,11 +108,6 @@ export const Utils = {
             new Set(
                 tags
                     .map((item) => {
-                        // Skip tag which starts with number
-                        if (Utils.isDigit(item[0])) {
-                            return ''
-                        }
-
                         const unified = Utils.escapeSpecialChars(
                             item.replace(/([_`~\s.,!?’\-])/g, '')
                         ).toLowerCase()
@@ -292,7 +287,7 @@ export const Utils = {
 
         const formattedStartDate = Utils.formatDateRedeable(event.startDate)
         const formattedEndDate = event.endDate ? Utils.formatDateRedeable(event.endDate) : null
-        const dateInfo = `📅 Дата: ${Utils.formatting.bold(
+        const dateInfo = `📅 Date: ${Utils.formatting.bold(
             `${formattedStartDate}${
                 formattedEndDate && formattedStartDate !== formattedEndDate
                     ? ` – ${formattedEndDate}`
@@ -302,7 +297,7 @@ export const Utils = {
         )}`
         const venueInfo = event.venue
             ? event.venue.title
-                ? `📍 Локация: ${
+                ? `📍 Location: ${
                       event.venue.venueUrl
                           ? Utils.formatting.link(
                                 Utils.escapeDots(event.venue.title, format),
@@ -313,13 +308,13 @@ export const Utils = {
                                 Utils.escapeDots(event.venue.title, format),
                                 format
                             )
-                  }${event.venue.address ? `\nАдрес: ${Utils.formatting.bold(event.venue.address, format)}` : ''}`
+                  }${event.venue.address ? `\nAddress: ${Utils.formatting.bold(event.venue.address, format)}` : ''}`
                 : event.venue.address
-                  ? `📍 Адрес: ${Utils.formatting.bold(event.venue.address, format)}`
+                  ? `📍 Address: ${Utils.formatting.bold(event.venue.address, format)}`
                   : null
             : null
         const ageInfo = event.minAge
-            ? `👥 Возраст: ${Utils.formatting.bold(`${event.minAge}+`, format)}`
+            ? `👥 Age: ${Utils.formatting.bold(`${event.minAge}+`, format)}`
             : null
         let lineup: string | null = null
         let summary: string | null = null
@@ -449,6 +444,18 @@ export const Utils = {
 
             lineup = lineup.slice(0, lineupAvailableSpace)
             lineup = lineup.slice(0, lineup.lastIndexOf('\n')) + ending
+            result = getResult()
+        } else if (summary && result.length >= MAX_MESSAGE_CAPTION_SIZE) {
+            const ending = '\n... And other'
+            const summaryAvailableSpace =
+                MAX_MESSAGE_CAPTION_SIZE - (result.length - summary.length) - ending.length
+
+            logger.warn(
+                `Message is too long, cutting the Summary part... Event id=${event.sourceEventId}`
+            )
+
+            summary = summary.slice(0, summaryAvailableSpace)
+            summary = summary.slice(0, summary.lastIndexOf('\n')) + ending
             result = getResult()
         }
 
@@ -740,7 +747,6 @@ export const NOT_USED_CATEGORIES = (() => {
         Dating: {
             singles: [
                 'singles',
-                'home',
                 'lifestyle',
                 'singlesevents',
                 'speeddating',
@@ -899,9 +905,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'drill',
                 'R&B'
             ],
-            // TODO: Tag starting with digits not accepted
-            // '80s–00s': [
-            'retro night': [
+            '80s–00s': [
                 '80s',
                 '90s',
                 '2000s',
@@ -953,7 +957,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'nightmares',
                 'tv'
             ],
-            Art: ['art festival', 'art fair', 'live painting', 'mural festival'],
+            'art festival': ['art fair', 'live painting', 'mural festival'], // Subcategory name: "Art" -> "art festival"
             'Beer & Wine': ['beer fest', 'wine fest', 'craft beer fest'],
             Cars: ['car show', 'car festival', 'auto expo', 'drift event']
         },
