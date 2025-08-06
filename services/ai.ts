@@ -16,10 +16,12 @@ interface ITagsByEventIds {
 }
 
 const BULK_SIZE = 20
+const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
 // Array of event ids where tags are needed to be generated
 let generateTagsQueue: IGenerateTagsQueueRecord[] = []
 let queueTimeout: NodeJS.Timeout | null = null
+let isProcessing = false
 
 let client: OpenAI | null = null
 
@@ -59,85 +61,109 @@ function isActive() {
     return !!queueTimeout
 }
 
-async function processQueue() {
-    logger.info(`Processing generate tags queue. ${generateTagsQueue.length} items on queue`)
+let lastRequestTime: number | null = null
 
-    if (generateTagsQueue.length === 0) {
+async function processQueue() {
+    if (isProcessing) {
+        logger.warn('AI queue processing is already in progress. Skipping this run.')
         return
     }
 
-    const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
-    // AI tags response
-    const aiTagsByIds = await _generateTags(queueRecords)
-    // Processed tags are tags that have been sent to AI for tags generation
-    const processedTagsByIds = queueRecords.reduce(
-        (acc, record) => {
-            acc[record.eventId] = record.tags || null
-            return acc
-        },
-        {} as Record<string, string[] | null>
-    )
+    isProcessing = true
+    try {
+        logger.info(`Processing generate tags queue. ${generateTagsQueue.length} items on queue`)
 
-    const eventIds = Object.keys(aiTagsByIds)
-    const mergedTagsByIds: Record<string, string[]> = {}
-    for (const eventId of eventIds) {
-        const processedTags = processedTagsByIds[eventId] || []
-        const aiTags = aiTagsByIds[eventId] || []
-        const filteredProcessedTags = processedTags.filter((tag) =>
-            ALL_AVAILABLE_TAGS.includes(tag)
-        )
-        const mergedTags = [...new Set([...aiTags, ...filteredProcessedTags])]
-
-        const category = mergedTags.find((tag) =>
-            Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
-        )
-        const subcategory = category
-            ? mergedTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
-            : undefined
-
-        if (category && !subcategory) {
-            mergedTags.push('#more')
+        if (generateTagsQueue.length === 0) {
+            return
         }
 
-        mergedTagsByIds[eventId] = [...new Set(mergedTags)]
-    }
+        if (
+            generateTagsQueue.length < BULK_SIZE &&
+            lastRequestTime &&
+            Date.now() - lastRequestTime < FORCE_QUEUE_PROCESSING_TIMEOUT
+        ) {
+            logger.info(
+                `Queue size is less than bulk size, and it's been less than an hour since the last request. Skipping processing.`
+            )
+            return
+        }
 
-    // Update tags in DB
-    await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds)
+        const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
+        // AI tags response
+        const aiTagsByIds = await _generateTags(queueRecords)
+        lastRequestTime = Date.now()
+        // Processed tags are tags that have been sent to AI for tags generation
+        const processedTagsByIds = queueRecords.reduce(
+            (acc, record) => {
+                acc[record.eventId] = record.tags || null
+                return acc
+            },
+            {} as Record<string, string[] | null>
+        )
 
-    try {
-        // Add messages to queue
-        let eventRecords = await eventsService.getEventsByIds(eventIds)
+        const eventIds = Object.keys(aiTagsByIds)
+        const mergedTagsByIds: Record<string, string[]> = {}
+        for (const eventId of eventIds) {
+            const processedTags = processedTagsByIds[eventId] || []
+            const aiTags = aiTagsByIds[eventId] || []
+            const filteredProcessedTags = processedTags.filter((tag) =>
+                ALL_AVAILABLE_TAGS.includes(tag)
+            )
+            const mergedTags = [...new Set([...aiTags, ...filteredProcessedTags])]
 
-        const validationReasons = eventRecords.map((eventRecord) => {
-            if (aiTagsByIds[eventRecord._id.toString()]?.length) {
-                return VALIDATION_REASON.TAGS_FROM_AI
-            } else {
-                return VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS
+            const category = mergedTags.find((tag) =>
+                Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
+            )
+            const subcategory = category
+                ? mergedTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
+                : undefined
+
+            if (category && !subcategory) {
+                mergedTags.push('#more')
             }
-        })
 
-        await eventsService.processBuildStatusEvents(
-            eventRecords,
-            EVENT_STATUS.VALIDATION,
-            validationReasons
-        )
+            mergedTagsByIds[eventId] = [...new Set(mergedTags)]
+        }
 
-        eventRecords = await eventsService.getEventsByIds(eventIds)
+        // Update tags in DB
+        await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds)
 
-        const messages = eventRecords.map<ITelegramMessage>(
-            Utils.convertMappedEventToTelegramMessage
-        )
-        telegramService.addMessagesToQueue(
-            messages.map((message, i) => ({
-                mappedEvent: eventRecords[i].event,
-                message,
-                status: eventRecords[i].status
-            }))
-        )
-    } catch {
-        // Set STATUS="BUILD" for processed event IDs
-        await eventsService.setEventsStatusBulk(eventIds, EVENT_STATUS.BUILD)
+        try {
+            // Add messages to queue
+            let eventRecords = await eventsService.getEventsByIds(eventIds)
+
+            const validationReasons = eventRecords.map((eventRecord) => {
+                if (aiTagsByIds[eventRecord._id.toString()]?.length) {
+                    return VALIDATION_REASON.TAGS_FROM_AI
+                } else {
+                    return VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS
+                }
+            })
+
+            await eventsService.processBuildStatusEvents(
+                eventRecords,
+                EVENT_STATUS.VALIDATION,
+                validationReasons
+            )
+
+            eventRecords = await eventsService.getEventsByIds(eventIds)
+
+            const messages = eventRecords.map<ITelegramMessage>(
+                Utils.convertMappedEventToTelegramMessage
+            )
+            telegramService.addMessagesToQueue(
+                messages.map((message, i) => ({
+                    mappedEvent: eventRecords[i].event,
+                    message,
+                    status: eventRecords[i].status
+                }))
+            )
+        } catch {
+            // Set STATUS="BUILD" for processed event IDs
+            await eventsService.setEventsStatusBulk(eventIds, EVENT_STATUS.BUILD)
+        }
+    } finally {
+        isProcessing = false
     }
 }
 
@@ -178,9 +204,6 @@ async function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) 
                         description += `Performer categories: ${performerCategories}.`
                     }
                 }
-                if (eventRecord.event.venue?.title) {
-                    description += `Venue name: "${eventRecord.event.venue.title}".`
-                }
             }
 
             if (description) {
@@ -193,14 +216,14 @@ async function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) 
     logger.info(`Added ${eventRecords.length} events to the generate tags queue`)
 }
 
-async function _generateTags(events: IGenerateTagsQueueRecord[]) {
+async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }
 
     try {
         // Prepare the prompt
-        const eventDetails = events.reduce(
+        const eventDetails = generateTagsQueueRecords.reduce(
             (acc, queueRecord) => {
                 acc[queueRecord.eventId] = {
                     title: queueRecord.title
@@ -272,6 +295,47 @@ Follow these rules strictly:
         )
 
         const tagsResponse: ITagsByEventIds = JSON.parse(messageContent)
+
+        const requestedEventIds = new Set(generateTagsQueueRecords.map((e) => e.eventId))
+        const responseEventIds = new Set(Object.keys(tagsResponse))
+
+        const returnedButNotRequested = [...responseEventIds].filter(
+            (id) => !requestedEventIds.has(id)
+        )
+        const requestedButNotReturned = [...requestedEventIds].filter(
+            (id) => !responseEventIds.has(id)
+        )
+
+        if (returnedButNotRequested.length === 1 && requestedButNotReturned.length === 1) {
+            const incorrectId = returnedButNotRequested[0]
+            const correctId = requestedButNotReturned[0]
+
+            logger.warn(
+                `AI returned a mismatched event ID. Replacing incorrect ID '${incorrectId}' with correct ID '${correctId}'.`
+            )
+
+            tagsResponse[correctId] = tagsResponse[incorrectId]
+            delete tagsResponse[incorrectId]
+        } else if (returnedButNotRequested.length > 0) {
+            logger.warn(
+                `AI response contains unrequested event IDs: [${returnedButNotRequested.join(
+                    ', '
+                )}]. Deleting them.`
+            )
+            for (const id of returnedButNotRequested) {
+                delete tagsResponse[id]
+            }
+        }
+
+        if (requestedButNotReturned.length > 0) {
+            const recordsToRequeue = generateTagsQueueRecords.filter((event) =>
+                requestedButNotReturned.includes(event.eventId)
+            )
+            generateTagsQueue.unshift(...recordsToRequeue)
+            logger.warn(
+                `Re-queued ${recordsToRequeue.length} events that were not returned by AI: [${requestedButNotReturned.join(', ')}]`
+            )
+        }
 
         logger.debug(`AI tags generation. AI result: \`${messageContent}\``)
 
