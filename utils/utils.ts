@@ -208,7 +208,9 @@ export const Utils = {
             tags: processedTags
         }
 
-        logger.debug(`getAllTagFields result: ${JSON.stringify(result)}`)
+        logger.debug(
+            `getAllTagFields result: ${JSON.stringify(result)}; eventTextToParseTags="${eventTextToParseTags}"`
+        )
 
         return result
     },
@@ -258,32 +260,9 @@ export const Utils = {
         })
     },
     convertMappedEventToMessageText(event: IMappedEvent, format: MESSAGE_FORMAT) {
-        const sourceTag = `#${Utils.getEnumKeyByValue(WEBSITES, event.websiteBaseUrl)}`
-        const tags = `${sourceTag}${event.tags?.length ? ` ${Utils.refineTags(event.tags, event.title).join(' ')}` : ''}`
-        const datePosted = event.datePosted
-            ? `🕗 Posted: ${Utils.formatDateRedeable(event.datePosted, {
-                  hour: '2-digit',
-                  minute: '2-digit'
-              })}`
-            : null
-        const title = `🎤 ${Utils.formatting.bold(Utils.escapeTitle(event.title, format), format)}`
+        const stringifiedCategory = Utils.getStringifiedCategory(event.category)
 
-        const stringifiedCategory =
-            event.category && typeof event.category === 'string'
-                ? event.category
-                : event.category && Array.isArray(event.category)
-                  ? Array.from(
-                        new Set(
-                            event.category.map((item) => {
-                                const trimmed = item.trim()
-                                return trimmed[0].toUpperCase() + trimmed.slice(1)
-                            })
-                        )
-                    ).join(' - ')
-                  : null
-        const category = stringifiedCategory
-            ? Utils.formatting.bold(stringifiedCategory, format)
-            : null
+        const title = `🎤 ${Utils.formatting.bold(Utils.escapeTitle(event.title, format), format)}`
 
         const formattedStartDate = Utils.formatDateRedeable(event.startDate)
         const formattedEndDate = event.endDate ? Utils.formatDateRedeable(event.endDate) : null
@@ -422,9 +401,7 @@ export const Utils = {
             : null
 
         const getResult = () => {
-            return `${tags}${datePosted ? `\n${datePosted},` : ''}${
-                category ? `\n${category}\n` : ''
-            }\n${title}\n${dateInfo}${venueInfo ? `\n${Utils.escapeDots(venueInfo, format)}` : ''}${
+            return `${title}\n${dateInfo}${venueInfo ? `\n${Utils.escapeDots(venueInfo, format)}` : ''}${
                 ageInfo ? `\n${ageInfo}` : ''
             }${lineup ? `\n${lineup}` : ''}${summary ? `\n${summary}` : ''}\n${ticketInfo}${
                 source ? `\n${source}` : ''
@@ -474,6 +451,41 @@ export const Utils = {
             )
         }
     },
+    getStringifiedCategory(category: IMappedEvent['category']) {
+        const stringifiedCategory =
+            category && typeof category === 'string'
+                ? category
+                : category && Array.isArray(category)
+                  ? Array.from(
+                        new Set(
+                            category.map((item) => {
+                                const trimmed = item.trim()
+                                return trimmed[0].toUpperCase() + trimmed.slice(1)
+                            })
+                        )
+                    ).join(' - ')
+                  : null
+
+        return stringifiedCategory
+    },
+    appendTagsAndPostedDateToMessage(message: string, event: IMappedEvent, format: MESSAGE_FORMAT) {
+        const sourceTag = `#${Utils.getEnumKeyByValue(WEBSITES, event.websiteBaseUrl)}`
+        const tags = `${sourceTag}${event.tags?.length ? ` ${Utils.refineTags(event.tags, event.title).join(' ')}` : ''}`
+        const datePosted = event.datePosted
+            ? `🕗 Posted: ${Utils.formatDateRedeable(event.datePosted, {
+                  hour: '2-digit',
+                  minute: '2-digit'
+              })}`
+            : null
+        const stringifiedCategory = Utils.getStringifiedCategory(event.category)
+        const category = stringifiedCategory
+            ? Utils.formatting.bold(stringifiedCategory, format)
+            : null
+
+        return `${tags}${datePosted ? `\n${datePosted},` : ''}${
+            category ? `\n${category}\n` : ''
+        }\n${message}`
+    },
     appendTechnicalInfoToMessage(
         message: string,
         event: IMappedEvent,
@@ -512,6 +524,12 @@ export const Utils = {
             imageUrl: eventRecord.event.imageUrl,
             text: eventRecord.event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN]
         }
+        queueRecord.text = Utils.appendTagsAndPostedDateToMessage(
+            queueRecord.text,
+            eventRecord.event,
+            MESSAGE_FORMAT.TELEGRAM_MARKDOWN
+        )
+
         if (eventRecord.status === EVENT_STATUS.VALIDATION) {
             queueRecord.text = Utils.appendTechnicalInfoToMessage(
                 queueRecord.text,
