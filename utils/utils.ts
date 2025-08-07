@@ -209,7 +209,7 @@ export const Utils = {
         }
 
         logger.debug(
-            `getAllTagFields result: ${JSON.stringify(result)}; eventTextToParseTags=${eventTextToParseTags}`
+            `getAllTagFields result: ${JSON.stringify(result)}; eventTextToParseTags="${eventTextToParseTags}"`
         )
 
         return result
