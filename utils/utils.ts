@@ -753,6 +753,9 @@ export const NOT_USED_CATEGORIES = (() => {
                 'speeddate',
                 'speeddatingevents'
             ]
+        },
+        Film: {
+            cinema: ['movie', 'filmmedia', 'screening', 'nightmares', 'tv']
         }
         // TODO: Remove?
         // Charity: {
@@ -945,18 +948,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'taco fest',
                 'noodle fest'
             ],
-            Film: [
-                'film festival',
-                'movie festival',
-                'animation festival',
-                'short films festival',
-                // Items added later:
-                'movie',
-                'filmmedia',
-                'screening',
-                'nightmares',
-                'tv'
-            ],
+            'film festival': ['movie festival', 'animation festival', 'short films festival'],
             'art festival': ['art fair', 'live painting', 'mural festival'], // Subcategory name: "Art" -> "art festival"
             'Beer & Wine': ['beer fest', 'wine fest', 'craft beer fest'],
             Cars: ['car show', 'car festival', 'auto expo', 'drift event']
