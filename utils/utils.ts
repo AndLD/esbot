@@ -7,6 +7,7 @@ import {
     MAX_MESSAGE_CAPTION_SIZE,
     MESSAGE_FORMAT,
     SPORT_GAME_NAMES,
+    WEBHOOK_BASE_URL,
     WEBSITES
 } from './constants'
 import {
@@ -23,6 +24,8 @@ import { deburr } from 'lodash'
 import { Logger } from 'log4js'
 
 const logger = getLogger('utils/utils')
+
+export type EventUrlType = 'event' | 'tickets' | 'venue' | 'lineup-item'
 
 export const Utils = {
     // Format to local "Month DD, YYYY"
@@ -239,7 +242,9 @@ export const Utils = {
             }
             return text
         },
-        link: (text: string, url: string, format: MESSAGE_FORMAT) => {
+        link: (text: string, url: string, urlType: EventUrlType, format: MESSAGE_FORMAT) => {
+            url = Utils.getRedirectUrlTemplate(url, urlType)
+
             if (format === MESSAGE_FORMAT.HTML) {
                 return `<a href="${Utils.encodeTelegramUnsafeChars(url)}">${Utils.escapeText(text)}</a>`
             } else if (format === MESSAGE_FORMAT.MARKDOWN) {
@@ -248,6 +253,21 @@ export const Utils = {
                 return `[${Utils.escapeText(text)}](${url})`
             }
             return text
+        }
+    },
+    getRedirectUrlTemplate(originalUrl: string, urlType: EventUrlType): string {
+        const encodedUrl = encodeURIComponent(originalUrl)
+        return `{{WEBHOOK_BASE_URL}}/event?originalUrl=${encodedUrl}&urlType=${urlType}&eventId={{EVENT_ID}}&contactId={{CONTACT_ID}}`
+    },
+    fillMessageTemplate(messageTemplate: string, eventId: string, contactId?: string): string {
+        const result = messageTemplate
+            .replace(/{{WEBHOOK_BASE_URL}}/g, WEBHOOK_BASE_URL || '')
+            .replace(/{{EVENT_ID}}/g, eventId)
+
+        if (contactId) {
+            return result.replace(/{{CONTACT_ID}}/g, contactId)
+        } else {
+            return result.replace(/&contactId={{CONTACT_ID}}/g, '')
         }
     },
     formatMarkdownLinksToHtml(text: string): string {
@@ -281,6 +301,7 @@ export const Utils = {
                           ? Utils.formatting.link(
                                 Utils.escapeDots(event.venue.title, format),
                                 event.venue.venueUrl,
+                                'venue',
                                 format
                             )
                           : Utils.formatting.bold(
@@ -328,7 +349,9 @@ export const Utils = {
                                 }
                             }
 
-                            return item.url ? Utils.formatting.link(name, item.url, format) : name
+                            return item.url
+                                ? Utils.formatting.link(name, item.url, 'lineup-item', format)
+                                : name
                         })
                         .join('\n')
                 )
@@ -360,6 +383,7 @@ export const Utils = {
             ? Utils.formatting.link(
                   'Tickets',
                   Utils.encodeTelegramUnsafeChars(event.ticketsUrl),
+                  'tickets',
                   format
               ) + ' '
             : ''
@@ -397,7 +421,7 @@ export const Utils = {
         })()
         const ticketInfo = `\n🎟️ ${event.ticketsUrl || cost ? `${ticketsUrl}${cost}` : 'No info'}`
         const source = event.eventUrl
-            ? `💻 ${Utils.formatting.link('To event', Utils.encodeTelegramUnsafeChars(event.eventUrl), format)}`
+            ? `💻 ${Utils.formatting.link('To event', Utils.encodeTelegramUnsafeChars(event.eventUrl), 'event', format)}`
             : null
 
         const getResult = () => {
@@ -522,7 +546,10 @@ export const Utils = {
 
         const queueRecord = {
             imageUrl: eventRecord.event.imageUrl,
-            text: eventRecord.event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN]
+            text: Utils.fillMessageTemplate(
+                eventRecord.event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN],
+                eventRecord._id.toHexString()
+            )
         }
         queueRecord.text = Utils.appendTagsAndPostedDateToMessage(
             queueRecord.text,

@@ -648,3 +648,10 @@ export const SEND_ALL_PARSED_EVENTS_FOR_VALIDATION =
     SEND_PARSED_EVENTS_TO_TELEGRAM && process.env.SEND_ALL_PARSED_EVENTS_FOR_VALIDATION === '1'
 
 export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o'
+
+export const WEBHOOK_BASE_URL = process.env.WEBHOOK_BASE_URL
+if (!WEBHOOK_BASE_URL) {
+    logger.warn(
+        'WEBHOOK_BASE_URL is not set. Sending events to Telegram for VALIDATION will not relevant.'
+    )
+}

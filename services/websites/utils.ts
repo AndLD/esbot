@@ -29,6 +29,7 @@ import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
 import { AxiosError, AxiosResponse } from 'axios'
 import { aiService } from '../ai'
+import { ObjectId } from 'mongodb'
 
 type WithId<T = unknown> = T & { id: string }
 const wrapGetEventId =
@@ -1041,8 +1042,11 @@ function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
 
 function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] {
     return events.map((event) => {
+        const id = new ObjectId()
+
         if (event.tags?.length && event.tags?.every((tag) => ALL_NOT_USED_TAGS.includes(tag))) {
             return {
+                _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
                 validationReasons: [VALIDATION_REASON.ALL_TAGS_NOT_USED_FOR_SEARCH]
@@ -1050,13 +1054,14 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
         }
 
         if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
-            return { event, status: EVENT_STATUS.PROCESSING }
+            return { _id: id, event, status: EVENT_STATUS.PROCESSING }
         }
 
         // TODO: Uncomment when need to apply READY status for events that passed all checks. Currently all events are sent for validation
         // return { status: EVENT_STATUS.READY }
 
         return {
+            _id: id,
             event,
             status: EVENT_STATUS.VALIDATION,
             validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]

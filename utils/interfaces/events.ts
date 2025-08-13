@@ -21,7 +21,7 @@ export enum VALIDATION_REASON {
 
 export type IMappedEventRecordBody = Pick<
     IMappedEventRecord,
-    'event' | 'status' | 'validationReasons'
+    '_id' | 'event' | 'status' | 'validationReasons'
 >
 
 export interface IMappedEventRecord {

@@ -64,7 +64,10 @@ async function getDocsByFilter<T extends Document>(
     }
 }
 
-async function addDocsBatch<T extends Document>(collection: COLLECTION, docs: WithoutId<T>[]) {
+async function addDocsBatch<T extends Document>(
+    collection: COLLECTION,
+    docs: (WithoutId<T> | T)[]
+) {
     try {
         const result = await db.collection(collection).insertMany(docs)
         logger.debug(`Successfully added ${result.insertedCount} documents to ${collection}`)
