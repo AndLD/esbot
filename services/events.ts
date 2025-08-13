@@ -48,6 +48,10 @@ async function processBuildStatusEvents(
     const messageByEventIds = eventRecords.reduce<Record<string, Record<MESSAGE_FORMAT, string>>>(
         (acc, eventRecord) => {
             const eventId = eventRecord._id.toString()
+            if (eventRecord.event.tags) {
+                eventRecord.event.tags = Utils.escapeTags(eventRecord.event.tags)
+            }
+
             acc[eventId] = Utils.buildMessage(eventRecord.event)
             return acc
         },
@@ -66,7 +70,8 @@ async function processBuildStatusEvents(
                     update: {
                         $set: {
                             'event.messageBuild': messageBuild,
-                            status: resultStatus
+                            status: resultStatus,
+                            'event.tags': eventRecord.event.tags || []
                         },
                         ...(reason
                             ? {
