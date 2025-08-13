@@ -304,7 +304,7 @@ export const Utils = {
     convertMappedEventToMessageText(event: IMappedEvent, format: MESSAGE_FORMAT) {
         const stringifiedCategory = Utils.getStringifiedCategory(event.category)
 
-        const title = `🎤 ${Utils.formatting.bold(Utils.escapeTitle(event.title, format), format)}`
+        const title = `💥 ${Utils.formatting.bold(Utils.escapeTitle(event.title, format), format)}`
 
         const formattedStartDate = Utils.formatDateRedeable(event.startDate)
         const formattedEndDate = event.endDate ? Utils.formatDateRedeable(event.endDate) : null
@@ -342,7 +342,7 @@ export const Utils = {
         let summary: string | null = null
         if (event.lineup) {
             if (typeof event.lineup === 'string') {
-                lineup = `\n💥 ${Utils.formatting.bold('Lineup:', format)}\n${Utils.escapeText(
+                lineup = `\n${Utils.formatting.bold('Lineup:', format)}\n${Utils.escapeText(
                     format === MESSAGE_FORMAT.HTML
                         ? Utils.formatMarkdownLinksToHtml(event.lineup)
                         : event.lineup
@@ -382,7 +382,7 @@ export const Utils = {
                     !keywords ||
                     ['concerts', 'music', 'concert'].find((keyword) => keywords.includes(keyword))
                 ) {
-                    lineup = `\n💥 ${Utils.formatting.bold('Lineup:', format)}\n${lineupItems}`
+                    lineup = `\n${Utils.formatting.bold('Lineup:', format)}\n${lineupItems}`
                 } else if (
                     keywords.includes('sport') &&
                     event.lineup.length === 2 &&
