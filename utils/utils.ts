@@ -255,9 +255,23 @@ export const Utils = {
             return text
         }
     },
+    toBase64Url(str: string): string {
+        return Buffer.from(str, 'utf-8')
+            .toString('base64')
+            .replace(/\+/g, '-')
+            .replace(/\//g, '_')
+            .replace(/=+$/, '')
+    },
+    fromBase64Url(base64url: string): string {
+        let base64 = base64url.replace(/-/g, '+').replace(/_/g, '/')
+        while (base64.length % 4) {
+            base64 += '='
+        }
+        return Buffer.from(base64, 'base64').toString('utf-8')
+    },
     getRedirectUrlTemplate(originalUrl: string, urlType: EventUrlType): string {
-        const encodedUrl = encodeURIComponent(originalUrl)
-        return `{{WEBHOOKBASEURL}}/event?originalUrl=${encodedUrl}&urlType=${urlType}&eventId={{EVENTID}}&contactId={{CONTACTID}}`
+        const base64Url = Utils.toBase64Url(originalUrl)
+        return `{{WEBHOOKBASEURL}}/event?originalUrl=${base64Url}&urlType=${urlType}&eventId={{EVENTID}}&contactId={{CONTACTID}}`
     },
     fillMessageTemplate(messageTemplate: string, eventId: string, contactId?: string): string {
         if (!WEBHOOK_BASE_URL) {
