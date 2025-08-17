@@ -6,7 +6,7 @@ const logger = getLogger('services/cron')
 
 let jobs: CronJob[] = []
 
-const defaultCronTime = '*:0'
+const defaultCronTime = '*/3:0'
 
 function init() {
     stopCron()
