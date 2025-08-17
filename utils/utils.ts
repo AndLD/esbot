@@ -297,8 +297,18 @@ export const Utils = {
         return text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, linkText, url) => {
             // Escape HTML special chars in text and url
             const escapedText = linkText.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            const escapedUrl = url.replace(/"/g, '&quot;')
+            const escapedUrl = Utils.getRedirectUrlTemplate(url, 'lineup-item').replace(
+                /"/g,
+                '&quot;'
+            )
             return `<a href="${escapedUrl}">${escapedText}</a>`
+        })
+    },
+    replaceMarkdownLinksWithRedirectTemplates(text: string): string {
+        // Replace [text](url) with <a href="url">text</a>
+        return text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, linkText, url) => {
+            const redirectTemplateUrl = Utils.getRedirectUrlTemplate(url, 'lineup-item')
+            return `[${linkText}](${redirectTemplateUrl})`
         })
     },
     convertMappedEventToMessageText(event: IMappedEvent, format: MESSAGE_FORMAT) {
@@ -345,7 +355,7 @@ export const Utils = {
                 lineup = `\n${Utils.formatting.bold('Lineup:', format)}\n${Utils.escapeText(
                     format === MESSAGE_FORMAT.HTML
                         ? Utils.formatMarkdownLinksToHtml(event.lineup)
-                        : event.lineup
+                        : Utils.replaceMarkdownLinksWithRedirectTemplates(event.lineup)
                 )}`
             } else if (event.lineup.length) {
                 const keywords = (stringifiedCategory || event.tags?.join(','))?.toLowerCase()
