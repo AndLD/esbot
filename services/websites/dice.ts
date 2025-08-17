@@ -25,6 +25,7 @@ import { eventsService } from '../events'
 import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
 import { aiService } from '../ai'
+import { parsingSessionsService } from '../parsingSessions'
 
 const logger = getLogger('services/websites/dice')
 
@@ -121,6 +122,8 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
     }
 
     let nextPageCursor: string | null = null
+
+    const parsingSession = await parsingSessionsService.addParsingSession(WEBSITES.DICE)
 
     const query = async (cursor?: string | null) => {
         const eventIdsObj: { [id: string]: true } = {}
@@ -374,9 +377,21 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
             eventsTotal < websiteDetails.maxEventsPerSession)
     )
 
-    logger.info(
-        `Parsing DICE. Session ended. Parsed ${
-            eventsTotal + duplicationsTotal + invalidStatusTotal
-        } events: ${eventsTotal} new events, ${duplicationsTotal} duplications, ${invalidStatusTotal} invalid status.`
-    )
+    const parsingSessionReport = `Parsing DICE. Session ended. Parsed ${
+        eventsTotal + duplicationsTotal + invalidStatusTotal
+    } events: ${eventsTotal} new events, ${duplicationsTotal} duplications, ${invalidStatusTotal} invalid status.`
+
+    logger.info(parsingSessionReport)
+
+    if (parsingSession) {
+        await parsingSessionsService.updateParsingSessionById(
+            parsingSession._id.toHexString(),
+            new Date().toISOString(),
+            'COMPLETED',
+            {
+                report: parsingSessionReport,
+                eventsParsedCount: eventsTotal
+            }
+        )
+    }
 }

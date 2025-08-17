@@ -20,6 +20,7 @@ import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
 import { websiteServiceUtils } from './utils'
 import { aiService } from '../ai'
+import { parsingSessionsService } from '../parsingSessions'
 
 const logger = getLogger('services/websites/ra')
 
@@ -283,6 +284,8 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
 
     let lastItemsCount = 0
 
+    const parsingSession = await parsingSessionsService.addParsingSession(WEBSITES.RA)
+
     const query = async (page: number) => {
         let events: IEvent[] = []
         let eventIdsObj: { [id: string]: true } = {}
@@ -503,9 +506,21 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             eventsTotal < websiteDetails.maxEventsPerSession)
     )
 
-    logger.info(
-        `Parsing RA. Session ended. Parsed ${
-            eventsTotal + duplicationsTotal + invalidStatusTotal
-        } events: ${eventsTotal} new events, ${duplicationsTotal} duplications, ${invalidStatusTotal} invalid status.`
-    )
+    const parsingSessionReport = `Parsing RA. Session ended. Parsed ${
+        eventsTotal + duplicationsTotal + invalidStatusTotal
+    } events: ${eventsTotal} new events, ${duplicationsTotal} duplications, ${invalidStatusTotal} invalid status.`
+
+    logger.info(parsingSessionReport)
+
+    if (parsingSession) {
+        await parsingSessionsService.updateParsingSessionById(
+            parsingSession._id.toHexString(),
+            new Date().toISOString(),
+            'COMPLETED',
+            {
+                report: parsingSessionReport,
+                eventsParsedCount: eventsTotal
+            }
+        )
+    }
 }

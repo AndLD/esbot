@@ -19,6 +19,7 @@ import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
 import { Counters } from '../../utils/interfaces/websites/utils'
 import { aiService } from '../ai'
+import { parsingSessionsService } from '../parsingSessions'
 
 const logger = getLogger('services/websites/ticketmaster')
 
@@ -357,6 +358,8 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
         return true
     }
 
+    const parsingSession = await parsingSessionsService.addParsingSession(WEBSITES.TICKETMASTER)
+
     const query = async (page: number): Promise<boolean | undefined> => {
         const eventIdsObj: { [id: string]: true } = {}
 
@@ -630,21 +633,33 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
         MAX_ITERATION
     }
 
-    logger.info(
-        `Parsing TICKETMASTER. Session ended. Parsed ${
-            counters.eventsTotal +
-            counters.duplicationsTotal +
-            counters.spamTotal +
-            counters.invalidStatusTotal +
-            counters.missingUrlTotal +
-            counters.missingDateTotal +
-            counters.skippedByFilters
-        } events: ${counters.eventsTotal} new events, ${counters.duplicationsTotal} duplications, ${
-            counters.spamTotal
-        } spam, ${counters.invalidStatusTotal} invalid status, ${
-            counters.missingUrlTotal
-        } missing URL, ${counters.missingDateTotal} missing start date, ${
-            counters.skippedByFilters
-        } filtered out.\nSession ended under with conditional variables:\n${JSON.stringify(conditionalVariables)}`
-    )
+    const parsingSessionReport = `Parsing TICKETMASTER. Session ended. Parsed ${
+        counters.eventsTotal +
+        counters.duplicationsTotal +
+        counters.spamTotal +
+        counters.invalidStatusTotal +
+        counters.missingUrlTotal +
+        counters.missingDateTotal +
+        counters.skippedByFilters
+    } events: ${counters.eventsTotal} new events, ${counters.duplicationsTotal} duplications, ${
+        counters.spamTotal
+    } spam, ${counters.invalidStatusTotal} invalid status, ${
+        counters.missingUrlTotal
+    } missing URL, ${counters.missingDateTotal} missing start date, ${
+        counters.skippedByFilters
+    } filtered out.\nSession ended under with conditional variables:\n${JSON.stringify(conditionalVariables)}`
+
+    logger.info(parsingSessionReport)
+
+    if (parsingSession) {
+        await parsingSessionsService.updateParsingSessionById(
+            parsingSession._id.toHexString(),
+            new Date().toISOString(),
+            'COMPLETED',
+            {
+                report: parsingSessionReport,
+                eventsParsedCount: counters.eventsTotal
+            }
+        )
+    }
 }

@@ -30,6 +30,7 @@ import { getLogger } from '../../utils/logger'
 import { AxiosError, AxiosResponse } from 'axios'
 import { aiService } from '../ai'
 import { ObjectId } from 'mongodb'
+import { parsingSessionsService } from '../parsingSessions'
 
 type WithId<T = unknown> = T & { id: string }
 const wrapGetEventId =
@@ -503,9 +504,21 @@ async function sendQuery<ResponseType>(
                 return false
             }
         } else {
-            context.logger.error(
-                `Parsing ${context.websiteLabel}. Query failed. Exiting loop... Error: ${error}`
-            )
+            const errorMessage = `Parsing ${context.websiteLabel}. Query failed. Exiting loop... Error: ${error}`
+
+            context.logger.error(errorMessage)
+
+            if (context.parsingSessionId) {
+                await parsingSessionsService.updateParsingSessionById(
+                    context.parsingSessionId,
+                    new Date().toISOString(),
+                    'ERROR',
+                    {
+                        errorMessage,
+                        eventsParsedCount: context.counters.eventsTotal
+                    }
+                )
+            }
         }
 
         return false
@@ -682,6 +695,13 @@ async function runParsingSession<ResponseType, EventType>(
 ) {
     const timeStart = Date.now()
 
+    const parsingSession = await parsingSessionsService.addParsingSession(
+        WEBSITES[context.websiteLabel]
+    )
+    if (parsingSession) {
+        context.parsingSessionId = parsingSession._id.toHexString()
+    }
+
     const logger = context.logger
     const MAX_ITERATION = context.MAX_ITERATION || 0
     const MAX_PAGING_DEPTH = context.MAX_PAGING_DEPTH || 0
@@ -769,13 +789,25 @@ async function runParsingSession<ResponseType, EventType>(
 
     const countersSum = Object.values(context.counters).reduce((sum, value) => sum + value, 0)
 
-    logger.info(
-        `Parsing ${
-            context.websiteLabel
-        }. Session ended. Elapsed time: ${elapsedTime}. Parsed ${countersSum} events: ${eventsTotal} new events, ${duplicationsTotal} duplications, ${spamTotal} spam, ${invalidStatusTotal} invalid status, ${missingUrlTotal} missing URL, ${missingDateTotal} missing start date, ${skippedByFilters} filtered out.\nSession ended under with conditional variables:\n${JSON.stringify(
-            conditionalVariables
-        )}`
-    )
+    const parsingSessionReport = `Parsing ${
+        context.websiteLabel
+    }. Session ended. Elapsed time: ${elapsedTime}. Parsed ${countersSum} events: ${eventsTotal} new events, ${duplicationsTotal} duplications, ${spamTotal} spam, ${invalidStatusTotal} invalid status, ${missingUrlTotal} missing URL, ${missingDateTotal} missing start date, ${skippedByFilters} filtered out.\nSession ended under with conditional variables:\n${JSON.stringify(
+        conditionalVariables
+    )}`
+
+    logger.info(parsingSessionReport)
+
+    if (context.parsingSessionId) {
+        await parsingSessionsService.updateParsingSessionById(
+            context.parsingSessionId,
+            new Date().toISOString(),
+            'COMPLETED',
+            {
+                report: parsingSessionReport,
+                eventsParsedCount: eventsTotal
+            }
+        )
+    }
 }
 
 async function parseWebsite<ResponseType, EventType>({
