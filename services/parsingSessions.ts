@@ -12,7 +12,6 @@ const addParsingSession = async (websiteBaseUrl: WEBSITES) => {
             websiteBaseUrl,
             startDate: new Date().toISOString(),
             status: 'PROCESSING',
-            eventsParsedCount: 0,
             createdAt: Date.now()
         }
         const result = await db.collection(COLLECTION.PARSING_SESSIONS).insertOne(newSession)
