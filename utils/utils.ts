@@ -427,7 +427,9 @@ export const Utils = {
                 return `Cost ${event.cost}`
             }
             if (typeof event.cost === 'object') {
-                const { currency, fixed, min, max } = event.cost as IMappedCost
+                const { currency: _currency, fixed, min, max } = event.cost as IMappedCost
+                const currency = _currency || '$'
+
                 const currencySymbol =
                     currency.length === 1 ? currency : getSymbolFromCurrency(currency)
                 if (typeof fixed === 'number') {

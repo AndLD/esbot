@@ -20,7 +20,7 @@ function init() {
 }
 
 function _startBuildStatusEventsProcessing() {
-    queueTimeout = setInterval(processBuildStatusEvents, 5 * 60_000)
+    queueTimeout = setInterval(processBuildStatusEvents, 3 * 60_000)
 }
 
 function _stopBuildStatusEventsProcessing() {
