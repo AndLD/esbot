@@ -498,9 +498,10 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     await retry(retryAfter, remainingMessagesQueueRecords)
                 } else if (
                     (error as TelegramError)?.response?.error_code === 400 &&
-                    ['PHOTO_INVALID_DIMENSIONS', 'IMAGE_PROCESS_FAILED', 'PHOTO_EXT_INVALID'].find(
+                    (['PHOTO_INVALID_DIMENSIONS', 'IMAGE_PROCESS_FAILED', 'PHOTO_EXT_INVALID'].find(
                         (errorType) => (error as TelegramError).description?.includes(errorType)
-                    )
+                    ) ||
+                        error?.toString().includes('message caption is too long'))
                 ) {
                     remainingMessagesQueueRecords[0].message.imageUrl = null
                     const retryAfter =
