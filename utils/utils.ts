@@ -278,18 +278,33 @@ export const Utils = {
             throw new Error('WEBHOOK_BASE_URL is not set')
         }
 
-        const webhookBaseUrlPlaceholder = encodeURIComponent('{{WEBHOOKBASEURL}}')
-        const eventIdPlaceholder = encodeURIComponent('{{EVENTID}}')
-        const contactIdPlaceholder = encodeURIComponent('{{CONTACTID}}')
+        const webhookBaseUrlPlaceholder = '{{WEBHOOKBASEURL}}'
+        const webhookBaseUrlPlaceholder_safe = encodeURIComponent(webhookBaseUrlPlaceholder)
+        const eventIdPlaceholder = '{{EVENTID}}'
+        const eventIdPlaceholder_safe = encodeURIComponent(eventIdPlaceholder)
+        const contactIdPlaceholder = '{{CONTACTID}}'
+        const contactIdPlaceholder_safe = encodeURIComponent(contactIdPlaceholder)
 
         const result = messageTemplate
-            .replace(new RegExp(webhookBaseUrlPlaceholder, 'g'), WEBHOOK_BASE_URL)
-            .replace(new RegExp(eventIdPlaceholder, 'g'), eventId)
+            .replace(
+                new RegExp(`${webhookBaseUrlPlaceholder}|${webhookBaseUrlPlaceholder_safe}`, 'g'),
+                WEBHOOK_BASE_URL
+            )
+            .replace(new RegExp(`${eventIdPlaceholder}|${eventIdPlaceholder_safe}`, 'g'), eventId)
 
         if (contactId) {
-            return result.replace(new RegExp(contactIdPlaceholder, 'g'), contactId)
+            return result.replace(
+                new RegExp(`${contactIdPlaceholder}|${contactIdPlaceholder_safe}`, 'g'),
+                contactId
+            )
         } else {
-            return result.replace(new RegExp(`&contactId=${contactIdPlaceholder}`, 'g'), '')
+            return result.replace(
+                new RegExp(
+                    `&contactId=(${contactIdPlaceholder}|${contactIdPlaceholder_safe})`,
+                    'g'
+                ),
+                ''
+            )
         }
     },
     formatMarkdownLinksToHtml(text: string): string {
