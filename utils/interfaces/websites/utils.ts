@@ -13,6 +13,7 @@ export type Counters = {
 }
 
 export type QueryContext = {
+    parsingSessionId?: string
     page: number
     totalPages: number
     pageSize: number

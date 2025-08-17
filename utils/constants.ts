@@ -139,7 +139,8 @@ export const IS_MOCK = false
 export const TELEGRAM_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID
 
 export enum COLLECTION {
-    EVENTS = 'events'
+    EVENTS = 'events',
+    PARSING_SESSIONS = 'parsingSessions'
 }
 
 export const DEFAULT_MAX_EVENTS_PER_SESSION = 0
