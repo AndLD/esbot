@@ -714,14 +714,43 @@ async function runParsingSession<ResponseType, EventType>(
     const logger = context.logger
     const MAX_ITERATION = context.MAX_ITERATION || 0
     const MAX_PAGING_DEPTH = context.MAX_PAGING_DEPTH || 0
+    const MAX_STUCK_CYCLES = 10
+    let stuckCycles = 0
+    let startDateAtCycleStart: string | null = null
 
     let i = 0
     do {
+        if (context.page === context.FIRST_PAGE_NUMBER) {
+            startDateAtCycleStart = mappings.getParamsStartDate()
+        }
+
         if (
             MAX_PAGING_DEPTH &&
             context.lastPageEventDate &&
             context.page * context.pageSize >= MAX_PAGING_DEPTH
         ) {
+            const lastEventDate = new Date(context.lastPageEventDate)
+            lastEventDate.setHours(0, 0, 0, 0)
+            const currentStartDate = new Date(startDateAtCycleStart!)
+            currentStartDate.setHours(0, 0, 0, 0)
+
+            // TODO: Check if this condition is needed to be add to websites that does not use websiteServiceUtils.parseWebsite() or websiteServiceUtils.runParsingSession()
+            if (lastEventDate.getTime() <= currentStartDate.getTime()) {
+                stuckCycles++
+                logger.warn(
+                    `Parsing ${context.websiteLabel}. Date has not advanced (context.lastPageEventDate stuck). Stuck cycle count: ${stuckCycles}`
+                )
+
+                if (stuckCycles >= MAX_STUCK_CYCLES) {
+                    logger.error(
+                        `Parsing ${context.websiteLabel}. Exiting loop after ${MAX_STUCK_CYCLES} context.lastPageEventDate stuck cycles.`
+                    )
+                    break
+                }
+            } else {
+                stuckCycles = 0
+            }
+
             context.page = context.FIRST_PAGE_NUMBER
             mappings.setParamsStartDate(context.lastPageEventDate)
 
