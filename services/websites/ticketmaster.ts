@@ -494,10 +494,7 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
             )
         }
 
-        const eventsToPickDate =
-            IS_MAX_EVENTS_PER_SESSION_STRICT && websiteDetails.maxEventsPerSession
-                ? events
-                : rawEvents
+        const eventsToPickDate = rawEvents
         if (eventsToPickDate?.length) {
             const date = eventsToPickDate[eventsToPickDate.length - 1].dates.start.dateTime
             if (date && (!lastPageEventDate || new Date(date) > new Date(lastPageEventDate))) {
