@@ -424,7 +424,7 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             }
         } else if (message === 'process_ai') {
             ctx.reply(`Processing AI queue`)
-            aiService.processQueue()
+            aiService.processQueue(true)
         } else if (message === 'process_build') {
             ctx.reply('Processing "BUILD" status events...')
             eventsService.processBuildStatusEvents()
