@@ -594,6 +594,7 @@ async function getAllShortEvents() {
                     projection: {
                         status: 1,
                         postedAt: 1,
+                        error: 1,
                         'event.tags': 1,
                         'event.websiteBaseUrl': 1
                     }
