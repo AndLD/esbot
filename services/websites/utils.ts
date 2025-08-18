@@ -729,24 +729,26 @@ async function runParsingSession<ResponseType, EventType>(
             context.lastPageEventDate &&
             context.page * context.pageSize >= MAX_PAGING_DEPTH
         ) {
-            const lastEventDate = new Date(context.lastPageEventDate)
-            const currentStartDate = new Date(startDateAtCycleStart!)
+            if (startDateAtCycleStart) {
+                const lastEventDate = new Date(context.lastPageEventDate)
+                const currentStartDate = new Date(startDateAtCycleStart)
 
-            // TODO: Check if this condition is needed to be add to websites that does not use websiteServiceUtils.parseWebsite() or websiteServiceUtils.runParsingSession()
-            if (lastEventDate.getTime() <= currentStartDate.getTime()) {
-                stuckCycles++
-                logger.warn(
-                    `Parsing ${context.websiteLabel}. Date has not advanced (context.lastPageEventDate stuck). Stuck cycle count: ${stuckCycles}`
-                )
-
-                if (stuckCycles >= MAX_STUCK_CYCLES) {
-                    logger.error(
-                        `Parsing ${context.websiteLabel}. Exiting loop after ${MAX_STUCK_CYCLES} context.lastPageEventDate stuck cycles.`
+                // TODO: Check if this condition is needed to be add to websites that does not use websiteServiceUtils.parseWebsite() or websiteServiceUtils.runParsingSession()
+                if (lastEventDate.getTime() <= currentStartDate.getTime()) {
+                    stuckCycles++
+                    logger.warn(
+                        `Parsing ${context.websiteLabel}. Date has not advanced (context.lastPageEventDate stuck). Stuck cycle count: ${stuckCycles}`
                     )
-                    break
+
+                    if (stuckCycles >= MAX_STUCK_CYCLES) {
+                        logger.error(
+                            `Parsing ${context.websiteLabel}. Exiting loop after ${MAX_STUCK_CYCLES} context.lastPageEventDate stuck cycles.`
+                        )
+                        break
+                    }
+                } else {
+                    stuckCycles = 0
                 }
-            } else {
-                stuckCycles = 0
             }
 
             context.page = context.FIRST_PAGE_NUMBER
