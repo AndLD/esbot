@@ -251,8 +251,7 @@ async function _setupBot(botId: string) {
                 } else if (
                     (shortEvent.status === EVENT_STATUS.READY ||
                         shortEvent.status === EVENT_STATUS.VALIDATION) &&
-                    !shortEvent.error &&
-                    !shortEvent.postedAt
+                    !shortEvent.error
                 ) {
                     counters.notPostedEventsCount++
                 }

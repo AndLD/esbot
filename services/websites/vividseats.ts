@@ -162,7 +162,7 @@ export async function parseVIVIDSEATS(callback?: (messages: ITelegramMessage[]) 
         FIRST_PAGE_NUMBER: 1,
         MAX_PAGING_DEPTH: 1000,
         defaultCurrency: 'USD',
-        delayRange: [5_000, 10_000]
+        delayRange: [2_000, 4_000]
     })
 
     // Define params
@@ -245,7 +245,7 @@ export async function parseVIVIDSEATS(callback?: (messages: ITelegramMessage[]) 
                         event.imageUrl = imageUrl
                     },
                     context,
-                    { delayRange: [5_000, 10_000] }
+                    { delayRange: [2_000, 4_000] }
                 )
         ],
         context,
