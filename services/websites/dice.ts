@@ -361,6 +361,12 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
         logger.info(`Parsing page ${i + 1} for DICE, from=${dateParams.from}`)
         const startTime = Date.now()
         nextPageCursor = await query(nextPageCursor)
+
+        if (websiteServiceUtils.getStopParsingRequests().includes(WEBSITES.DICE)) {
+            logger.info(`Parsing DICE. Got stop parsing session request. Exiting loop...`)
+            break
+        }
+
         const elapsedTime = Date.now() - startTime
         const waitTime = Math.max(1000 - elapsedTime, 0)
         if (nextPageCursor && !IS_MOCK && waitTime) {

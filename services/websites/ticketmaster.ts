@@ -608,6 +608,10 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
             logger.warn('Parsing TICKETMASTER: Unexpected loop break')
             break
         }
+        if (websiteServiceUtils.getStopParsingRequests().includes(WEBSITES.TICKETMASTER)) {
+            logger.info(`Parsing TICKETMASTER. Got stop parsing session request. Exiting loop...`)
+            break
+        }
         const waitTime = Math.max(200 - elapsedTime, 0)
         if ((totalPages === 0 || page <= totalPages) && !IS_MOCK && waitTime) {
             logger.info(`Parsing TICKETMASTER. Waiting ${waitTime} ms before next request...`)
