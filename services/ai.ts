@@ -63,7 +63,7 @@ function isActive() {
 
 let lastRequestTime: number | null = null
 
-async function processQueue() {
+async function processQueue(force = false) {
     if (isProcessing) {
         logger.warn('AI queue processing is already in progress. Skipping this run.')
         return
@@ -78,6 +78,7 @@ async function processQueue() {
         }
 
         if (
+            !force &&
             generateTagsQueue.length < BULK_SIZE &&
             lastRequestTime &&
             Date.now() - lastRequestTime < FORCE_QUEUE_PROCESSING_TIMEOUT
