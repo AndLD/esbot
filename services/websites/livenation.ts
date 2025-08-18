@@ -275,6 +275,10 @@ async function parseCostForTicketwebEvent(
     }
 }
 
+function getEventId(event: IEvent): string {
+    return event.discovery_id || event.tm_id
+}
+
 function getEventStartDate(event: IEvent) {
     return (
         event.event_date_timestamp_utc ||
@@ -320,7 +324,7 @@ function mapEvent(event: IEvent): IMappedEvent {
 
     return {
         websiteBaseUrl: WEBSITES.LIVENATION,
-        sourceEventId: event.discovery_id,
+        sourceEventId: getEventId(event),
         datePosted: event.created_on,
         title: event.name,
         startDate: getEventStartDate(event),
@@ -529,7 +533,7 @@ export async function parseLIVENATION(callback?: (messages: ITelegramMessage[]) 
         query: async () => ({ data: await client.query({ query, variables: getParams() }) }),
         mappings: {
             getRawEvents: (apiResponse) => apiResponse?.data?.getEvents,
-            getEventId: (event) => event.tm_id,
+            getEventId,
             getEventTitle: (event) => event.name,
             getEventUrl: (event) => event.url,
             getEventAnnouncedDate: (event) => event.created_on,
