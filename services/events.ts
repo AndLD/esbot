@@ -588,7 +588,17 @@ async function getAllShortEvents() {
     try {
         return await db
             .collection<IMappedEventRecord>(COLLECTION.EVENTS)
-            .find({}, { projection: { status: 1, postedAt: 1, 'event.tags': 1 } })
+            .find(
+                {},
+                {
+                    projection: {
+                        status: 1,
+                        postedAt: 1,
+                        'event.tags': 1,
+                        'event.websiteBaseUrl': 1
+                    }
+                }
+            )
             .toArray()
     } catch (error: any) {
         logger.error(`Failed to get all short events: ${error.message}`)
