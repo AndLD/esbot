@@ -564,7 +564,7 @@ async function processQuery<ResponseType, EventType>(
         ? await websiteServiceUtils.validateEvents(rawEvents, mappings, context, additionalFilters)
         : null
 
-    if (!events) {
+    if (!events || !rawEvents) {
         if (
             context.totalPages &&
             // TODO: Test condition works correct
@@ -608,10 +608,7 @@ async function processQuery<ResponseType, EventType>(
     }
 
     // TODO: Test the flow works correct if condition is true
-    const eventsToPickDate =
-        IS_MAX_EVENTS_PER_SESSION_STRICT && context.websiteDetails.maxEventsPerSession
-            ? events
-            : rawEvents!
+    const eventsToPickDate = rawEvents
     websiteServiceUtils.updateLastPageEventDate(
         eventsToPickDate,
         mappings.getEventAnnouncedDate || mappings.getEventStartDate,
