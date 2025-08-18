@@ -467,6 +467,22 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             } else {
                 await ctx.reply('Missing website label')
             }
+        } else if (message === 'get_duplications') {
+            const shortEvents = await eventsService.getAllShortEvents()
+
+            const eventIdsObj: Record<string, true> = {}
+
+            let duplicationsCount = 0
+
+            for (const shortEvent of shortEvents) {
+                if (eventIdsObj[shortEvent.event.sourceEventId]) {
+                    duplicationsCount++
+                } else {
+                    eventIdsObj[shortEvent.event.sourceEventId] = true
+                }
+            }
+
+            await ctx.reply(`Found ${duplicationsCount} duplications in events.`)
         }
     })
 

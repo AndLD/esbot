@@ -36,7 +36,7 @@ export interface IMappedEventRecord {
 }
 
 export interface IMappedShortEventRecord {
-    event: Pick<IMappedEvent, 'tags' | 'websiteBaseUrl'>
+    event: Pick<IMappedEvent, 'sourceEventId' | 'tags' | 'websiteBaseUrl'>
     postedAt?: number
     error?: string
     status: EVENT_STATUS
