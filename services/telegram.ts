@@ -223,7 +223,21 @@ async function _setupBot(botId: string) {
                     [EVENT_STATUS.VALIDATION]: 0,
                     [EVENT_STATUS.ERROR]: 0
                 } as Record<EVENT_STATUS, number>,
-                eventsWithEmptyTagsCount: 0
+                eventsWithEmptyTagsCount: 0,
+                eventsCountByWebsites: {
+                    [WEBSITES.RA]: 0,
+                    [WEBSITES.DICE]: 0,
+                    [WEBSITES.TICKETMASTER]: 0,
+                    [WEBSITES.AXS]: 0,
+                    [WEBSITES.EVENTBRITE]: 0,
+                    [WEBSITES.ALLEVENTS]: 0,
+                    [WEBSITES.TODAYTIX]: 0,
+                    [WEBSITES.STUBHUB]: 0,
+                    [WEBSITES.LIVENATION]: 0,
+                    [WEBSITES.SEATGEEK]: 0,
+                    [WEBSITES.VIVIDSEATS]: 0,
+                    OTHER: 0
+                } as Record<WEBSITES | 'OTHER', number>
             }
 
             for (const shortEvent of shortEvents) {
@@ -259,6 +273,15 @@ async function _setupBot(botId: string) {
                         shortEvent.event.tags === null)
                 ) {
                     counters.eventsWithEmptyTagsCount++
+                }
+
+                // Count events by websites
+                if (counters.eventsCountByWebsites) {
+                    if (shortEvent.event.websiteBaseUrl in counters.eventsCountByWebsites) {
+                        counters.eventsCountByWebsites[shortEvent.event.websiteBaseUrl]++
+                    } else {
+                        counters.eventsCountByWebsites.OTHER = 1
+                    }
                 }
             }
 
