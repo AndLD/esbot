@@ -490,6 +490,10 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             logger.warn('Parsing RA: Unexpected loop break')
             break
         }
+        if (websiteServiceUtils.getStopParsingRequests().includes(WEBSITES.RA)) {
+            logger.info(`Parsing RA. Got stop parsing session request. Exiting loop...`)
+            break
+        }
         const waitTime = Math.max(1000 - elapsedTime, 0)
         if (lastItemsCount === pageSize && !IS_MOCK && waitTime) {
             logger.info(`Parsing RA. Waiting 1 s before next request...`)

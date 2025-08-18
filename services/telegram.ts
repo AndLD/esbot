@@ -19,6 +19,7 @@ import { Utils } from '../utils/utils'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import { EVENT_STATUS, VALIDATION_REASON } from '../utils/interfaces/events'
+import { websiteServiceUtils } from './websites/utils'
 
 const logger = getLogger('services/telegram')
 
@@ -427,6 +428,15 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
         } else if (message === 'process_build') {
             ctx.reply('Processing "BUILD" status events...')
             eventsService.processBuildStatusEvents()
+        } else if (message.startsWith('stop_parsing')) {
+            const splitted = message.split(' ')
+            const websiteLabel = splitted[1] as keyof typeof WEBSITES
+            if (websiteLabel && WEBSITES[websiteLabel]) {
+                websiteServiceUtils.addStopParsingRequest(WEBSITES[websiteLabel])
+                await ctx.reply(`Added stop parsing request for ${websiteLabel}`)
+            } else {
+                await ctx.reply('Missing website label')
+            }
         }
     })
 

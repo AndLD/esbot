@@ -2,7 +2,6 @@ import {
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
-    IMappedEventRecord,
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
@@ -63,6 +62,15 @@ type ProcessMappedEventsOptions = {
 
 type GetQueryOptions = {
     delay?: number | [number, number]
+}
+
+const stopParsingRequests: WEBSITES[] = []
+
+function getStopParsingRequests() {
+    return stopParsingRequests
+}
+function addStopParsingRequest(websiteBaseUrl: WEBSITES) {
+    stopParsingRequests.push(websiteBaseUrl)
 }
 
 function validateCookies<T extends Record<string, any>>(
@@ -731,6 +739,12 @@ async function runParsingSession<ResponseType, EventType>(
             logger.warn(`Parsing ${context.websiteLabel}: Unexpected loop break`)
             break
         }
+        if (websiteServiceUtils.getStopParsingRequests().includes(WEBSITES[context.websiteLabel])) {
+            logger.info(
+                `Parsing ${context.websiteLabel}. Got stop parsing session request. Exiting loop...`
+            )
+            break
+        }
         const delay = context.delayRange
             ? Utils.getRandomIntInRange(...context.delayRange)
             : context.delay
@@ -1104,6 +1118,9 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
 }
 
 export const websiteServiceUtils = {
+    getStopParsingRequests,
+    addStopParsingRequest,
+
     validateCookies,
     validateHeaders,
     validateEvents,
