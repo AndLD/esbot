@@ -730,9 +730,7 @@ async function runParsingSession<ResponseType, EventType>(
             context.page * context.pageSize >= MAX_PAGING_DEPTH
         ) {
             const lastEventDate = new Date(context.lastPageEventDate)
-            lastEventDate.setHours(0, 0, 0, 0)
             const currentStartDate = new Date(startDateAtCycleStart!)
-            currentStartDate.setHours(0, 0, 0, 0)
 
             // TODO: Check if this condition is needed to be add to websites that does not use websiteServiceUtils.parseWebsite() or websiteServiceUtils.runParsingSession()
             if (lastEventDate.getTime() <= currentStartDate.getTime()) {
