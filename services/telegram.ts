@@ -18,7 +18,11 @@ import { IMessageQueueRecord, ITelegramBotRecord } from '../utils/interfaces/tel
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
 import { aiService } from './ai'
-import { EVENT_STATUS, VALIDATION_REASON } from '../utils/interfaces/events'
+import {
+    EVENT_STATUS,
+    IMappedShortEventRecord,
+    VALIDATION_REASON
+} from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
 
 const logger = getLogger('services/telegram')
@@ -470,19 +474,31 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
         } else if (message === 'get_duplications') {
             const shortEvents = await eventsService.getAllShortEvents()
 
-            const eventIdsObj: Record<string, true> = {}
+            const eventsObj: Record<string, true> = {}
+            const duplicationsObj: Record<string, number> = {}
 
             let duplicationsCount = 0
 
             for (const shortEvent of shortEvents) {
-                if (eventIdsObj[shortEvent.event.sourceEventId]) {
+                const key =
+                    `${Utils.getEnumKeyByValue(WEBSITES, shortEvent.event.websiteBaseUrl) || shortEvent.event.websiteBaseUrl}_` +
+                    shortEvent.event.sourceEventId
+
+                if (eventsObj[key]) {
                     duplicationsCount++
+                    if (duplicationsObj[key]) {
+                        duplicationsObj[key]++
+                    } else {
+                        duplicationsObj[key] = 2
+                    }
                 } else {
-                    eventIdsObj[shortEvent.event.sourceEventId] = true
+                    eventsObj[key] = true
                 }
             }
 
-            await ctx.reply(`Found ${duplicationsCount} duplications in events.`)
+            const message = `Found ${duplicationsCount} duplications in events.`
+            logger.warn(`get_duplications command result: ${message}`, duplicationsObj)
+            await ctx.reply(message)
         }
     })
 
