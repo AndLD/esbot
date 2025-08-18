@@ -5,6 +5,7 @@ import {
     IMappedEvent,
     IMappedEventRecord,
     IMappedEventRecordBody,
+    IMappedShortEventRecord,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
@@ -587,7 +588,7 @@ async function getCountOfEventsWithEmptyTags() {
 async function getAllShortEvents() {
     try {
         return await db
-            .collection<IMappedEventRecord>(COLLECTION.EVENTS)
+            .collection<IMappedShortEventRecord>(COLLECTION.EVENTS)
             .find(
                 {},
                 {
@@ -595,6 +596,7 @@ async function getAllShortEvents() {
                         status: 1,
                         postedAt: 1,
                         error: 1,
+                        'event.sourceEventId': 1,
                         'event.tags': 1,
                         'event.websiteBaseUrl': 1
                     }
