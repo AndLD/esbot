@@ -329,7 +329,14 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             message += `\n\nEvents by statuses:`
             Object.keys(counters.eventsCountByStatuses).length
                 ? Object.entries(counters.eventsCountByStatuses).forEach((entry) => {
-                      message += `\n${entry[0]}: ${entry[1]}`
+                      message += `\n- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `\n\nEvents by websites:`
+            Object.keys(counters.eventsCountByWebsites).length
+                ? Object.entries(counters.eventsCountByWebsites).forEach((entry) => {
+                      message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0])}: ${entry[1]}`
                   })
                 : '\n-'
 
