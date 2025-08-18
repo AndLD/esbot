@@ -8,7 +8,7 @@ import {
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
-import { dbService } from './db'
+import { db, dbService } from './db'
 import { Utils } from '../utils/utils'
 
 const logger = getLogger('service/events')
@@ -584,6 +584,18 @@ async function getCountOfEventsWithEmptyTags() {
     }
 }
 
+async function getAllShortEvents() {
+    try {
+        return await db
+            .collection<IMappedEventRecord>(COLLECTION.EVENTS)
+            .find({}, { projection: { status: 1, postedAt: 1, 'event.tags': 1 } })
+            .toArray()
+    } catch (error: any) {
+        logger.error(`Failed to get all short events: ${error.message}`)
+        return []
+    }
+}
+
 export const eventsService = {
     init,
     getEventsByWebsiteAndId,
@@ -605,5 +617,6 @@ export const eventsService = {
     getCountEventsByStatus,
     countAllEventsByStatuses,
     getCountOfEventsWithEmptyTags,
-    processBuildStatusEvents
+    processBuildStatusEvents,
+    getAllShortEvents
 }

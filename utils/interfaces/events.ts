@@ -35,6 +35,13 @@ export interface IMappedEventRecord {
     rating: number
 }
 
+export interface IMappedShortEventRecord {
+    event: Pick<IMappedEvent, 'tags'>
+    postedAt?: number
+    error?: string
+    status: EVENT_STATUS
+}
+
 export interface IMappedEvent {
     websiteBaseUrl: WEBSITES
     sourceEventId: string

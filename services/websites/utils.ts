@@ -15,6 +15,7 @@ import {
     IS_MOCK,
     SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
+    SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS,
     SPORT_USA_BASEBALL_TEAM_NAMES,
     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
     WEBSITES,
@@ -1089,15 +1090,16 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             return { _id: id, event, status: EVENT_STATUS.PROCESSING }
         }
 
-        // TODO: Uncomment when need to apply READY status for events that passed all checks. Currently all events are sent for validation
-        // return { status: EVENT_STATUS.READY }
-
-        return {
-            _id: id,
-            event,
-            status: EVENT_STATUS.VALIDATION,
-            validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
+        if (SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS) {
+            return {
+                _id: id,
+                event,
+                status: EVENT_STATUS.VALIDATION,
+                validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
+            }
         }
+
+        return { _id: id, event, status: EVENT_STATUS.READY }
     })
 }
 

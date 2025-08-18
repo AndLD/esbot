@@ -209,25 +209,57 @@ async function _setupBot(botId: string) {
         } else if (message.startsWith('get_status')) {
             const websites = jsonService.getData().websites
 
-            const [
-                postedEventsCount,
-                notPostedEventsCount,
-                eventsWithErrorCount,
-                eventsCountByStatuses,
-                eventsWithEmptyTagsCount
-            ] = await Promise.all([
-                eventsService.getCountOfEventsByPostedAtExist(true),
-                eventsService.getCountOfEventsByPostedAtExist(false),
-                eventsService.getCountOfErroredEvents(),
-                eventsService.countAllEventsByStatuses([
-                    EVENT_STATUS.READY,
-                    EVENT_STATUS.BUILD,
-                    EVENT_STATUS.PROCESSING,
-                    EVENT_STATUS.VALIDATION,
-                    EVENT_STATUS.ERROR
-                ]),
-                eventsService.getCountOfEventsWithEmptyTags()
-            ])
+            const shortEvents = await eventsService.getAllShortEvents()
+
+            const counters = {
+                postedEventsCount: 0,
+                notPostedEventsCount: 0,
+                eventsWithErrorCount: 0,
+                eventsCountByStatuses: {
+                    [EVENT_STATUS.READY]: 0,
+                    [EVENT_STATUS.BUILD]: 0,
+                    [EVENT_STATUS.PROCESSING]: 0,
+                    [EVENT_STATUS.VALIDATION]: 0,
+                    [EVENT_STATUS.ERROR]: 0
+                } as Record<EVENT_STATUS, number>,
+                eventsWithEmptyTagsCount: 0
+            }
+
+            for (const shortEvent of shortEvents) {
+                // getCountOfEventsByPostedAtExist(true) and getCountOfEventsByPostedAtExist(false)
+                if (
+                    (shortEvent.status === EVENT_STATUS.READY ||
+                        shortEvent.status === EVENT_STATUS.VALIDATION) &&
+                    shortEvent.postedAt
+                ) {
+                    counters.postedEventsCount++
+                } else if (
+                    (shortEvent.status === EVENT_STATUS.READY ||
+                        shortEvent.status === EVENT_STATUS.VALIDATION) &&
+                    !shortEvent.error
+                ) {
+                    counters.notPostedEventsCount++
+                }
+
+                // getCountOfErroredEvents
+                if (!shortEvent.postedAt && shortEvent.error) {
+                    counters.eventsWithErrorCount++
+                }
+
+                // getCountOfEventsWithEmptyTags
+                if (shortEvent.status in counters.eventsCountByStatuses) {
+                    counters.eventsCountByStatuses[shortEvent.status]++
+                }
+
+                // getCountOfEventsWithEmptyTags
+                if (
+                    shortEvent.status === EVENT_STATUS.VALIDATION &&
+                    ((shortEvent.event.tags && shortEvent.event.tags.length === 0) ||
+                        shortEvent.event.tags === null)
+                ) {
+                    counters.eventsWithEmptyTagsCount++
+                }
+            }
 
             let message = `Env: ${environment}.\n`
             message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
@@ -262,17 +294,17 @@ async function _setupBot(botId: string) {
                 }`
             }
 
-            message += `\n\nPosted events: ${postedEventsCount}`
+            message += `\n\nPosted events: ${counters.postedEventsCount}`
             message += `
-Not posted events: ${notPostedEventsCount}`
+Not posted events: ${counters.notPostedEventsCount}`
             message += `
-Events with empty tags: ${eventsWithEmptyTagsCount}`
+Events with empty tags: ${counters.eventsWithEmptyTagsCount}`
             message += `
-Events with error (with / without ERROR status): ${eventsWithErrorCount}`
+Events with error (with / without ERROR status): ${counters.eventsWithErrorCount}`
 
             message += `\n\nEvents by statuses:`
-            Object.keys(eventsCountByStatuses).length
-                ? Object.entries(eventsCountByStatuses).forEach((entry) => {
+            Object.keys(counters.eventsCountByStatuses).length
+                ? Object.entries(counters.eventsCountByStatuses).forEach((entry) => {
                       message += `\n${entry[0]}: ${entry[1]}`
                   })
                 : '\n-'
