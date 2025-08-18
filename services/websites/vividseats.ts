@@ -161,7 +161,8 @@ export async function parseVIVIDSEATS(callback?: (messages: ITelegramMessage[]) 
     const context = websiteServiceUtils.getInitialQueryContext(WEBSITE_LABEL, {
         FIRST_PAGE_NUMBER: 1,
         MAX_PAGING_DEPTH: 1000,
-        defaultCurrency: 'USD'
+        defaultCurrency: 'USD',
+        delayRange: [5_000, 10_000]
     })
 
     // Define params
@@ -244,7 +245,7 @@ export async function parseVIVIDSEATS(callback?: (messages: ITelegramMessage[]) 
                         event.imageUrl = imageUrl
                     },
                     context,
-                    { delayRange: [1000, 2000] }
+                    { delayRange: [5_000, 10_000] }
                 )
         ],
         context,
