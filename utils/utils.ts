@@ -89,6 +89,10 @@ export const Utils = {
         return deburr(str)
     },
     escapeTitle(str: string, format: MESSAGE_FORMAT) {
+        if (!str) {
+            return 'MISSING TITLE'
+        }
+
         return Utils.escapeDots(Utils.escapeText(str).replace(/([()[]])/g, '\\$1'), format)
     },
     escapeText(str: string) {

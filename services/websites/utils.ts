@@ -149,7 +149,7 @@ async function validateEvents<T>(
                 return eventDate >= now
             },
             (event: T) => {
-                const title = mappings.getEventTitle(event).toLowerCase()
+                const title = (mappings.getEventTitle(event) || '').toLowerCase()
 
                 for (const keyword of BLACKLIST_KEYWORDS) {
                     if (title.includes(keyword)) {
@@ -1136,6 +1136,15 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 event,
                 status: EVENT_STATUS.VALIDATION,
                 validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
+            }
+        }
+
+        if (!event.title || event.title === VALIDATION_REASON.MISSING_TITLE) {
+            return {
+                _id: id,
+                event,
+                status: EVENT_STATUS.VALIDATION,
+                validationReasons: [VALIDATION_REASON.MISSING_TITLE]
             }
         }
 
