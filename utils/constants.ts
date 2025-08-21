@@ -120,7 +120,8 @@ export const WEBSITES_API: Record<WEBSITES, WebsiteApiDetails> = {
         dateType: DATE_TYPE.LISTING_DATE,
         // Max is 100
         pageSize: 100,
-        defaultMaxEventsPerSession: 0
+        defaultMaxEventsPerSession: 0,
+        proxyUrl
     },
     [WEBSITES.VIVIDSEATS]: {
         apiBaseUrl: WEBSITES.VIVIDSEATS,

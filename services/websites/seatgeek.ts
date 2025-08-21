@@ -5,6 +5,7 @@ import { Utils } from '../../utils/utils'
 import { websiteServiceUtils } from './utils'
 import { IApiResponse, IEvent } from '../../utils/interfaces/websites/seatgeek'
 import { IMappedEvent } from '../../utils/interfaces/events'
+import { proxyService } from '../proxy'
 
 function getEventStartDate(event: IEvent) {
     return event.datetime_utc
@@ -143,13 +144,31 @@ export async function parseSEATGEEK(callback?: (messages: ITelegramMessage[]) =>
         Cookie: context.websiteDetails.cookies
     }
 
-    const client = axios.create({
-        baseURL: apiBaseUrl,
-        responseType: 'json'
-    })
+    const client = context.proxyUrl
+        ? axios.create({
+              baseURL: apiBaseUrl,
+              responseType: 'json'
+          })
+        : null
+    const proxyClient = context.proxyUrl
+        ? proxyService.getProxyClient(context.proxyUrl, {
+              'x-http-request-url': `${apiBaseUrl}/api/events`
+          })
+        : null
 
     await websiteServiceUtils.parseWebsite<IApiResponse, IEvent>({
-        query: () => client.get('/api/events', { params: getParams(), headers }),
+        query: async () => {
+            if (proxyClient) {
+                return await proxyClient({
+                    url: '/api',
+                    method: 'GET',
+                    params: getParams(),
+                    headers: { ...headers }
+                })
+            } else {
+                return await client!.get('/api/events', { params: getParams(), headers })
+            }
+        },
         mappings: {
             getRawEvents: (apiResponse) => apiResponse?.events,
             getEventId: (event) => event.id.toString(),

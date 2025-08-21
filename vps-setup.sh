@@ -33,6 +33,11 @@ wget https://dl.google.com/linux/direct/chrome-remote-desktop_current_amd64.deb
 sudo apt install ./chrome-remote-desktop_current_amd64.deb -y
 # Add new user for setting up Google Remote Desktop
 sudo adduser --disabled-password --gecos "" user1 && echo "user1:***" | sudo chpasswd && sudo usermod -aG sudo user1
+# ---
+# To change password:
+# sudo passwd user1
+# ---
+
 # sudo su user1
 # Run if no Xfce available during GRD connect:
 # echo "exec startxfce4" > /home/user1/.chrome-remote-desktop-session
