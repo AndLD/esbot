@@ -14,6 +14,7 @@ import { parseSTUBHUB } from './stubhub'
 import { parseLIVENATION } from './livenation'
 import { parseSEATGEEK } from './seatgeek'
 import { parseVIVIDSEATS } from './vividseats'
+import { parsingSessionsService } from '../parsingSessions'
 
 const logger = getLogger('services/websites/index')
 
@@ -76,10 +77,17 @@ async function parseWebsite(baseUrl: WEBSITES, callback?: (messages: ITelegramMe
 
         jsonService.setWebsiteEnabled(baseUrl, true)
     } catch (error) {
-        logger.error(
-            `Parsing ${Utils.getEnumKeyByValue(WEBSITES, baseUrl)}. Parsing session failed unexpectedly. ${
-                !(error as any).toString().startsWith('Error: ') ? 'Error: ' : ''
-            }${error}`
+        const errorMessage = `Parsing ${Utils.getEnumKeyByValue(WEBSITES, baseUrl)}. Parsing session failed unexpectedly. ${
+            !(error as any).toString().startsWith('Error: ') ? 'Error: ' : ''
+        }${error}`
+
+        logger.error(errorMessage)
+
+        await parsingSessionsService.updateLatestParsingSessionByWebsite(
+            baseUrl,
+            new Date().toISOString(),
+            'ERROR',
+            { errorMessage }
         )
     }
 }

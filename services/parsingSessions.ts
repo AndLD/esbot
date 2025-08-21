@@ -58,7 +58,33 @@ const updateParsingSessionById = async (
     }
 }
 
+const updateLatestParsingSessionByWebsite = async (
+    websiteBaseUrl: WEBSITES,
+    endDate: string,
+    status: ParsingSessionStatus,
+    options?: {
+        report?: string
+        eventsParsedCount?: number
+        errorMessage?: string
+    }
+) => {
+    try {
+        const session = await db
+            .collection(COLLECTION.PARSING_SESSIONS)
+            .findOne({ websiteBaseUrl }, { sort: { createdAt: -1 }, projection: { _id: 1 } })
+
+        if (session) {
+            await updateParsingSessionById(session._id.toString(), endDate, status, options)
+        } else {
+            logger.warn('updateLatestParsingSessionByWebsite: No session found to update')
+        }
+    } catch (e) {
+        logger.error(`Error updating latest parsing session for website ${websiteBaseUrl}:`, e)
+    }
+}
+
 export const parsingSessionsService = {
     addParsingSession,
-    updateParsingSessionById
+    updateParsingSessionById,
+    updateLatestParsingSessionByWebsite
 }
