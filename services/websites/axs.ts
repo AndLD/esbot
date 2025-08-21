@@ -1,6 +1,6 @@
 import axios, { AxiosError, AxiosResponse } from 'axios'
 import https from 'https'
-import { cert, COUNTRIES_BY_CODES, WEBSITES, WEBSITES_API } from '../../utils/constants'
+import { cert, WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import { puppeteerService } from '../puppeteer'
@@ -8,6 +8,7 @@ import { IEvent, IApiResponse, IPerformer } from '../../utils/interfaces/website
 import { IMappedEvent } from '../../utils/interfaces/events'
 import { websiteServiceUtils } from './utils'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
+import { proxyService } from '../proxy'
 
 function mapEvent(event: IEvent): IMappedEvent {
     const categories = [
@@ -181,17 +182,9 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
         ? null
         : await puppeteerService.getPage(WEBSITE_URL, { userAgent: headers['user-agent'] })
     const proxyClient = context.proxyUrl
-        ? axios.create({
-              baseURL: context.proxyUrl,
-              responseType: 'json',
-              headers: {
-                  'x-http-request-url': `${apiBaseUrl}/v2/Discovery`,
-                  'x-website-url': WEBSITE_URL
-              },
-              timeout: 120_000,
-              httpsAgent: new https.Agent({
-                  ca: cert!
-              })
+        ? proxyService.getProxyClient(context.proxyUrl, {
+              'x-http-request-url': `${apiBaseUrl}/v2/Discovery`,
+              'x-website-url': WEBSITE_URL
           })
         : null
 
