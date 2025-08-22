@@ -75,8 +75,8 @@ export async function parseSEATGEEK(callback?: (messages: ITelegramMessage[]) =>
     const context = websiteServiceUtils.getInitialQueryContext(WEBSITE_LABEL, {
         FIRST_PAGE_NUMBER: 1,
         defaultCurrency: 'USD',
-        delayRange: [120_000, 180_000],
-        error403DelayRange: [2 * 60 * 60 * 1000, 2.5 * 60 * 60 * 1000] // 2-2.5h
+        delayRange: [30 * 60_000, 90 * 60_000],
+        error403DelayRange: [5 * 60 * 60 * 1000, 8 * 60 * 60 * 1000] // 5-8h
     })
 
     if (

@@ -1055,10 +1055,10 @@ function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
             )
 
         if ((!hasSportTag || !hasBaseballTag) && !hasAnotherGameTag) {
-            const title = event.title.toLowerCase()
+            const title = (event.title || '').toLowerCase()
             const lineup = event.lineup
             const lineupString = Array.isArray(lineup)
-                ? lineup.map((item) => item.name.toLowerCase()).join(' ')
+                ? lineup.map((item) => (item.name || '').toLowerCase()).join(' ')
                 : typeof lineup === 'string'
                   ? lineup.toLowerCase()
                   : ''
