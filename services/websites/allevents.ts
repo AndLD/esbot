@@ -149,7 +149,7 @@ async function parseAdditionalInfoForEvent(
             logger: context.logger,
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
-            errorMatches: ['ProtocolError'],
+            errorMatches: ['ProtocolError', 'protocolTimeout'],
             lastAttemptCb: () => ({ cost: null, tags: null, lineup: null })
         }
     )
