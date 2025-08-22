@@ -427,7 +427,7 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
             ? await websiteServiceUtils.validateEvents(
                   rawEvents,
                   {
-                      getEventTitle: (event) => event.name,
+                      getEventTitle: (event) => event.name || '',
                       getEventUrl: (event) => event.url || null,
                       getVenueCityName: (event) =>
                           (event._embedded.venues?.length && event._embedded.venues[0].city.name) ||
