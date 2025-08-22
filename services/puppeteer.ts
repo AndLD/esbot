@@ -120,7 +120,11 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
             }
         }
 
-        if (attempt < 3 && error.toString().includes('ProtocolError')) {
+        if (
+            attempt < 3 &&
+            (error.toString().includes('ProtocolError') ||
+                error.toString().includes('protocolTimeout'))
+        ) {
             logger.error(
                 `Puppeteer failed to create a new page due to ProtocolError. Retrying, attempt ${
                     attempt + 1
