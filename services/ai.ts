@@ -48,12 +48,15 @@ async function init() {
 
 function startQueue() {
     queueTimeout = setInterval(aiService.processQueue, 2 * 60_000)
+    logger.info('AI processing queue started.')
 }
 
 function stopQueue() {
     if (queueTimeout) {
         clearInterval(queueTimeout)
         queueTimeout = null
+
+        logger.warn('AI processing queue stopped.')
     }
 }
 
@@ -90,8 +93,20 @@ async function processQueue(force = false) {
         }
 
         const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
+
+        let aiTagsByIds: Record<string, string[]> = {}
         // AI tags response
-        const aiTagsByIds = await _generateTags(queueRecords)
+        try {
+            aiTagsByIds = await _generateTags(queueRecords)
+        } catch (error) {
+            logger.error(error)
+            if ((error as any).toString().includes('429 You exceeded your current quota')) {
+                generateTagsQueue.unshift(...queueRecords)
+                aiService.stopQueue()
+            }
+            return
+        }
+
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
         const processedTagsByIds = queueRecords.reduce(
