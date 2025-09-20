@@ -10,6 +10,12 @@ export enum EVENT_STATUS {
     VALIDATION = 'VALIDATION'
 }
 
+export enum EVENT_DUPLICATION_STATUS {
+    CS_DUPLICATION_CHECKING = 'CS_DUPLICATION_CHECKING',
+    CS_DUPLICATION = 'CS_DUPLICATION',
+    READY = 'READY' // ready to post, no duplication found
+}
+
 export enum VALIDATION_REASON {
     NOT_ENOUGH_TAGS = 'Not enough tags',
     POSTING_EVENTS_FOR_VALIDATION_ERROR = 'Posting events for validation failed',
@@ -32,6 +38,7 @@ export interface IMappedEventRecord {
     postedAt?: number
     error?: string
     status: EVENT_STATUS
+    duplicationStatus: EVENT_DUPLICATION_STATUS
     validationReasons?: VALIDATION_REASON[]
     rating: number
 }

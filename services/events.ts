@@ -1,6 +1,7 @@
 import { ObjectId, UpdateFilter } from 'mongodb'
 import { COLLECTION, DEFAULT_RATING, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
     IMappedEvent,
     IMappedEventRecord,
@@ -115,7 +116,8 @@ async function addEventsBatch(eventRecordBodies: IMappedEventRecordBody[]) {
             eventRecordBodies.map((eventRecordBody) => ({
                 ...eventRecordBody,
                 createdAt: Date.now(),
-                rating: DEFAULT_RATING
+                rating: DEFAULT_RATING,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
             }))
         )
     } catch (error: any) {
@@ -291,6 +293,17 @@ async function getEventsByStatus(status: EVENT_STATUS) {
         return events
     } catch (error: any) {
         logger.error(`Failed to get events by status: ${error.message}`)
+        return []
+    }
+}
+
+async function getEventsByDuplicationStatus(duplicationStatus: EVENT_DUPLICATION_STATUS) {
+    try {
+        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            duplicationStatus
+        })
+    } catch (error: any) {
+        logger.error(`Failed to get events by duplication status: ${error.message}`)
         return []
     }
 }
@@ -549,6 +562,43 @@ async function getCountEventsByStatus(status: EVENT_STATUS) {
     }
 }
 
+async function getDuplicateCandidates(title: string, startDate: string) {
+    try {
+        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            'event.title': title,
+            'event.startDate': startDate,
+            duplicationStatus: { $ne: EVENT_DUPLICATION_STATUS.CS_DUPLICATION }
+        })
+    } catch (error: any) {
+        logger.error(`Failed to get duplicate candidates: ${error.message}`)
+        return []
+    }
+}
+
+async function bulkUpdateDuplicationStatus(
+    updates: { eventId: string; status: EVENT_DUPLICATION_STATUS }[]
+) {
+    try {
+        const bulkOps = updates.map(({ eventId, status }) => ({
+            updateOne: {
+                filter: { _id: new ObjectId(eventId) },
+                update: { $set: { duplicationStatus: status } }
+            }
+        }))
+
+        if (!bulkOps.length) {
+            return 0
+        }
+
+        const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, bulkOps)
+
+        logger.info(`Updated duplicationStatus for ${result.modifiedCount} events.`)
+        return result.modifiedCount
+    } catch (error: any) {
+        throw new Error(`Failed to bulk update duplication status: ${error.message}`)
+    }
+}
+
 async function countAllEventsByStatuses(
     statuses?: EVENT_STATUS[]
 ): Promise<Record<EVENT_STATUS, number>> {
@@ -619,6 +669,7 @@ export const eventsService = {
     getCountOfErroredEvents,
     getNotPostedEvents,
     getEventsByStatus,
+    getEventsByDuplicationStatus,
     setEventError,
     getCountEventsByFilters,
     deleteSpamEventsByUrl,
@@ -628,6 +679,8 @@ export const eventsService = {
     setEventsTagsBulk,
     setEventsStatusBulk,
     getCountEventsByStatus,
+    getDuplicateCandidates,
+    bulkUpdateDuplicationStatus,
     countAllEventsByStatuses,
     getCountOfEventsWithEmptyTags,
     processBuildStatusEvents,
