@@ -100,10 +100,7 @@ async function _checkCrossSiteDuplications() {
                 logger.info(`Processing chunk ${chunkIndex}/${chunks.length}...`)
 
                 const candidates = await eventsService.getDuplicateCandidatesForGroups(chunk)
-                const candidatesByGroup = Utils.groupBy(
-                    candidates,
-                    (c) => `${c.event.title}|${c.event.startDate}`
-                )
+                const candidatesByGroup = Utils.groupBy(candidates, (c) => `${c.event.title.toLowerCase()}|${c.event.startDate}`)
 
                 const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] =
                     []
@@ -114,37 +111,42 @@ async function _checkCrossSiteDuplications() {
 
                     group.forEach((event) => processedIds.add(event._id.toString()))
 
-                    group.sort((a, b) => {
-                        const indexA = WEBSITES_ORIGINALITY_ORDER.indexOf(a.event.websiteBaseUrl)
-                        const indexB = WEBSITES_ORIGINALITY_ORDER.indexOf(b.event.websiteBaseUrl)
-                        return indexA - indexB
-                    })
+                    const existingOriginal = group.find(
+                        (c) => c.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
+                    )
 
-                    const originalEvent = group[0]
-                    const duplicateEvents = group.slice(1)
-
-                    if (
-                        originalEvent.duplicationStatus ===
-                        EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                    ) {
-                        updates.push({
-                            eventId: originalEvent._id.toString(),
-                            duplicationStatus: EVENT_DUPLICATION_STATUS.READY
-                        })
-                        if (originalEvent.status === EVENT_STATUS.PROCESSING) {
-                            eventsForAIQueue.push(originalEvent)
+                    if (existingOriginal) {
+                        // If an original already exists, all other checking events are duplicates.
+                        for (const event of group) {
+                            if (event.duplicationStatus === EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING) {
+                                updates.push({
+                                    eventId: event._id.toString(),
+                                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION,
+                                })
+                            }
                         }
-                    }
+                    } else {
+                        // No existing original, so sort to find a new one.
+                        group.sort((a, b) => {
+                            const indexA = WEBSITES_ORIGINALITY_ORDER.indexOf(a.event.websiteBaseUrl)
+                            const indexB = WEBSITES_ORIGINALITY_ORDER.indexOf(b.event.websiteBaseUrl)
+                            return indexA - indexB
+                        })
 
-                    for (const event of duplicateEvents) {
-                        if (
-                            event.duplicationStatus ===
-                            EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                        ) {
-                            updates.push({
-                                eventId: event._id.toString(),
-                                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
-                            })
+                        const originalEvent = group[0]
+                        const duplicateEvents = group.slice(1)
+
+                        if (originalEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING) {
+                            updates.push({ eventId: originalEvent._id.toString(), duplicationStatus: EVENT_DUPLICATION_STATUS.READY })
+                            if (originalEvent.status === EVENT_STATUS.PROCESSING) {
+                                eventsForAIQueue.push(originalEvent)
+                            }
+                        }
+
+                        for (const event of duplicateEvents) {
+                            if (event.duplicationStatus === EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING) {
+                                updates.push({ eventId: event._id.toString(), duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION })
+                            }
                         }
                     }
                 }

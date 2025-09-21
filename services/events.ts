@@ -581,7 +581,9 @@ async function getIdsForCSCheck(): Promise<ObjectId[]> {
             .collection<IMappedEventRecord>(COLLECTION.EVENTS)
             .find(
                 {
-                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                    'event.title': { $nin: [null, ''] },
+                    'event.startDate': { $nin: [null, ''] }
                 },
                 {
                     projection: { _id: 1 }
@@ -607,7 +609,7 @@ async function getCSDuplicateGroups(idsToProcess: ObjectId[]): Promise<ICSDuplic
                 },
                 {
                     $group: {
-                        _id: { title: '$event.title', startDate: '$event.startDate' },
+                        _id: { title: { $toLower: '$event.title' }, startDate: '$event.startDate' },
                         events: {
                             $push: {
                                 _id: '$_id',
@@ -643,7 +645,9 @@ async function getDuplicateCandidates(title: string, startDate: string) {
     }
 }
 
-async function getDuplicateCandidatesForGroups(groups: { _id: { title: string; startDate: string } }[]) {
+async function getDuplicateCandidatesForGroups(
+    groups: { _id: { title: string; startDate: string } }[]
+) {
     try {
         const orQuery = groups.map((group) => ({
             'event.title': group._id.title,
