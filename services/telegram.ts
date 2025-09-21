@@ -583,6 +583,9 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
         } else if (message === 'stop_cs_duplication_check') {
             deduplicationService.stop()
             await ctx.reply('CS duplication check stopped')
+        } else if (message === 'run_cs_duplication_check') {
+            ctx.reply('Manual CS duplication check initiated...')
+            deduplicationService.runManualCheck()
         }
     })
 

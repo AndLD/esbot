@@ -7,6 +7,7 @@ import {
     IMappedEventRecord,
     IMappedEventRecordBody,
     IMappedShortEventRecord,
+    ICSDuplicateGroup,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
@@ -574,6 +575,61 @@ async function getCountEventsByStatus(status: EVENT_STATUS) {
     }
 }
 
+async function getIdsForCSCheck(): Promise<ObjectId[]> {
+    try {
+        const events = await db
+            .collection<IMappedEventRecord>(COLLECTION.EVENTS)
+            .find(
+                {
+                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+                },
+                {
+                    projection: { _id: 1 }
+                }
+            )
+            .toArray()
+        return events.map((event) => event._id)
+    } catch (error: any) {
+        logger.error(`Failed to get IDs for CS check: ${error.message}`)
+        return []
+    }
+}
+
+async function getCSDuplicateGroups(idsToProcess: ObjectId[]): Promise<ICSDuplicateGroup[]> {
+    try {
+        return await db
+            .collection<IMappedEventRecord>(COLLECTION.EVENTS)
+            .aggregate<ICSDuplicateGroup>([
+                {
+                    $match: {
+                        _id: { $in: idsToProcess }
+                    }
+                },
+                {
+                    $group: {
+                        _id: { title: '$event.title', startDate: '$event.startDate' },
+                        events: {
+                            $push: {
+                                _id: '$_id',
+                                websiteBaseUrl: '$event.websiteBaseUrl'
+                            }
+                        },
+                        count: { $sum: 1 }
+                    }
+                },
+                {
+                    $match: {
+                        count: { $gt: 1 }
+                    }
+                }
+            ])
+            .toArray()
+    } catch (error: any) {
+        logger.error(`Failed to get CS duplicate groups: ${error.message}`)
+        return []
+    }
+}
+
 async function getDuplicateCandidates(title: string, startDate: string) {
     try {
         return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
@@ -583,6 +639,23 @@ async function getDuplicateCandidates(title: string, startDate: string) {
         })
     } catch (error: any) {
         logger.error(`Failed to get duplicate candidates: ${error.message}`)
+        return []
+    }
+}
+
+async function getDuplicateCandidatesForGroups(groups: { _id: { title: string; startDate: string } }[]) {
+    try {
+        const orQuery = groups.map((group) => ({
+            'event.title': group._id.title,
+            'event.startDate': group._id.startDate
+        }))
+
+        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+            $or: orQuery,
+            duplicationStatus: { $ne: EVENT_DUPLICATION_STATUS.CS_DUPLICATION }
+        })
+    } catch (error: any) {
+        logger.error(`Failed to get duplicate candidates for groups: ${error.message}`)
         return []
     }
 }
@@ -693,7 +766,10 @@ export const eventsService = {
     setEventsStatusBulk,
     getCountEventsByStatus,
     getDuplicateCandidates,
+    getDuplicateCandidatesForGroups,
     bulkUpdateDuplicationStatus,
+    getIdsForCSCheck,
+    getCSDuplicateGroups,
     countAllEventsByStatuses,
     getCountOfEventsWithEmptyTags,
     processBuildStatusEvents,

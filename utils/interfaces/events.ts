@@ -109,3 +109,15 @@ export interface IMappedArtist {
     urlSafeName: string | null
     categories?: string[]
 }
+
+export interface ICSDuplicateGroup {
+    _id: {
+        title: string
+        startDate: string
+    }
+    events: {
+        _id: ObjectId
+        websiteBaseUrl: WEBSITES
+    }[]
+    count: number
+}

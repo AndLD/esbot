@@ -10,7 +10,6 @@ import { puppeteerService } from './services/puppeteer'
 import { statService } from './services/stat'
 import { aiService } from './services/ai'
 import { eventsService } from './services/events'
-import { deduplicationService } from './services/deduplication'
 import packageJson from './package.json'
 
 const logger = getLogger('index')
@@ -29,7 +28,6 @@ async function setupApp() {
     await puppeteerService.init()
     statService.init()
     eventsService.init()
-    deduplicationService.init()
 }
 
 setupApp()

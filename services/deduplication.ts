@@ -3,6 +3,7 @@ import { eventsService } from './events'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
+    ICSDuplicateGroup,
     IMappedEventRecord
 } from '../utils/interfaces/events'
 import { WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
@@ -13,10 +14,19 @@ const logger = getLogger('services/deduplication')
 
 let duplicationCheckInterval: NodeJS.Timeout | null = null
 let isChecking = false
+let isSchedulerEnabled = false
+let shouldCancelTask = false
 
-const BULK_SIZE = 100
+const GROUPS_CHUNK_SIZE = 100
 
 function init() {
+    if (isSchedulerEnabled) {
+        logger.warn('CS duplication check scheduler is already enabled.')
+        return
+    }
+    logger.info('Enabling CS duplication check scheduler.')
+    isSchedulerEnabled = true
+    shouldCancelTask = false
     _startCrossSiteDuplicationProcessing()
 }
 
@@ -27,14 +37,29 @@ function _startCrossSiteDuplicationProcessing() {
 
 function _stopCrossSiteDuplicationProcessing() {
     if (duplicationCheckInterval) {
-        logger.info('Stopping cross-site duplication check interval.')
         clearInterval(duplicationCheckInterval)
         duplicationCheckInterval = null
     }
 }
 
 function stop() {
+    if (!isSchedulerEnabled && !isChecking) {
+        logger.warn('CS duplication check service is already disabled.')
+        return
+    }
+    logger.info('Disabling CS duplication check service.')
+    isSchedulerEnabled = false
+    shouldCancelTask = true
     _stopCrossSiteDuplicationProcessing()
+}
+
+async function runManualCheck() {
+    if (isChecking) {
+        logger.warn('A duplication check is already in progress. Cannot start a manual run.')
+        return
+    }
+    shouldCancelTask = false // Reset cancellation flag before a manual run
+    await _checkCrossSiteDuplications()
 }
 
 async function _checkCrossSiteDuplications() {
@@ -47,116 +72,107 @@ async function _checkCrossSiteDuplications() {
     logger.info('Starting cross-site duplication check...')
 
     try {
-        const eventsToCheck = await eventsService.getEventsByDuplicationStatus(
-            EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-        )
+        const idsToProcess = await eventsService.getIdsForCSCheck()
 
-        if (!eventsToCheck.length) {
+        if (!idsToProcess.length) {
             logger.info('No events to check for cross-site duplication.')
             return
         }
 
-        logger.info(`Found ${eventsToCheck.length} events to check.`)
+        const duplicateGroups: ICSDuplicateGroup[] =
+            await eventsService.getCSDuplicateGroups(idsToProcess)
+        const processedIds = new Set<string>()
 
-        const eventsByTitleAndDate = Utils.groupBy(
-            eventsToCheck,
-            (event) => `${event.event.title}|${event.event.startDate}`
-        )
+        if (duplicateGroups.length > 0) {
+            const chunks: ICSDuplicateGroup[][] = Utils.chunkArray(
+                duplicateGroups,
+                GROUPS_CHUNK_SIZE
+            )
+            logger.info(`Splitting ${duplicateGroups.length} groups into ${chunks.length} chunks.`)
 
-        const groupsToProcess = Object.values(eventsByTitleAndDate)
-        const chunks = Utils.chunkArray(groupsToProcess, 100)
-        logger.info(`Splitting into ${chunks.length} chunks of groups.`)
+            for (const chunk of chunks) {
+                if (shouldCancelTask) {
+                    logger.warn('Stop signal received, aborting duplication check.')
+                    break
+                }
 
-        for (const chunk of chunks) {
-            const chunkIndex = chunks.indexOf(chunk) + 1
-            logger.info(`Processing chunk ${chunkIndex}/${chunks.length}...`)
+                const chunkIndex = chunks.indexOf(chunk) + 1
+                logger.info(`Processing chunk ${chunkIndex}/${chunks.length}...`)
 
-            const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] = []
-            const eventsForAIQueue: IMappedEventRecord[] = []
-
-            for (const group of chunk) {
-                if (!group || group.length === 0) continue
-
-                const { title, startDate } = group[0].event
-
-                const duplicateCandidates = await eventsService.getDuplicateCandidates(
-                    title,
-                    startDate
+                const candidates = await eventsService.getDuplicateCandidatesForGroups(chunk)
+                const candidatesByGroup = Utils.groupBy(
+                    candidates,
+                    (c) => `${c.event.title}|${c.event.startDate}`
                 )
 
-                if (duplicateCandidates.length <= 1) {
-                    // Not a duplicate, mark as ready
-                    for (const event of duplicateCandidates) {
+                const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] =
+                    []
+                const eventsForAIQueue: IMappedEventRecord[] = []
+
+                for (const group of Object.values(candidatesByGroup)) {
+                    if (group.length <= 1) continue
+
+                    group.forEach((event) => processedIds.add(event._id.toString()))
+
+                    group.sort((a, b) => {
+                        const indexA = WEBSITES_ORIGINALITY_ORDER.indexOf(a.event.websiteBaseUrl)
+                        const indexB = WEBSITES_ORIGINALITY_ORDER.indexOf(b.event.websiteBaseUrl)
+                        return indexA - indexB
+                    })
+
+                    const originalEvent = group[0]
+                    const duplicateEvents = group.slice(1)
+
+                    if (
+                        originalEvent.duplicationStatus ===
+                        EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+                    ) {
+                        updates.push({
+                            eventId: originalEvent._id.toString(),
+                            duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+                        })
+                        if (originalEvent.status === EVENT_STATUS.PROCESSING) {
+                            eventsForAIQueue.push(originalEvent)
+                        }
+                    }
+
+                    for (const event of duplicateEvents) {
                         if (
                             event.duplicationStatus ===
                             EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
                         ) {
                             updates.push({
                                 eventId: event._id.toString(),
-                                duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+                                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
                             })
-                            if (event.status === EVENT_STATUS.PROCESSING) {
-                                eventsForAIQueue.push(event)
-                            }
                         }
                     }
-                    continue
                 }
 
-                duplicateCandidates.sort((a, b) => {
-                    const indexA = WEBSITES_ORIGINALITY_ORDER.indexOf(a.event.websiteBaseUrl)
-                    const indexB = WEBSITES_ORIGINALITY_ORDER.indexOf(b.event.websiteBaseUrl)
-                    return indexA - indexB
-                })
-
-                const originalEvent = duplicateCandidates[0]
-                const duplicateEvents = duplicateCandidates.slice(1)
-
-                if (
-                    originalEvent.duplicationStatus ===
-                    EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                ) {
-                    updates.push({
-                        eventId: originalEvent._id.toString(),
-                        duplicationStatus: EVENT_DUPLICATION_STATUS.READY
-                    })
-                    if (originalEvent.status === EVENT_STATUS.PROCESSING) {
-                        eventsForAIQueue.push(originalEvent)
-                    }
+                if (eventsForAIQueue.length > 0) {
+                    aiService.addEventsToGenerateTagsQueue(eventsForAIQueue)
+                }
+                if (updates.length > 0) {
+                    await eventsService.bulkUpdateDuplicationStatus(updates)
                 }
 
-                for (const event of duplicateEvents) {
-                    updates.push({
-                        eventId: event._id.toString(),
-                        duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
-                    })
+                if (chunkIndex < chunks.length) {
+                    await Utils.sleep(5000)
                 }
             }
+        }
 
-            if (eventsForAIQueue.length > 0) {
-                logger.info(
-                    `Adding ${eventsForAIQueue.length} events to the AI generate tags queue for chunk ${chunkIndex}.`
-                )
-                aiService.addEventsToGenerateTagsQueue(eventsForAIQueue)
-            }
-
-            if (updates.length > 0) {
-                logger.info(
-                    `Found ${updates.length} status updates for cross-site duplication for chunk ${chunkIndex}.`
-                )
-                await eventsService.bulkUpdateDuplicationStatus(updates)
-            } else {
-                logger.info(`No cross-site duplications found for chunk ${chunkIndex}.`)
-            }
-
-            if (chunkIndex < chunks.length) {
-                logger.info('Waiting 5 seconds before processing next chunk...')
-                await Utils.sleep(5000)
-
-                if (!isActive()) {
-                    logger.warn('CS duplication check was deactivated. Stopping processing.')
-                    break
-                }
+        if (!shouldCancelTask) {
+            const nonDuplicateIds = idsToProcess
+                .map((id) => id.toString())
+                .filter((id) => !processedIds.has(id))
+            if (nonDuplicateIds.length > 0) {
+                logger.info(`Marking ${nonDuplicateIds.length} non-duplicate events as READY.`)
+                const nonDuplicateUpdates = nonDuplicateIds.map((id) => ({
+                    eventId: id,
+                    duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+                }))
+                await eventsService.bulkUpdateDuplicationStatus(nonDuplicateUpdates)
             }
         }
 
@@ -167,11 +183,12 @@ async function _checkCrossSiteDuplications() {
 }
 
 function isActive() {
-    return duplicationCheckInterval !== null
+    return isSchedulerEnabled
 }
 
 export const deduplicationService = {
     init,
     isActive,
-    stop
+    stop,
+    runManualCheck
 }
