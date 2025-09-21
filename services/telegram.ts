@@ -586,6 +586,9 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
         } else if (message === 'run_cs_duplication_check') {
             ctx.reply('Manual CS duplication check initiated...')
             deduplicationService.runManualCheck()
+        } else if (message === 'run_cs_duplication_check_test_mode') {
+            ctx.reply('Manual CS duplication check initiated in TEST MODE (queuing disabled)...')
+            deduplicationService.runTestModeCheck()
         }
     })
 

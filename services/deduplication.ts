@@ -59,18 +59,27 @@ async function runManualCheck() {
         logger.warn('A duplication check is already in progress. Cannot start a manual run.')
         return
     }
-    shouldCancelTask = false // Reset cancellation flag before a manual run
+    shouldCancelTask = false
     await _checkCrossSiteDuplications()
 }
 
-async function _checkCrossSiteDuplications() {
+async function runTestModeCheck() {
+    if (isChecking) {
+        logger.warn('A duplication check is already in progress. Cannot start a manual run.')
+        return
+    }
+    shouldCancelTask = false
+    await _checkCrossSiteDuplications({ skipQueuing: true })
+}
+
+async function _checkCrossSiteDuplications(options?: { skipQueuing?: boolean }) {
     if (isChecking) {
         logger.warn('Cross-site duplication check is already in progress. Skipping.')
         return
     }
 
     isChecking = true
-    logger.info('Starting cross-site duplication check...')
+    logger.info(`Starting cross-site duplication check...${options?.skipQueuing ? ' (TEST MODE: Queuing disabled)' : ''}`)
 
     try {
         const idsToProcess = await eventsService.getIdsForCSCheck()
@@ -146,19 +155,21 @@ async function _checkCrossSiteDuplications() {
                     await eventsService.bulkUpdateDuplicationStatus(updates)
                 }
 
-                if (eventsForAIQueue.length > 0) {
-                    logger.info(`Adding ${eventsForAIQueue.length} events to AI queue for chunk ${chunkIndex}.`)
-                    aiService.addEventsToGenerateTagsQueue(eventsForAIQueue)
-                }
-                if (newlyReadyEvents.length > 0) {
-                    logger.info(`Queuing ${newlyReadyEvents.length} events for Telegram for chunk ${chunkIndex}.`)
-                    const messageQueueRecords = newlyReadyEvents.map((eventRecord) => ({
-                        message: Utils.convertMappedEventToTelegramMessage(eventRecord),
-                        mappedEvent: eventRecord.event,
-                        status: eventRecord.status,
-                        duplicationStatus: eventRecord.duplicationStatus,
-                    }))
-                    telegramService.addMessagesToQueue(messageQueueRecords)
+                if (!options?.skipQueuing) {
+                    if (eventsForAIQueue.length > 0) {
+                        logger.info(`Adding ${eventsForAIQueue.length} events to AI queue for chunk ${chunkIndex}.`)
+                        aiService.addEventsToGenerateTagsQueue(eventsForAIQueue)
+                    }
+                    if (newlyReadyEvents.length > 0) {
+                        logger.info(`Queuing ${newlyReadyEvents.length} events for Telegram for chunk ${chunkIndex}.`)
+                        const messageQueueRecords = newlyReadyEvents.map((eventRecord) => ({
+                            message: Utils.convertMappedEventToTelegramMessage(eventRecord),
+                            mappedEvent: eventRecord.event,
+                            status: eventRecord.status,
+                            duplicationStatus: eventRecord.duplicationStatus,
+                        }))
+                        telegramService.addMessagesToQueue(messageQueueRecords)
+                    }
                 }
 
                 if (chunkIndex < chunks.length) {
@@ -174,22 +185,24 @@ async function _checkCrossSiteDuplications() {
                 const nonDuplicateUpdates = nonDuplicateIds.map((id) => ({ eventId: id, duplicationStatus: EVENT_DUPLICATION_STATUS.READY }))
                 await eventsService.bulkUpdateDuplicationStatus(nonDuplicateUpdates)
                 
-                const newOriginals = await eventsService.getEventsByIds(nonDuplicateIds)
-                
-                const eventsForAi = newOriginals.filter(event => event.status === EVENT_STATUS.PROCESSING);
-                if (eventsForAi.length > 0) {
-                    logger.info(`Adding ${eventsForAi.length} non-duplicate events to AI queue.`)
-                    aiService.addEventsToGenerateTagsQueue(eventsForAi)
-                }
+                if (!options?.skipQueuing) {
+                    const newOriginals = await eventsService.getEventsByIds(nonDuplicateIds)
+                    
+                    const eventsForAi = newOriginals.filter(event => event.status === EVENT_STATUS.PROCESSING);
+                    if (eventsForAi.length > 0) {
+                        logger.info(`Adding ${eventsForAi.length} non-duplicate events to AI queue.`)
+                        aiService.addEventsToGenerateTagsQueue(eventsForAi)
+                    }
 
-                logger.info(`Queuing ${newOriginals.length} non-duplicate events for Telegram.`)
-                const messageQueueRecords = newOriginals.map((eventRecord) => ({
-                    message: Utils.convertMappedEventToTelegramMessage(eventRecord),
-                    mappedEvent: eventRecord.event,
-                    status: eventRecord.status,
-                    duplicationStatus: eventRecord.duplicationStatus,
-                }))
-                telegramService.addMessagesToQueue(messageQueueRecords)
+                    logger.info(`Queuing ${newOriginals.length} non-duplicate events for Telegram.`)
+                    const messageQueueRecords = newOriginals.map((eventRecord) => ({
+                        message: Utils.convertMappedEventToTelegramMessage(eventRecord),
+                        mappedEvent: eventRecord.event,
+                        status: eventRecord.status,
+                        duplicationStatus: eventRecord.duplicationStatus,
+                    }))
+                    telegramService.addMessagesToQueue(messageQueueRecords)
+                }
             }
         }
 
@@ -207,5 +220,6 @@ export const deduplicationService = {
     init,
     isActive,
     stop,
-    runManualCheck
+    runManualCheck,
+    runTestModeCheck
 }
