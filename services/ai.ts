@@ -171,7 +171,8 @@ async function processQueue(force = false) {
                 messages.map((message, i) => ({
                     mappedEvent: eventRecords[i].event,
                     message,
-                    status: eventRecords[i].status
+                    status: eventRecords[i].status,
+                    duplicationStatus: eventRecords[i].duplicationStatus
                 }))
             )
         } catch {

@@ -765,11 +765,12 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
 }
 
 function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
-    if (!SEND_ALL_PARSED_EVENTS_FOR_VALIDATION) {
-        messagesQueueRecords = messagesQueueRecords.filter(
-            (messagesQueueRecord) => messagesQueueRecord.status === EVENT_STATUS.VALIDATION
-        )
-    }
+    messagesQueueRecords = messagesQueueRecords.filter(
+        (record) =>
+            record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
+            ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && record.status === EVENT_STATUS.READY) ||
+                (SEND_PARSED_EVENTS_TO_TELEGRAM && record.status === EVENT_STATUS.VALIDATION))
+    )
 
     if (!messagesQueueRecords.length) {
         return []
@@ -837,7 +838,8 @@ async function _pushNotPostedEventsToQueue() {
         return {
             message,
             mappedEvent: eventRecord.event,
-            status: eventRecord.status
+            status: eventRecord.status,
+            duplicationStatus: eventRecord.duplicationStatus
         }
     })
     messagesQueueRecords = telegramService.addMessagesToQueue(messagesQueueRecords)

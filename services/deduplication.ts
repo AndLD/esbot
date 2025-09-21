@@ -9,6 +9,7 @@ import {
 import { WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { Utils } from '../utils/utils'
 import { aiService } from './ai'
+import { telegramService } from './telegram'
 
 const logger = getLogger('services/deduplication')
 
@@ -79,15 +80,11 @@ async function _checkCrossSiteDuplications() {
             return
         }
 
-        const duplicateGroups: ICSDuplicateGroup[] =
-            await eventsService.getCSDuplicateGroups(idsToProcess)
+        const duplicateGroups: ICSDuplicateGroup[] = await eventsService.getCSDuplicateGroups(idsToProcess)
         const processedIds = new Set<string>()
 
         if (duplicateGroups.length > 0) {
-            const chunks: ICSDuplicateGroup[][] = Utils.chunkArray(
-                duplicateGroups,
-                GROUPS_CHUNK_SIZE
-            )
+            const chunks: ICSDuplicateGroup[][] = Utils.chunkArray(duplicateGroups, GROUPS_CHUNK_SIZE)
             logger.info(`Splitting ${duplicateGroups.length} groups into ${chunks.length} chunks.`)
 
             for (const chunk of chunks) {
@@ -102,8 +99,8 @@ async function _checkCrossSiteDuplications() {
                 const candidates = await eventsService.getDuplicateCandidatesForGroups(chunk)
                 const candidatesByGroup = Utils.groupBy(candidates, (c) => `${c.event.title.toLowerCase()}|${c.event.startDate}`)
 
-                const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] =
-                    []
+                const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] = []
+                const newlyReadyEvents: IMappedEventRecord[] = []
                 const eventsForAIQueue: IMappedEventRecord[] = []
 
                 for (const group of Object.values(candidatesByGroup)) {
@@ -111,22 +108,15 @@ async function _checkCrossSiteDuplications() {
 
                     group.forEach((event) => processedIds.add(event._id.toString()))
 
-                    const existingOriginal = group.find(
-                        (c) => c.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
-                    )
+                    const existingOriginal = group.find(c => c.duplicationStatus === EVENT_DUPLICATION_STATUS.READY)
 
                     if (existingOriginal) {
-                        // If an original already exists, all other checking events are duplicates.
                         for (const event of group) {
                             if (event.duplicationStatus === EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING) {
-                                updates.push({
-                                    eventId: event._id.toString(),
-                                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION,
-                                })
+                                updates.push({ eventId: event._id.toString(), duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION })
                             }
                         }
                     } else {
-                        // No existing original, so sort to find a new one.
                         group.sort((a, b) => {
                             const indexA = WEBSITES_ORIGINALITY_ORDER.indexOf(a.event.websiteBaseUrl)
                             const indexB = WEBSITES_ORIGINALITY_ORDER.indexOf(b.event.websiteBaseUrl)
@@ -138,6 +128,7 @@ async function _checkCrossSiteDuplications() {
 
                         if (originalEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING) {
                             updates.push({ eventId: originalEvent._id.toString(), duplicationStatus: EVENT_DUPLICATION_STATUS.READY })
+                            newlyReadyEvents.push(originalEvent)
                             if (originalEvent.status === EVENT_STATUS.PROCESSING) {
                                 eventsForAIQueue.push(originalEvent)
                             }
@@ -151,11 +142,23 @@ async function _checkCrossSiteDuplications() {
                     }
                 }
 
-                if (eventsForAIQueue.length > 0) {
-                    aiService.addEventsToGenerateTagsQueue(eventsForAIQueue)
-                }
                 if (updates.length > 0) {
                     await eventsService.bulkUpdateDuplicationStatus(updates)
+                }
+
+                if (eventsForAIQueue.length > 0) {
+                    logger.info(`Adding ${eventsForAIQueue.length} events to AI queue for chunk ${chunkIndex}.`)
+                    aiService.addEventsToGenerateTagsQueue(eventsForAIQueue)
+                }
+                if (newlyReadyEvents.length > 0) {
+                    logger.info(`Queuing ${newlyReadyEvents.length} events for Telegram for chunk ${chunkIndex}.`)
+                    const messageQueueRecords = newlyReadyEvents.map((eventRecord) => ({
+                        message: Utils.convertMappedEventToTelegramMessage(eventRecord),
+                        mappedEvent: eventRecord.event,
+                        status: eventRecord.status,
+                        duplicationStatus: eventRecord.duplicationStatus,
+                    }))
+                    telegramService.addMessagesToQueue(messageQueueRecords)
                 }
 
                 if (chunkIndex < chunks.length) {
@@ -165,16 +168,28 @@ async function _checkCrossSiteDuplications() {
         }
 
         if (!shouldCancelTask) {
-            const nonDuplicateIds = idsToProcess
-                .map((id) => id.toString())
-                .filter((id) => !processedIds.has(id))
+            const nonDuplicateIds = idsToProcess.map((id) => id.toString()).filter((id) => !processedIds.has(id))
             if (nonDuplicateIds.length > 0) {
                 logger.info(`Marking ${nonDuplicateIds.length} non-duplicate events as READY.`)
-                const nonDuplicateUpdates = nonDuplicateIds.map((id) => ({
-                    eventId: id,
-                    duplicationStatus: EVENT_DUPLICATION_STATUS.READY
-                }))
+                const nonDuplicateUpdates = nonDuplicateIds.map((id) => ({ eventId: id, duplicationStatus: EVENT_DUPLICATION_STATUS.READY }))
                 await eventsService.bulkUpdateDuplicationStatus(nonDuplicateUpdates)
+                
+                const newOriginals = await eventsService.getEventsByIds(nonDuplicateIds)
+                
+                const eventsForAi = newOriginals.filter(event => event.status === EVENT_STATUS.PROCESSING);
+                if (eventsForAi.length > 0) {
+                    logger.info(`Adding ${eventsForAi.length} non-duplicate events to AI queue.`)
+                    aiService.addEventsToGenerateTagsQueue(eventsForAi)
+                }
+
+                logger.info(`Queuing ${newOriginals.length} non-duplicate events for Telegram.`)
+                const messageQueueRecords = newOriginals.map((eventRecord) => ({
+                    message: Utils.convertMappedEventToTelegramMessage(eventRecord),
+                    mappedEvent: eventRecord.event,
+                    status: eventRecord.status,
+                    duplicationStatus: eventRecord.duplicationStatus,
+                }))
+                telegramService.addMessagesToQueue(messageQueueRecords)
             }
         }
 

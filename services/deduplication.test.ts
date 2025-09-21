@@ -14,6 +14,7 @@ jest.mock('../utils/utils', () => ({
     Utils: {
         ...jest.requireActual('../utils/utils').Utils,
         sleep: jest.fn().mockResolvedValue(undefined),
+        convertMappedEventToTelegramMessage: jest.fn().mockReturnValue({ text: 'mock message', imageUrl: null }),
     },
 }))
 
@@ -79,6 +80,7 @@ describe('deduplicationService', () => {
 
         mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([]) // No groups with count > 1
+        mockedEventsService.getEventsByIds.mockResolvedValue([event1]) // Add mock for the new call
         mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
             updates.push(...upd)
             return Promise.resolve(upd.length)
@@ -250,7 +252,7 @@ describe('deduplicationService', () => {
 
         mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue(groups)
-        // Make sure the first chunk has candidates to process, so bulkUpdate is called
+        // Return a group with 2 candidates to ensure the update logic is triggered
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValueOnce([event1, event2])
 
         // When bulkUpdate is called for the first chunk, it triggers the stop command

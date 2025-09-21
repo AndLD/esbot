@@ -370,7 +370,8 @@ async function processMappedEvents(
                 messageQueueRecords.push({
                     message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
                     mappedEvent: eventRecordBody.event,
-                    status: eventRecordBody.status
+                    status: eventRecordBody.status,
+                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
                 })
             }
         }
