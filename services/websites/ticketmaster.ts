@@ -12,7 +12,12 @@ import { Utils } from '../../utils/utils'
 import { jsonService } from '../json'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
-import { EVENT_STATUS, IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
+import {
+    EVENT_DUPLICATION_STATUS,
+    EVENT_STATUS,
+    IMappedCost,
+    IMappedEvent
+} from '../../utils/interfaces/events'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { IApiResponse, IEvent, IOfferResponse } from '../../utils/interfaces/websites/ticketmaster'
 import { telegramService } from '../telegram'
@@ -563,7 +568,9 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
 
                 aiService.addEventsToGenerateTagsQueue(
                     mappedEventRecords.filter(
-                        (records) => records.status === EVENT_STATUS.PROCESSING
+                        (record) =>
+                            record.status === EVENT_STATUS.PROCESSING &&
+                            record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
                     )
                 )
 

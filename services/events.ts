@@ -285,11 +285,23 @@ async function getNotPostedEvents() {
     }
 }
 
-async function getEventsByStatus(status: EVENT_STATUS) {
+async function getEventsByStatus(
+    status: EVENT_STATUS,
+    duplicationStatus?: EVENT_DUPLICATION_STATUS
+) {
     try {
-        const events = await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
-            status
-        })
+        const filter = { status } as {
+            status: EVENT_STATUS
+            duplicationStatus?: EVENT_DUPLICATION_STATUS
+        }
+        if (duplicationStatus) {
+            filter.duplicationStatus = duplicationStatus
+        }
+
+        const events = await dbService.getDocsByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            filter
+        )
         return events
     } catch (error: any) {
         logger.error(`Failed to get events by status: ${error.message}`)
@@ -576,13 +588,13 @@ async function getDuplicateCandidates(title: string, startDate: string) {
 }
 
 async function bulkUpdateDuplicationStatus(
-    updates: { eventId: string; status: EVENT_DUPLICATION_STATUS }[]
+    updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[]
 ) {
     try {
-        const bulkOps = updates.map(({ eventId, status }) => ({
+        const bulkOps = updates.map(({ eventId, duplicationStatus }) => ({
             updateOne: {
                 filter: { _id: new ObjectId(eventId) },
-                update: { $set: { duplicationStatus: status } }
+                update: { $set: { duplicationStatus } }
             }
         }))
 

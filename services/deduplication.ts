@@ -25,6 +25,10 @@ function _stopCrossSiteDuplicationProcessing() {
     }
 }
 
+function stop() {
+    _stopCrossSiteDuplicationProcessing()
+}
+
 async function _checkCrossSiteDuplications() {
     logger.info('Starting cross-site duplication check...')
 
@@ -44,7 +48,7 @@ async function _checkCrossSiteDuplications() {
         (event) => `${event.event.title}|${event.event.startDate}`
     )
 
-    const updates: { eventId: string; status: EVENT_DUPLICATION_STATUS }[] = []
+    const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] = []
 
     for (const group of Object.values(eventsByTitleAndDate)) {
         if (!group || group.length === 0) continue
@@ -59,7 +63,7 @@ async function _checkCrossSiteDuplications() {
                 if (event.duplicationStatus === EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING) {
                     updates.push({
                         eventId: event._id.toString(),
-                        status: EVENT_DUPLICATION_STATUS.READY
+                        duplicationStatus: EVENT_DUPLICATION_STATUS.READY
                     })
                 }
             }
@@ -78,14 +82,14 @@ async function _checkCrossSiteDuplications() {
         if (originalEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING) {
             updates.push({
                 eventId: originalEvent._id.toString(),
-                status: EVENT_DUPLICATION_STATUS.READY
+                duplicationStatus: EVENT_DUPLICATION_STATUS.READY
             })
         }
 
         for (const event of duplicateEvents) {
             updates.push({
                 eventId: event._id.toString(),
-                status: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
             })
         }
     }
@@ -100,6 +104,12 @@ async function _checkCrossSiteDuplications() {
     logger.info('Cross-site duplication check finished.')
 }
 
+function isActive() {
+    return duplicationCheckInterval !== null
+}
+
 export const deduplicationService = {
-    init
+    init,
+    isActive,
+    stop
 }

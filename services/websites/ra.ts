@@ -10,7 +10,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
 import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
 import { IEvent, IEventListing, IArtist, ITicket } from '../../utils/interfaces/websites/ra'
 import { Utils } from '../../utils/utils'
@@ -467,7 +467,11 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             }
 
             aiService.addEventsToGenerateTagsQueue(
-                mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
+                mappedEventRecords.filter(
+                    (record) =>
+                        record.status === EVENT_STATUS.PROCESSING &&
+                        record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
+                )
             )
 
             telegramService.addMessagesToQueue(messageQueueRecords)

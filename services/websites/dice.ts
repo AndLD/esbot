@@ -9,7 +9,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
 import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import {
@@ -340,7 +340,9 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
 
                 aiService.addEventsToGenerateTagsQueue(
                     mappedEventRecords.filter(
-                        (eventRecord) => eventRecord.status === EVENT_STATUS.PROCESSING
+                        (eventRecord) =>
+                            eventRecord.status === EVENT_STATUS.PROCESSING &&
+                            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
                     )
                 )
 

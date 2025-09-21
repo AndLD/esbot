@@ -25,6 +25,7 @@ import {
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
+import { deduplicationService } from './deduplication'
 
 const logger = getLogger('services/telegram')
 
@@ -342,6 +343,7 @@ async function _setupBot(botId: string) {
 
             let message = `Env: ${environment}.\n`
             message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nCS duplication check ${deduplicationService.isActive() ? 'active' : 'inactive'}.`
             message += `\nAI queue ${aiService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
@@ -521,7 +523,8 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             }
         } else if (message === 'load_ai_queue') {
             const processingEventRecords = await eventsService.getEventsByStatus(
-                EVENT_STATUS.PROCESSING
+                EVENT_STATUS.PROCESSING,
+                EVENT_DUPLICATION_STATUS.READY
             )
             if (processingEventRecords.length > 0) {
                 aiService.addEventsToGenerateTagsQueue(processingEventRecords)
@@ -574,6 +577,12 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             const message = `Found ${duplicationsCount} duplications in events.`
             logger.warn(`get_duplications command result: ${message}`, duplicationsObj)
             await ctx.reply(message)
+        } else if (message === 'start_cs_duplication_check') {
+            deduplicationService.init()
+            await ctx.reply('CS duplication check started')
+        } else if (message === 'stop_cs_duplication_check') {
+            deduplicationService.stop()
+            await ctx.reply('CS duplication check stopped')
         }
     })
 

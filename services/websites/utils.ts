@@ -1,4 +1,5 @@
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
@@ -383,7 +384,11 @@ async function processMappedEvents(
         }
 
         aiService.addEventsToGenerateTagsQueue(
-            mappedEventRecords.filter((record) => record.status === EVENT_STATUS.PROCESSING)
+            mappedEventRecords.filter(
+                (record) =>
+                    record.status === EVENT_STATUS.PROCESSING &&
+                    record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
+            )
         )
         telegramService.addMessagesToQueue(messageQueueRecords)
 
