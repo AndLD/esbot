@@ -1,8 +1,9 @@
 import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
-import { EVENT_DUPLICATION_STATUS } from '../utils/interfaces/events'
+import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEventRecord } from '../utils/interfaces/events'
 import { WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { Utils } from '../utils/utils'
+import { aiService } from './ai'
 
 const logger = getLogger('services/deduplication')
 
@@ -49,6 +50,7 @@ async function _checkCrossSiteDuplications() {
     )
 
     const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] = []
+    const eventsForAIQueue: IMappedEventRecord[] = []
 
     for (const group of Object.values(eventsByTitleAndDate)) {
         if (!group || group.length === 0) continue
@@ -65,6 +67,9 @@ async function _checkCrossSiteDuplications() {
                         eventId: event._id.toString(),
                         duplicationStatus: EVENT_DUPLICATION_STATUS.READY
                     })
+                    if (event.status === EVENT_STATUS.PROCESSING) {
+                        eventsForAIQueue.push(event)
+                    }
                 }
             }
             continue
@@ -84,6 +89,9 @@ async function _checkCrossSiteDuplications() {
                 eventId: originalEvent._id.toString(),
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY
             })
+            if (originalEvent.status === EVENT_STATUS.PROCESSING) {
+                eventsForAIQueue.push(originalEvent)
+            }
         }
 
         for (const event of duplicateEvents) {
@@ -92,6 +100,11 @@ async function _checkCrossSiteDuplications() {
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
             })
         }
+    }
+
+    if (eventsForAIQueue.length > 0) {
+        logger.info(`Adding ${eventsForAIQueue.length} events to the AI generate tags queue.`)
+        aiService.addEventsToGenerateTagsQueue(eventsForAIQueue)
     }
 
     if (updates.length > 0) {
