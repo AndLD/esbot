@@ -48,6 +48,7 @@ export interface IMappedShortEventRecord {
     postedAt?: number
     error?: string
     status: EVENT_STATUS
+    duplicationStatus: EVENT_DUPLICATION_STATUS
 }
 
 export interface IMappedEvent {

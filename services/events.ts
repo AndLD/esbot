@@ -644,6 +644,7 @@ async function getAllShortEvents() {
                 {
                     projection: {
                         status: 1,
+                        duplicationStatus: 1,
                         postedAt: 1,
                         error: 1,
                         'event.sourceEventId': 1,

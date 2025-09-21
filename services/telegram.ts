@@ -19,6 +19,7 @@ import { Utils } from '../utils/utils'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
     IMappedShortEventRecord,
     VALIDATION_REASON
@@ -227,6 +228,32 @@ async function _setupBot(botId: string) {
                     [EVENT_STATUS.VALIDATION]: 0,
                     [EVENT_STATUS.ERROR]: 0
                 } as Record<EVENT_STATUS, number>,
+                eventsCountByDuplicationStatuses: {
+                    [EVENT_DUPLICATION_STATUS.READY]: 0,
+                    [EVENT_DUPLICATION_STATUS.CS_DUPLICATION]: 0,
+                    [EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING]: 0
+                } as Record<EVENT_DUPLICATION_STATUS, number>,
+                eventsCountByReadyDuplicationStatus: {
+                    [EVENT_STATUS.READY]: 0,
+                    [EVENT_STATUS.BUILD]: 0,
+                    [EVENT_STATUS.PROCESSING]: 0,
+                    [EVENT_STATUS.VALIDATION]: 0,
+                    [EVENT_STATUS.ERROR]: 0
+                } as Record<EVENT_STATUS, number>,
+                eventsCountByWebsitesReadyDuplication: {
+                    [WEBSITES.RA]: 0,
+                    [WEBSITES.DICE]: 0,
+                    [WEBSITES.TICKETMASTER]: 0,
+                    [WEBSITES.AXS]: 0,
+                    [WEBSITES.EVENTBRITE]: 0,
+                    [WEBSITES.ALLEVENTS]: 0,
+                    [WEBSITES.TODAYTIX]: 0,
+                    [WEBSITES.STUBHUB]: 0,
+                    [WEBSITES.LIVENATION]: 0,
+                    [WEBSITES.SEATGEEK]: 0,
+                    [WEBSITES.VIVIDSEATS]: 0,
+                    OTHER: 0
+                } as Record<WEBSITES | 'OTHER', number>,
                 eventsWithEmptyTagsCount: 0,
                 eventsCountByWebsites: {
                     [WEBSITES.RA]: 0,
@@ -268,6 +295,30 @@ async function _setupBot(botId: string) {
                 // getCountOfEventsWithEmptyTags
                 if (shortEvent.status in counters.eventsCountByStatuses) {
                     counters.eventsCountByStatuses[shortEvent.status]++
+                }
+
+                // Count events by duplication statuses
+                if (shortEvent.duplicationStatus in counters.eventsCountByDuplicationStatuses) {
+                    counters.eventsCountByDuplicationStatuses[shortEvent.duplicationStatus]++
+                }
+
+                if (shortEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.READY) {
+                    // Count events by statuses (event duplication status is READY)
+                    if (shortEvent.status in counters.eventsCountByReadyDuplicationStatus) {
+                        counters.eventsCountByReadyDuplicationStatus[shortEvent.status]++
+                    }
+
+                    // Count events by websites (event duplication status is READY)
+                    if (
+                        shortEvent.event.websiteBaseUrl in
+                        counters.eventsCountByWebsitesReadyDuplication
+                    ) {
+                        counters.eventsCountByWebsitesReadyDuplication[
+                            shortEvent.event.websiteBaseUrl
+                        ]++
+                    } else {
+                        counters.eventsCountByWebsitesReadyDuplication.OTHER++
+                    }
                 }
 
                 // getCountOfEventsWithEmptyTags
@@ -333,6 +384,21 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             message += `\n\nEvents by statuses:`
             Object.keys(counters.eventsCountByStatuses).length
                 ? Object.entries(counters.eventsCountByStatuses).forEach((entry) => {
+                      message += `
+- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `\n\nEvents by statuses (duplication status is READY):`
+            Object.keys(counters.eventsCountByReadyDuplicationStatus).length
+                ? Object.entries(counters.eventsCountByReadyDuplicationStatus).forEach((entry) => {
+                      message += `\n- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `\n\nEvents by duplication statuses:`
+            Object.keys(counters.eventsCountByDuplicationStatuses).length
+                ? Object.entries(counters.eventsCountByDuplicationStatuses).forEach((entry) => {
                       message += `\n- ${entry[0]}: ${entry[1]}`
                   })
                 : '\n-'
@@ -342,6 +408,15 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
                 ? Object.entries(counters.eventsCountByWebsites).forEach((entry) => {
                       message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
                   })
+                : '\n-'
+
+            message += `\n\nEvents by websites (duplication status is READY):`
+            Object.keys(counters.eventsCountByWebsitesReadyDuplication).length
+                ? Object.entries(counters.eventsCountByWebsitesReadyDuplication).forEach(
+                      (entry) => {
+                          message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
+                      }
+                  )
                 : '\n-'
 
             const messagesInQueue = _getTotalMessagesOnQueue()
