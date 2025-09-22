@@ -647,7 +647,7 @@ async function getDuplicateCandidatesForGroups(
     try {
         const orQuery = groups.map((group) => ({
             'event.title': {
-                $regex: `^\\s*${group._id.title.trim().split(/\s+/).join('\\s*')}\\s*$`,
+                $regex: `^\\s*${group._id.title.trim().split(/\s+/).map(Utils.escapeRegex).join('\\s*')}\\s*$`,
                 $options: 'i'
             },
             'event.startDate': { $regex: `^${group._id.startDate}` }

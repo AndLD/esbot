@@ -240,11 +240,11 @@ async function checkCrossSiteDuplications(options?: {
         }
 
         if (!shouldCancelTask) {
-            logger.debug(`Processed IDs: ${Array.from(processedIds)}`)
+            logger.debug(`Processed IDs count: ${processedIds.size}`)
             const nonDuplicateIds = idsToProcess
                 .map((id) => id.toString())
                 .filter((id) => !processedIds.has(id))
-            logger.debug(`Non-duplicate IDs: ${nonDuplicateIds}`)
+            logger.debug(`Non-duplicate IDs count: ${nonDuplicateIds.length}`)
             if (nonDuplicateIds.length > 0) {
                 logger.info(`Marking ${nonDuplicateIds.length} non-duplicate events as READY.`)
                 const nonDuplicateUpdates = nonDuplicateIds.map((id) => ({

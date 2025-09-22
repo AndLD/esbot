@@ -13,7 +13,7 @@
         "build": "tsc && cpx \"src/cert/*.pem\" ts-built/cert",
         "format": "prettier --config .prettierrc.json --write .",
         "test": "jest",
-        "run:live-validation": "ts-node scripts/liveValidation.ts",
+        "run:csdc-live-validation": "ts-node scripts/csdcLiveValidation.ts",
         "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts"
     },
     "license": "ISC",
