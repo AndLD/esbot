@@ -131,6 +131,13 @@ async function bulkWrite<T extends Document>(
     }
 }
 
+async function close() {
+    if (mongoClient) {
+        await mongoClient.close()
+        logger.info('MongoDB connection closed.')
+    }
+}
+
 export const dbService = {
     init,
     getDocById,
@@ -140,5 +147,6 @@ export const dbService = {
     addDocsBatch,
     updateDocByFilter,
     deleteDocsByIds,
-    bulkWrite
+    bulkWrite,
+    close
 }

@@ -12,7 +12,8 @@
         "staging": "NODE_ENV=staging nodemon index.ts",
         "build": "tsc && cpx \"src/cert/*.pem\" ts-built/cert",
         "format": "prettier --config .prettierrc.json --write .",
-        "test": "jest"
+        "test": "jest",
+        "run:live-validation": "ts-node scripts/liveValidation.ts"
     },
     "license": "ISC",
     "devDependencies": {

@@ -33,7 +33,7 @@ function init() {
 
 function _startCrossSiteDuplicationProcessing() {
     logger.info('Starting cross-site duplication check interval.')
-    duplicationCheckInterval = setInterval(_checkCrossSiteDuplications, 5 * 60 * 1000) // 5 minutes
+    duplicationCheckInterval = setInterval(checkCrossSiteDuplications, 5 * 60 * 1000) // 5 minutes
 }
 
 function _stopCrossSiteDuplicationProcessing() {
@@ -60,7 +60,7 @@ async function runManualCheck() {
         return
     }
     shouldCancelTask = false
-    await _checkCrossSiteDuplications()
+    await checkCrossSiteDuplications()
 }
 
 async function runTestModeCheck() {
@@ -69,10 +69,10 @@ async function runTestModeCheck() {
         return
     }
     shouldCancelTask = false
-    await _checkCrossSiteDuplications({ skipQueuing: true })
+    await checkCrossSiteDuplications({ skipQueuing: true })
 }
 
-async function _checkCrossSiteDuplications(options?: { skipQueuing?: boolean }) {
+async function checkCrossSiteDuplications(options?: { skipQueuing?: boolean; onChunkComplete?: (chunkIndex: number) => Promise<void> }) {
     if (isChecking) {
         logger.warn('Cross-site duplication check is already in progress. Skipping.')
         return
@@ -172,6 +172,10 @@ async function _checkCrossSiteDuplications(options?: { skipQueuing?: boolean }) 
                     }
                 }
 
+                if (options?.onChunkComplete) {
+                    await options.onChunkComplete(chunkIndex)
+                }
+
                 if (chunkIndex < chunks.length) {
                     await Utils.sleep(5000)
                 }
@@ -221,5 +225,6 @@ export const deduplicationService = {
     isActive,
     stop,
     runManualCheck,
-    runTestModeCheck
+    runTestModeCheck,
+    checkCrossSiteDuplications
 }
