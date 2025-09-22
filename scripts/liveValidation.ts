@@ -15,28 +15,34 @@ async function runLiveAnalysis() {
     // This is your custom analysis function
     const analyzeProgress = async (chunkIndex: number) => {
         logger.info(`--- Analysis after Chunk #${chunkIndex} ---`)
-        
-        const readyCount = await db.collection('events').countDocuments({ duplicationStatus: EVENT_DUPLICATION_STATUS.READY });
-        logger.info(`Total events marked READY so far: ${readyCount}`);
-        
-        const duplicateCount = await db.collection('events').countDocuments({ duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION });
-        logger.info(`Total events marked DUPLICATE so far: ${duplicateCount}`);
 
-        const checkingCount = await db.collection('events').countDocuments({ duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING });
-        logger.info(`Events still in CHECKING state: ${checkingCount}`);
-    };
+        const readyCount = await db
+            .collection('events')
+            .countDocuments({ duplicationStatus: EVENT_DUPLICATION_STATUS.READY })
+        logger.info(`Total events marked READY so far: ${readyCount}`)
+
+        const duplicateCount = await db
+            .collection('events')
+            .countDocuments({ duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION })
+        logger.info(`Total events marked DUPLICATE so far: ${duplicateCount}`)
+
+        const checkingCount = await db
+            .collection('events')
+            .countDocuments({ duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING })
+        logger.info(`Events still in CHECKING state: ${checkingCount}`)
+    }
 
     logger.info('Starting live analysis run... (This may take a while)')
     await deduplicationService.checkCrossSiteDuplications({
-        skipQueuing: true, 
-        onChunkComplete: analyzeProgress 
-    });
+        skipQueuing: true,
+        onChunkComplete: analyzeProgress
+    })
     logger.info('Live analysis run complete.')
 
-    await dbService.close();
+    await dbService.close()
 }
 
-runLiveAnalysis().catch(err => {
+runLiveAnalysis().catch((err) => {
     logger.error('An error occurred during the live analysis:', err)
     process.exit(1)
 })
