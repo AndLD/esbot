@@ -1,4 +1,4 @@
-import { deduplicationService } from './deduplication'
+import { csDuplicationCheckService } from './csDuplicationCheck'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import { telegramService } from './telegram'
@@ -36,7 +36,7 @@ describe('deduplicationService', () => {
         // Reset mocks before each test
         jest.clearAllMocks()
         // Reset internal state of the service
-        deduplicationService.stop() // This sets isSchedulerEnabled to false and shouldCancelTask to true
+        csDuplicationCheckService.stop() // This sets isSchedulerEnabled to false and shouldCancelTask to true
     })
 
     const createMockEvent = (
@@ -78,7 +78,7 @@ describe('deduplicationService', () => {
     it('should do nothing if no events are found for checking', async () => {
         mockedEventsService.getIdsForCSCheck.mockResolvedValue([])
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         expect(mockedEventsService.getCSDuplicateGroups).not.toHaveBeenCalled()
     })
@@ -102,7 +102,7 @@ describe('deduplicationService', () => {
             return Promise.resolve(upd.length)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // Check that the event is marked as READY
         expect(updates).toContainEqual({
@@ -152,7 +152,7 @@ describe('deduplicationService', () => {
             return Promise.resolve(upd.length)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         expect(updates).toContainEqual({
             eventId: eventOriginal._id.toString(),
@@ -202,7 +202,7 @@ describe('deduplicationService', () => {
             return Promise.resolve(upd.length)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // The new, more original event should be marked as the duplicate
         expect(updates).toContainEqual({
@@ -222,7 +222,7 @@ describe('deduplicationService', () => {
         // So if we call the service with only invalid events, it should do nothing.
         mockedEventsService.getIdsForCSCheck.mockResolvedValue([])
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // The main aggregation should not even be called if there are no valid IDs to check
         expect(mockedEventsService.getCSDuplicateGroups).not.toHaveBeenCalled()
@@ -265,7 +265,7 @@ describe('deduplicationService', () => {
             return Promise.resolve(upd.length)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // RA event should be original, DICE event should be duplicate
         expect(updates).toContainEqual({
@@ -314,7 +314,7 @@ describe('deduplicationService', () => {
             return Promise.resolve(upd.length)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // RA event should be original, DICE event should be duplicate
         expect(updates).toContainEqual({
@@ -360,7 +360,7 @@ describe('deduplicationService', () => {
             return Promise.resolve(upd.length)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // RA event should be original, DICE event should be duplicate
         expect(updates).toContainEqual({
@@ -406,7 +406,7 @@ describe('deduplicationService', () => {
             eventProcessing
         ])
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // eventProcessing is original due to website order and should be sent to AI
         expect(mockedAiService.addEventsToGenerateTagsQueue).toHaveBeenCalledTimes(1)
@@ -456,7 +456,7 @@ describe('deduplicationService', () => {
             return Promise.resolve(upd.length)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // The known website (RA) should be the original
         expect(updates).toContainEqual({
@@ -498,11 +498,11 @@ describe('deduplicationService', () => {
 
         // When bulkUpdate is called for the first chunk, it triggers the stop command
         mockedEventsService.bulkUpdateDuplicationStatus.mockImplementationOnce(() => {
-            deduplicationService.stop()
+            csDuplicationCheckService.stop()
             return Promise.resolve(1)
         })
 
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // It should have processed the first chunk, but not the second
         expect(mockedEventsService.getDuplicateCandidatesForGroups).toHaveBeenCalledTimes(1)
@@ -524,7 +524,7 @@ describe('deduplicationService', () => {
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([]) // No duplicate groups
         mockedEventsService.getEventsByIds.mockResolvedValue([event1]) // For the final cleanup step
 
-        await deduplicationService.runTestModeCheck()
+        await csDuplicationCheckService.runTestModeCheck()
 
         // The event should be marked as READY
         expect(mockedEventsService.bulkUpdateDuplicationStatus).toHaveBeenCalledWith([
@@ -542,9 +542,9 @@ describe('deduplicationService', () => {
         mockedEventsService.getCSDuplicateGroups.mockReturnValue(new Promise(() => {}))
 
         // Start the first check (it will hang)
-        deduplicationService.runManualCheck()
+        csDuplicationCheckService.runManualCheck()
         // Try to start a second one immediately
-        await deduplicationService.runManualCheck()
+        await csDuplicationCheckService.runManualCheck()
 
         // getIdsForCSCheck should only have been called once for the first run
         expect(mockedEventsService.getIdsForCSCheck).toHaveBeenCalledTimes(1)

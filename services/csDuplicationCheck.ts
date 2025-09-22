@@ -288,7 +288,7 @@ function isActive() {
     return isSchedulerEnabled
 }
 
-export const deduplicationService = {
+export const csDuplicationCheckService = {
     init,
     isActive,
     stop,

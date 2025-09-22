@@ -1,4 +1,4 @@
-import { deduplicationService } from './deduplication'
+import { csDuplicationCheckService } from './csDuplicationCheck'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import { db, dbService } from './db'
@@ -71,7 +71,7 @@ describe('deduplicationService - Integration Tests', () => {
         // Clean the collection before each test to ensure isolation
         await eventsCollection.deleteMany({})
         // Reset internal state of the service
-        deduplicationService.stop()
+        csDuplicationCheckService.stop()
     })
 
     it('should handle a simple duplicate group correctly', async () => {
@@ -90,7 +90,7 @@ describe('deduplicationService - Integration Tests', () => {
 
         await eventsCollection.insertMany([eventOriginal, eventDuplicate])
 
-        await deduplicationService.runTestModeCheck()
+        await csDuplicationCheckService.runTestModeCheck()
 
         const originalResult = await eventsCollection.findOne({ _id: eventOriginal._id })
         const duplicateResult = await eventsCollection.findOne({ _id: eventDuplicate._id })
@@ -122,7 +122,7 @@ describe('deduplicationService - Integration Tests', () => {
 
         await eventsCollection.insertMany([existingOriginal, newChallenger])
 
-        await deduplicationService.runTestModeCheck()
+        await csDuplicationCheckService.runTestModeCheck()
 
         const originalResult = await eventsCollection.findOne({ _id: existingOriginal._id })
         const challengerResult = await eventsCollection.findOne({ _id: newChallenger._id })
@@ -151,7 +151,7 @@ describe('deduplicationService - Integration Tests', () => {
 
         await eventsCollection.insertMany([eventUpper, eventLower])
 
-        await deduplicationService.runTestModeCheck()
+        await csDuplicationCheckService.runTestModeCheck()
 
         const upperResult = await eventsCollection.findOne({ _id: eventUpper._id })
         const lowerResult = await eventsCollection.findOne({ _id: eventLower._id })
@@ -172,7 +172,7 @@ describe('deduplicationService - Integration Tests', () => {
 
         await eventsCollection.insertMany([event1, event2])
 
-        await deduplicationService.runTestModeCheck()
+        await csDuplicationCheckService.runTestModeCheck()
 
         const result1 = await eventsCollection.findOne({ _id: event1._id })
         const result2 = await eventsCollection.findOne({ _id: event2._id })
@@ -196,7 +196,7 @@ describe('deduplicationService - Integration Tests', () => {
 
         await eventsCollection.insertMany([event1, event2])
 
-        await deduplicationService.runTestModeCheck()
+        await csDuplicationCheckService.runTestModeCheck()
 
         const result1 = await eventsCollection.findOne({ _id: event1._id })
         const result2 = await eventsCollection.findOne({ _id: event2._id })
@@ -230,7 +230,7 @@ describe('deduplicationService - Integration Tests', () => {
             correctEvent
         ])
 
-        await deduplicationService.runTestModeCheck()
+        await csDuplicationCheckService.runTestModeCheck()
 
         const nullTitleResult = await eventsCollection.findOne({ _id: eventNullTitle._id })
         const emptyTitleResult = await eventsCollection.findOne({ _id: eventEmptyTitle._id })

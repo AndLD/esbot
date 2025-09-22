@@ -25,7 +25,7 @@ import {
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
-import { deduplicationService } from './deduplication'
+import { csDuplicationCheckService } from './csDuplicationCheck'
 
 const logger = getLogger('services/telegram')
 
@@ -343,7 +343,7 @@ async function _setupBot(botId: string) {
 
             let message = `Env: ${environment}.\n`
             message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nCS duplication check ${deduplicationService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nCS duplication check ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
             message += `\nAI queue ${aiService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
@@ -581,17 +581,17 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             )
             await ctx.reply(message)
         } else if (message === 'start_cs_duplication_check') {
-            deduplicationService.init()
+            csDuplicationCheckService.init()
             await ctx.reply('CS duplication check started')
         } else if (message === 'stop_cs_duplication_check') {
-            deduplicationService.stop()
+            csDuplicationCheckService.stop()
             await ctx.reply('CS duplication check stopped')
         } else if (message === 'run_cs_duplication_check') {
             ctx.reply('Manual CS duplication check initiated...')
-            deduplicationService.runManualCheck()
+            csDuplicationCheckService.runManualCheck()
         } else if (message === 'run_cs_duplication_check_test_mode') {
             ctx.reply('Manual CS duplication check initiated in TEST MODE (queuing disabled)...')
-            deduplicationService.runTestModeCheck()
+            csDuplicationCheckService.runTestModeCheck()
         }
     })
 

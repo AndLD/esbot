@@ -1,4 +1,4 @@
-import { deduplicationService } from '../services/deduplication'
+import { csDuplicationCheckService } from '../services/csDuplicationCheck'
 import { db, dbService } from '../services/db'
 import { EVENT_DUPLICATION_STATUS } from '../utils/interfaces/events'
 import { getLogger } from '../utils/logger'
@@ -8,7 +8,7 @@ dotenv.config({ path: `.env.${process.env.NODE_ENV || 'development'}` })
 
 const logger = getLogger('scripts/liveValidation')
 
-async function runLiveAnalysis() {
+async function runCSDCLiveAnalysis() {
     logger.info('Connecting to database...')
     await dbService.init()
 
@@ -33,7 +33,7 @@ async function runLiveAnalysis() {
     }
 
     logger.info('Starting live analysis run... (This may take a while)')
-    await deduplicationService.checkCrossSiteDuplications({
+    await csDuplicationCheckService.checkCrossSiteDuplications({
         skipQueuing: true,
         onChunkComplete: analyzeProgress
     })
@@ -42,7 +42,7 @@ async function runLiveAnalysis() {
     await dbService.close()
 }
 
-runLiveAnalysis().catch((err) => {
+runCSDCLiveAnalysis().catch((err) => {
     logger.error('An error occurred during the live analysis:', err)
     process.exit(1)
 })
