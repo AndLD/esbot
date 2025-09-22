@@ -610,7 +610,10 @@ async function getCSDuplicateGroups(idsToProcess: ObjectId[]): Promise<ICSDuplic
                 },
                 {
                     $group: {
-                        _id: { title: { $toLower: '$event.title' }, startDate: '$event.startDate' },
+                        _id: {
+                            title: { $toLower: '$event.title' },
+                            startDate: { $substrCP: ['$event.startDate', 0, 19] }
+                        },
                         events: {
                             $push: {
                                 _id: '$_id',
@@ -652,7 +655,7 @@ async function getDuplicateCandidatesForGroups(
     try {
         const orQuery = groups.map((group) => ({
             'event.title': group._id.title,
-            'event.startDate': group._id.startDate
+            'event.startDate': { $regex: `^${group._id.startDate}` }
         }))
 
         return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {

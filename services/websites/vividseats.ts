@@ -119,7 +119,7 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             sourceEventId: event.id.toString(),
             datePosted: null,
             title: event.name,
-            startDate: event.utcDate,
+            startDate: Utils.normalizeDate(event.utcDate),
             endDate: null,
             category: categories,
             ...Utils.getAllTagFields(tags, event.name),

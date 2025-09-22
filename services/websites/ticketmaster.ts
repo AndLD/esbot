@@ -224,7 +224,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         sourceEventId: event.id,
         datePosted: null,
         title: event.name,
-        startDate: event.dates.start.dateTime,
+        startDate: Utils.normalizeDate(event.dates.start.dateTime),
         endDate: event.dates.end?.dateTime || null,
         category: categories.length
             ? `${Array.from(new Set(categories)).join(' - ')}${

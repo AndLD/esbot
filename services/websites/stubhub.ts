@@ -22,7 +22,7 @@ function parseYearFromUrl(url: string): number | null {
 }
 function formatDate(dateStr: string): string {
     const date = moment.tz(`${dateStr}`, 'MMM DD YYYY', 'America/Los_Angeles')
-    return date.toISOString()
+    return Utils.normalizeDate(date.toISOString())
 }
 function getEventStartDate(event: IEvent) {
     return formatDate(`${event.formattedDateWithoutYear} ${parseYearFromUrl(event.url)}`)

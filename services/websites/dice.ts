@@ -221,7 +221,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                         sourceEventId: event.id,
                         datePosted: new Date(event.dates.announcement_date).toISOString(),
                         title: event.name,
-                        startDate: new Date(event.dates.event_start_date).toISOString(),
+                        startDate: Utils.normalizeDate(event.dates.event_start_date),
                         endDate: new Date(event.dates.event_end_date).toISOString(),
                         category:
                             Array.isArray(event.tags_types) && event.tags_types.length

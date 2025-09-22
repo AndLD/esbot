@@ -280,13 +280,15 @@ function getEventId(event: IEvent): string {
 }
 
 function getEventStartDate(event: IEvent) {
-    return (
-        event.event_date_timestamp_utc ||
-        Utils.formatDateAndTimeToISOString(
-            event.event_date,
-            event.event_time ? event.event_time.slice(0, 4) : '00:00',
-            event.event_timezone
-        )
+    if (event.event_date_timestamp_utc) {
+        const normalizedDate = Utils.normalizeDate(event.event_date_timestamp_utc)
+        if (normalizedDate) return normalizedDate
+    }
+
+    return Utils.formatDateAndTimeToISOString(
+        event.event_date,
+        event.event_time ? event.event_time.slice(0, 4) : '00:00',
+        event.event_timezone
     )
 }
 

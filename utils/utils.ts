@@ -61,16 +61,37 @@ export const Utils = {
         })
     },
     // Format dateStr and timeStr to ISO
-    formatDateAndTimeToISOString(dateStr: string, timeStr: string, timezone: string) {
-        return moment.tz(`${dateStr} ${timeStr}`, 'YYYY-MM-DD HH:mm', timezone).toISOString()
+    formatDateAndTimeToISOString(
+        dateStr: string,
+        timeStr: string,
+        timezone: string = 'America/Los_Angeles'
+    ) {
+        return (
+            moment
+                .tz(`${dateStr} ${timeStr}`, 'YYYY-MM-DD HH:mm', timezone)
+                .utc()
+                .format('YYYY-MM-DDTHH:mm:ss') + 'Z'
+        )
     },
     // Format local date YYYY-MM-DD to ISO
     formatDateShortToISOString(dateStr: string) {
-        return moment.tz(dateStr, 'YYYY-MM-DD', 'America/Los_Angeles').toISOString()
+        return (
+            moment
+                .tz(dateStr, 'YYYY-MM-DD', 'America/Los_Angeles')
+                .utc()
+                .format('YYYY-MM-DDTHH:mm:ss') + 'Z'
+        )
     },
     // Format ISO to local "YYYY-MM-DDTHH:mm:ss"
     formatDateISOToLocal(dateStr: string, timezone: string) {
         return moment.tz(dateStr, timezone).format('YYYY-MM-DDTHH:mm:ss')
+    },
+    // Main date normalization function for IMappedEvent.startDate field, applied to IMappedEvent.startDate in every website parsing flow
+    normalizeDate(dateStr: string): string {
+        if (!dateStr) return ''
+        const m = moment(dateStr)
+        if (!m.isValid()) return ''
+        return m.utc().format('YYYY-MM-DDTHH:mm:ss') + 'Z'
     },
     getDateRange(yearsBetween = 3) {
         const from = new Date().toISOString()

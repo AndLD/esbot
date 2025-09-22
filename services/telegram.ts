@@ -549,7 +549,7 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             } else {
                 await ctx.reply('Missing website label')
             }
-        } else if (message === 'get_duplications') {
+        } else if (message === 'get_source_event_id_duplications_per_website') {
             const shortEvents = await eventsService.getAllShortEvents()
 
             const eventsObj: Record<string, true> = {}
@@ -575,7 +575,10 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             }
 
             const message = `Found ${duplicationsCount} duplications in events.`
-            logger.warn(`get_duplications command result: ${message}`, duplicationsObj)
+            logger.warn(
+                `get_source_event_id_duplications_per_website command result: ${message}`,
+                duplicationsObj
+            )
             await ctx.reply(message)
         } else if (message === 'start_cs_duplication_check') {
             deduplicationService.init()

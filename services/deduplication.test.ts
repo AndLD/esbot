@@ -224,6 +224,42 @@ describe('deduplicationService', () => {
         })
     })
 
+    it('should treat events with different milliseconds as duplicates', async () => {
+        const event1 = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', 'Millisecond Test', '2025-10-13T20:00:00.123Z', WEBSITES.RA)
+        const event2 = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a2', 'Millisecond Test', '2025-10-13T20:00:00.999Z', WEBSITES.DICE)
+        const ids = [event1._id, event2._id]
+        const updates: any[] = []
+
+        const duplicateGroup: ICSDuplicateGroup = {
+            _id: { title: 'millisecond test', startDate: '2025-10-13T20:00:00' }, // Truncated date
+            events: [
+                { _id: event1._id, websiteBaseUrl: event1.event.websiteBaseUrl },
+                { _id: event2._id, websiteBaseUrl: event2.event.websiteBaseUrl },
+            ],
+            count: 2,
+        }
+
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
+        mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([event1, event2])
+        mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
+            updates.push(...upd)
+            return Promise.resolve(upd.length)
+        })
+
+        await deduplicationService.runManualCheck()
+
+        // RA event should be original, DICE event should be duplicate
+        expect(updates).toContainEqual({
+            eventId: event1._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
+        })
+        expect(updates).toContainEqual({
+            eventId: event2._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION,
+        })
+    })
+
     it('should send PROCESSING events to AI queue, but not other statuses', async () => {
         const eventProcessing = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', 'AI Event', '2025-10-10T20:00:00.000Z', WEBSITES.RA, EVENT_STATUS.PROCESSING)
         const eventValidation = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a2', 'AI Event', '2025-10-10T20:00:00.000Z', WEBSITES.DICE, EVENT_STATUS.VALIDATION)

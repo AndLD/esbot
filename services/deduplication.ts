@@ -106,7 +106,10 @@ async function checkCrossSiteDuplications(options?: { skipQueuing?: boolean; onC
                 logger.info(`Processing chunk ${chunkIndex}/${chunks.length}...`)
 
                 const candidates = await eventsService.getDuplicateCandidatesForGroups(chunk)
-                const candidatesByGroup = Utils.groupBy(candidates, (c) => `${c.event.title.toLowerCase()}|${c.event.startDate}`)
+                const candidatesByGroup = Utils.groupBy(
+                    candidates,
+                    (c) => `${c.event.title.toLowerCase()}|${c.event.startDate.substring(0, 19)}`
+                )
 
                 const updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[] = []
                 const newlyReadyEvents: IMappedEventRecord[] = []

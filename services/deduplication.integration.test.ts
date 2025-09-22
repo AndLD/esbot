@@ -127,6 +127,27 @@ describe('deduplicationService - Integration Tests', () => {
         expect(lowerResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
     })
 
+    it('should treat events with different milliseconds as duplicates', async () => {
+        const commonTitle = 'Millisecond Test Event'
+        const date1 = '2025-11-05T20:00:00.123Z'
+        const date2 = '2025-11-05T20:00:00.987Z'
+        const originalSite = WEBSITES_ORIGINALITY_ORDER[0]
+        const duplicateSite = WEBSITES_ORIGINALITY_ORDER[1]
+
+        const event1 = createMockEvent(new ObjectId(), commonTitle, date1, originalSite)
+        const event2 = createMockEvent(new ObjectId(), commonTitle, date2, duplicateSite)
+
+        await eventsCollection.insertMany([event1, event2])
+
+        await deduplicationService.runManualCheck()
+
+        const result1 = await eventsCollection.findOne({ _id: event1._id })
+        const result2 = await eventsCollection.findOne({ _id: event2._id })
+
+        expect(result1.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+        expect(result2.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+    })
+
     it('should ignore and not process events with null or empty data', async () => {
         const eventNullTitle = createMockEvent(new ObjectId(), null, '2025-11-04T20:00:00.000Z', WEBSITES.RA)
         const eventEmptyTitle = createMockEvent(new ObjectId(), '', '2025-11-04T20:00:00.000Z', WEBSITES.RA)
