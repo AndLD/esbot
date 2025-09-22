@@ -1,6 +1,7 @@
 import { deduplicationService } from './deduplication'
 import { eventsService } from './events'
 import { aiService } from './ai'
+import { telegramService } from './telegram'
 import { Utils } from '../utils/utils'
 import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, ICSDuplicateGroup, IMappedEventRecord } from '../utils/interfaces/events'
 import { WEBSITES } from '../utils/constants'
@@ -9,6 +10,7 @@ import { ObjectId } from 'mongodb'
 // Mock dependencies
 jest.mock('./events')
 jest.mock('./ai')
+jest.mock('./telegram')
 jest.mock('../utils/utils', () => ({
     ...jest.requireActual('../utils/utils'),
     Utils: {
@@ -20,6 +22,7 @@ jest.mock('../utils/utils', () => ({
 
 const mockedEventsService = eventsService as jest.Mocked<typeof eventsService>
 const mockedAiService = aiService as jest.Mocked<typeof aiService>
+const mockedTelegramService = telegramService as jest.Mocked<typeof telegramService>
 
 describe('deduplicationService', () => {
     beforeEach(() => {
@@ -73,14 +76,14 @@ describe('deduplicationService', () => {
         expect(mockedEventsService.getCSDuplicateGroups).not.toHaveBeenCalled()
     })
 
-    it('should mark non-duplicates as READY', async () => {
-        const event1 = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', 'Event 1', '2025-10-10T20:00:00.000Z', WEBSITES.RA)
+    it('should mark non-duplicates as READY and queue for AI if PROCESSING', async () => {
+        const event1 = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', 'Event 1', '2025-10-10T20:00:00.000Z', WEBSITES.RA, EVENT_STATUS.PROCESSING)
         const ids = [event1._id]
         const updates: any[] = []
 
         mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([]) // No groups with count > 1
-        mockedEventsService.getEventsByIds.mockResolvedValue([event1]) // Add mock for the new call
+        mockedEventsService.getEventsByIds.mockResolvedValue([event1]) // For the final cleanup step
         mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
             updates.push(...upd)
             return Promise.resolve(upd.length)
@@ -88,12 +91,15 @@ describe('deduplicationService', () => {
 
         await deduplicationService.runManualCheck()
 
-        expect(mockedEventsService.getCSDuplicateGroups).toHaveBeenCalledWith(ids)
-        expect(updates).toHaveLength(1)
-        expect(updates[0]).toEqual({
+        // Check that the event is marked as READY
+        expect(updates).toContainEqual({
             eventId: event1._id.toString(),
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
         })
+
+        // Check that the event was sent to the AI queue
+        expect(mockedAiService.addEventsToGenerateTagsQueue).toHaveBeenCalledTimes(1)
+        expect(mockedAiService.addEventsToGenerateTagsQueue).toHaveBeenCalledWith([event1])
     })
 
     it('should handle a simple duplicate group and sort by originality', async () => {
@@ -267,6 +273,26 @@ describe('deduplicationService', () => {
         expect(mockedEventsService.getDuplicateCandidatesForGroups).toHaveBeenCalledTimes(1)
         // The final cleanup step should be skipped because the task was cancelled
         expect(mockedEventsService.bulkUpdateDuplicationStatus).toHaveBeenCalledTimes(1)
+    })
+
+    it('should not queue events for AI or Telegram when in test mode', async () => {
+        const event1 = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', 'Test Mode Event', '2025-10-15T20:00:00.000Z', WEBSITES.RA, EVENT_STATUS.PROCESSING)
+        const ids = [event1._id]
+
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getCSDuplicateGroups.mockResolvedValue([]) // No duplicate groups
+        mockedEventsService.getEventsByIds.mockResolvedValue([event1]) // For the final cleanup step
+
+        await deduplicationService.runTestModeCheck()
+
+        // The event should be marked as READY
+        expect(mockedEventsService.bulkUpdateDuplicationStatus).toHaveBeenCalledWith([
+            { eventId: event1._id.toString(), duplicationStatus: EVENT_DUPLICATION_STATUS.READY },
+        ])
+
+        // But nothing should be queued
+        expect(mockedAiService.addEventsToGenerateTagsQueue).not.toHaveBeenCalled()
+        expect(mockedTelegramService.addMessagesToQueue).not.toHaveBeenCalled()
     })
 
     it('should not run if a check is already in progress', async () => {
