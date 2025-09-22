@@ -582,7 +582,12 @@ async function getIdsForCSCheck(): Promise<ObjectId[]> {
             .collection<IMappedEventRecord>(COLLECTION.EVENTS)
             .find(
                 {
-                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                    duplicationStatus: {
+                        $in: [
+                            EVENT_DUPLICATION_STATUS.READY,
+                            EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+                        ]
+                    },
                     'event.title': { $nin: [null, ''] },
                     'event.startDate': { $nin: [null, ''] }
                 },
@@ -611,7 +616,7 @@ async function getCSDuplicateGroups(idsToProcess: ObjectId[]): Promise<ICSDuplic
                 {
                     $group: {
                         _id: {
-                            title: { $toLower: '$event.title' },
+                            title: { $toLower: { $trim: { input: '$event.title' } } },
                             startDate: { $substrCP: ['$event.startDate', 0, 19] }
                         },
                         events: {
@@ -636,32 +641,25 @@ async function getCSDuplicateGroups(idsToProcess: ObjectId[]): Promise<ICSDuplic
     }
 }
 
-async function getDuplicateCandidates(title: string, startDate: string) {
-    try {
-        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
-            'event.title': title,
-            'event.startDate': startDate,
-            duplicationStatus: { $ne: EVENT_DUPLICATION_STATUS.CS_DUPLICATION }
-        })
-    } catch (error: any) {
-        logger.error(`Failed to get duplicate candidates: ${error.message}`)
-        return []
-    }
-}
-
 async function getDuplicateCandidatesForGroups(
     groups: { _id: { title: string; startDate: string } }[]
 ) {
     try {
         const orQuery = groups.map((group) => ({
-            'event.title': group._id.title,
+            'event.title': {
+                $regex: `^\\s*${group._id.title.trim().split(/\s+/).join('\\s*')}\\s*$`,
+                $options: 'i'
+            },
             'event.startDate': { $regex: `^${group._id.startDate}` }
         }))
 
-        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, {
+        const filter = {
             $or: orQuery,
             duplicationStatus: { $ne: EVENT_DUPLICATION_STATUS.CS_DUPLICATION }
-        })
+        }
+        logger.debug(`getDuplicateCandidatesForGroups filter: ${JSON.stringify(filter)}`)
+
+        return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, filter)
     } catch (error: any) {
         logger.error(`Failed to get duplicate candidates for groups: ${error.message}`)
         return []
@@ -773,7 +771,6 @@ export const eventsService = {
     setEventsTagsBulk,
     setEventsStatusBulk,
     getCountEventsByStatus,
-    getDuplicateCandidates,
     getDuplicateCandidatesForGroups,
     bulkUpdateDuplicationStatus,
     getIdsForCSCheck,

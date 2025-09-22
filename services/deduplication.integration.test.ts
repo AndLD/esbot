@@ -2,12 +2,18 @@ import { deduplicationService } from './deduplication'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import { db, dbService } from './db'
-import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEventRecord } from '../utils/interfaces/events'
+import {
+    EVENT_DUPLICATION_STATUS,
+    EVENT_STATUS,
+    IMappedEventRecord
+} from '../utils/interfaces/events'
 import { WEBSITES, WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { ObjectId } from 'mongodb'
 import dotenv from 'dotenv'
 
 dotenv.config({ path: `.env.${process.env.NODE_ENV || 'development'}` })
+
+jest.setTimeout(30000)
 
 // Mock downstream services to prevent side-effects
 jest.mock('./ai')
@@ -41,12 +47,12 @@ const createMockEvent = (
         eventUrl: 'http://test.com',
         cost: null,
         ticketsUrl: null,
-        imageUrl: null,
+        imageUrl: null
     },
     createdAt: Date.now(),
     status,
     duplicationStatus,
-    rating: 0,
+    rating: 0
 })
 
 describe('deduplicationService - Integration Tests', () => {
@@ -75,11 +81,16 @@ describe('deduplicationService - Integration Tests', () => {
         const duplicateSite = WEBSITES_ORIGINALITY_ORDER[1]
 
         const eventOriginal = createMockEvent(new ObjectId(), commonTitle, commonDate, originalSite)
-        const eventDuplicate = createMockEvent(new ObjectId(), commonTitle, commonDate, duplicateSite)
+        const eventDuplicate = createMockEvent(
+            new ObjectId(),
+            commonTitle,
+            commonDate,
+            duplicateSite
+        )
 
         await eventsCollection.insertMany([eventOriginal, eventDuplicate])
 
-        await deduplicationService.runManualCheck()
+        await deduplicationService.runTestModeCheck()
 
         const originalResult = await eventsCollection.findOne({ _id: eventOriginal._id })
         const duplicateResult = await eventsCollection.findOne({ _id: eventDuplicate._id })
@@ -94,12 +105,24 @@ describe('deduplicationService - Integration Tests', () => {
         const highOriginalitySite = WEBSITES_ORIGINALITY_ORDER[0]
         const lowOriginalitySite = WEBSITES_ORIGINALITY_ORDER[5]
 
-        const existingOriginal = createMockEvent(new ObjectId(), commonTitle, commonDate, lowOriginalitySite, EVENT_STATUS.READY, EVENT_DUPLICATION_STATUS.READY)
-        const newChallenger = createMockEvent(new ObjectId(), commonTitle, commonDate, highOriginalitySite)
+        const existingOriginal = createMockEvent(
+            new ObjectId(),
+            commonTitle,
+            commonDate,
+            lowOriginalitySite,
+            EVENT_STATUS.READY,
+            EVENT_DUPLICATION_STATUS.READY
+        )
+        const newChallenger = createMockEvent(
+            new ObjectId(),
+            commonTitle,
+            commonDate,
+            highOriginalitySite
+        )
 
         await eventsCollection.insertMany([existingOriginal, newChallenger])
 
-        await deduplicationService.runManualCheck()
+        await deduplicationService.runTestModeCheck()
 
         const originalResult = await eventsCollection.findOne({ _id: existingOriginal._id })
         const challengerResult = await eventsCollection.findOne({ _id: newChallenger._id })
@@ -113,12 +136,22 @@ describe('deduplicationService - Integration Tests', () => {
         const originalSite = WEBSITES_ORIGINALITY_ORDER[0]
         const duplicateSite = WEBSITES_ORIGINALITY_ORDER[1]
 
-        const eventUpper = createMockEvent(new ObjectId(), 'Case Test Event', commonDate, originalSite)
-        const eventLower = createMockEvent(new ObjectId(), 'case test event', commonDate, duplicateSite)
+        const eventUpper = createMockEvent(
+            new ObjectId(),
+            'Case Test Event',
+            commonDate,
+            originalSite
+        )
+        const eventLower = createMockEvent(
+            new ObjectId(),
+            'case test event',
+            commonDate,
+            duplicateSite
+        )
 
         await eventsCollection.insertMany([eventUpper, eventLower])
 
-        await deduplicationService.runManualCheck()
+        await deduplicationService.runTestModeCheck()
 
         const upperResult = await eventsCollection.findOne({ _id: eventUpper._id })
         const lowerResult = await eventsCollection.findOne({ _id: eventLower._id })
@@ -139,7 +172,31 @@ describe('deduplicationService - Integration Tests', () => {
 
         await eventsCollection.insertMany([event1, event2])
 
-        await deduplicationService.runManualCheck()
+        await deduplicationService.runTestModeCheck()
+
+        const result1 = await eventsCollection.findOne({ _id: event1._id })
+        const result2 = await eventsCollection.findOne({ _id: event2._id })
+
+        expect(result1.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+        expect(result2.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+    })
+
+    it('should treat titles with different whitespace as duplicates', async () => {
+        const commonDate = '2025-11-06T20:00:00.000Z'
+        const originalSite = WEBSITES_ORIGINALITY_ORDER[0]
+        const duplicateSite = WEBSITES_ORIGINALITY_ORDER[1]
+
+        const event1 = createMockEvent(
+            new ObjectId(),
+            '  Whitespace Test  ',
+            commonDate,
+            originalSite
+        )
+        const event2 = createMockEvent(new ObjectId(), 'Whitespace Test', commonDate, duplicateSite)
+
+        await eventsCollection.insertMany([event1, event2])
+
+        await deduplicationService.runTestModeCheck()
 
         const result1 = await eventsCollection.findOne({ _id: event1._id })
         const result2 = await eventsCollection.findOne({ _id: event2._id })
@@ -149,21 +206,48 @@ describe('deduplicationService - Integration Tests', () => {
     })
 
     it('should ignore and not process events with null or empty data', async () => {
-        const eventNullTitle = createMockEvent(new ObjectId(), null, '2025-11-04T20:00:00.000Z', WEBSITES.RA)
-        const eventEmptyTitle = createMockEvent(new ObjectId(), '', '2025-11-04T20:00:00.000Z', WEBSITES.RA)
-        const eventNullDate = createMockEvent(new ObjectId(), 'Event With Null Date', null, WEBSITES.RA)
+        const commonDate = '2025-11-04T20:00:00.000Z'
 
-        await eventsCollection.insertMany([eventNullTitle, eventEmptyTitle, eventNullDate])
+        const eventNullTitle = createMockEvent(new ObjectId(), null, commonDate, WEBSITES.RA)
+        const eventEmptyTitle = createMockEvent(new ObjectId(), '', commonDate, WEBSITES.RA)
+        const eventNullDate = createMockEvent(
+            new ObjectId(),
+            'Event With Null Date',
+            null,
+            WEBSITES.RA
+        )
+        const correctEvent = createMockEvent(
+            new ObjectId(),
+            'Valid Event',
+            commonDate,
+            WEBSITES_ORIGINALITY_ORDER[0]
+        )
 
-        await deduplicationService.runManualCheck()
+        await eventsCollection.insertMany([
+            eventNullTitle,
+            eventEmptyTitle,
+            eventNullDate,
+            correctEvent
+        ])
+
+        await deduplicationService.runTestModeCheck()
 
         const nullTitleResult = await eventsCollection.findOne({ _id: eventNullTitle._id })
         const emptyTitleResult = await eventsCollection.findOne({ _id: eventEmptyTitle._id })
         const nullDateResult = await eventsCollection.findOne({ _id: eventNullDate._id })
+        const correctEventResult = await eventsCollection.findOne({ _id: correctEvent._id })
 
         // Status should remain unchanged because they were filtered out at the start
-        expect(nullTitleResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING)
-        expect(emptyTitleResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING)
-        expect(nullDateResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING)
+        expect(nullTitleResult.duplicationStatus).toBe(
+            EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+        )
+        expect(emptyTitleResult.duplicationStatus).toBe(
+            EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+        )
+        expect(nullDateResult.duplicationStatus).toBe(
+            EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+        )
+        // The valid event should be processed normally
+        expect(correctEventResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
     })
 })

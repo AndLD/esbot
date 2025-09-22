@@ -127,6 +127,9 @@ export const Utils = {
 
         return str
     },
+    escapeRegex(str: string) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    },
     escapeTags(tags: string[]) {
         if (!tags || !tags.length) {
             return []

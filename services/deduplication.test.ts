@@ -224,6 +224,42 @@ describe('deduplicationService', () => {
         })
     })
 
+    it('should treat titles with different whitespace as duplicates', async () => {
+        const eventSpaced = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', '  Whitespace Test  ', '2025-10-12T21:00:00.000Z', WEBSITES.RA)
+        const eventTrimmed = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a2', 'Whitespace Test', '2025-10-12T21:00:00.000Z', WEBSITES.DICE)
+        const ids = [eventSpaced._id, eventTrimmed._id]
+        const updates: any[] = []
+
+        const duplicateGroup: ICSDuplicateGroup = {
+            _id: { title: 'whitespace test', startDate: '2025-10-12T21:00:00' }, // Aggregation returns trimmed, lowercase title
+            events: [
+                { _id: eventSpaced._id, websiteBaseUrl: eventSpaced.event.websiteBaseUrl },
+                { _id: eventTrimmed._id, websiteBaseUrl: eventTrimmed.event.websiteBaseUrl },
+            ],
+            count: 2,
+        }
+
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
+        mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([eventSpaced, eventTrimmed])
+        mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
+            updates.push(...upd)
+            return Promise.resolve(upd.length)
+        })
+
+        await deduplicationService.runManualCheck()
+
+        // RA event should be original, DICE event should be duplicate
+        expect(updates).toContainEqual({
+            eventId: eventSpaced._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
+        })
+        expect(updates).toContainEqual({
+            eventId: eventTrimmed._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION,
+        })
+    })
+
     it('should treat events with different milliseconds as duplicates', async () => {
         const event1 = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', 'Millisecond Test', '2025-10-13T20:00:00.123Z', WEBSITES.RA)
         const event2 = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a2', 'Millisecond Test', '2025-10-13T20:00:00.999Z', WEBSITES.DICE)
@@ -280,6 +316,44 @@ describe('deduplicationService', () => {
         // eventProcessing is original due to website order and should be sent to AI
         expect(mockedAiService.addEventsToGenerateTagsQueue).toHaveBeenCalledTimes(1)
         expect(mockedAiService.addEventsToGenerateTagsQueue).toHaveBeenCalledWith([eventProcessing])
+    })
+
+    it('should prioritize listed websites over unlisted ones', async () => {
+        const knownWebsiteEvent = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a1', 'Originality Test', '2025-10-14T20:00:00.000Z', WEBSITES.RA)
+        const unknownWebsiteEvent = createMockEvent('65a6a8a8a8a8a8a8a8a8a8a2', 'Originality Test', '2025-10-14T20:00:00.000Z', 'unknown-website' as WEBSITES)
+        const ids = [knownWebsiteEvent._id, unknownWebsiteEvent._id]
+        const updates: any[] = []
+
+        const duplicateGroup: ICSDuplicateGroup = {
+            _id: { title: 'originality test', startDate: '2025-10-14T20:00:00' },
+            events: [
+                { _id: knownWebsiteEvent._id, websiteBaseUrl: knownWebsiteEvent.event.websiteBaseUrl },
+                { _id: unknownWebsiteEvent._id, websiteBaseUrl: unknownWebsiteEvent.event.websiteBaseUrl },
+            ],
+            count: 2,
+        }
+
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
+        // Return the unknown one first to ensure sorting is effective
+        mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([unknownWebsiteEvent, knownWebsiteEvent])
+        mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
+            updates.push(...upd)
+            return Promise.resolve(upd.length)
+        })
+
+        await deduplicationService.runManualCheck()
+
+        // The known website (RA) should be the original
+        expect(updates).toContainEqual({
+            eventId: knownWebsiteEvent._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
+        })
+        // The unknown website event should be the duplicate
+        expect(updates).toContainEqual({
+            eventId: unknownWebsiteEvent._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION,
+        })
     })
 
     it('should be interruptible by the stop command', async () => {
