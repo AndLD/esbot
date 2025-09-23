@@ -26,7 +26,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         sourceEventId: event.id.toString(),
         datePosted: event.visible_at || null,
         title: event.title,
-        startDate: event.datetime_utc,
+        startDate: Utils.normalizeDate(event.datetime_utc),
         endDate: event.enddatetime_utc || null,
         category: tags,
         ...Utils.getAllTagFields(tags, event.title),

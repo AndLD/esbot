@@ -9,7 +9,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
 import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import {
@@ -221,7 +221,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                         sourceEventId: event.id,
                         datePosted: new Date(event.dates.announcement_date).toISOString(),
                         title: event.name,
-                        startDate: new Date(event.dates.event_start_date).toISOString(),
+                        startDate: Utils.normalizeDate(event.dates.event_start_date),
                         endDate: new Date(event.dates.event_end_date).toISOString(),
                         category:
                             Array.isArray(event.tags_types) && event.tags_types.length
@@ -323,7 +323,8 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                         messageQueueRecords.push({
                             message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
                             mappedEvent: eventRecordBody.event,
-                            status: eventRecordBody.status
+                            status: eventRecordBody.status,
+                            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
                         })
                     }
                 }
@@ -340,7 +341,9 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
 
                 aiService.addEventsToGenerateTagsQueue(
                     mappedEventRecords.filter(
-                        (eventRecord) => eventRecord.status === EVENT_STATUS.PROCESSING
+                        (eventRecord) =>
+                            eventRecord.status === EVENT_STATUS.PROCESSING &&
+                            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
                     )
                 )
 

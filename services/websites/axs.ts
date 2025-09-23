@@ -48,7 +48,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         sourceEventId: event.id,
         datePosted: event.announceDatetimeUtc,
         title,
-        startDate: event.eventStartDatetimeUtc,
+        startDate: Utils.normalizeDate(event.eventStartDatetimeUtc),
         endDate: event.eventEndDatetimeUtc,
         category: categories,
         ...Utils.getAllTagFields(categories, title),

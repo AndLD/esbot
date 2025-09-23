@@ -12,7 +12,9 @@
         "staging": "NODE_ENV=staging nodemon index.ts",
         "build": "tsc && cpx \"src/cert/*.pem\" ts-built/cert",
         "format": "prettier --config .prettierrc.json --write .",
-        "test": "jest"
+        "test": "jest",
+        "run:csdc-live-validation": "ts-node scripts/csdcLiveValidation.ts",
+        "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts"
     },
     "license": "ISC",
     "devDependencies": {

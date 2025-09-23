@@ -10,7 +10,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
+import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
 import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
 import { IEvent, IEventListing, IArtist, ITicket } from '../../utils/interfaces/websites/ra'
 import { Utils } from '../../utils/utils'
@@ -387,7 +387,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                         sourceEventId: event.id,
                         datePosted: event.datePosted,
                         title: event.title,
-                        startDate: event.startTime,
+                        startDate: Utils.normalizeDate(event.startTime),
                         endDate: event.endTime,
                         category: tags.join(' - '),
                         ...Utils.getAllTagFields(tags, event.title),
@@ -451,7 +451,8 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                     messageQueueRecords.push({
                         message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
                         mappedEvent: eventRecordBody.event,
-                        status: eventRecordBody.status
+                        status: eventRecordBody.status,
+                        duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
                     })
                 }
             }
@@ -467,7 +468,11 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             }
 
             aiService.addEventsToGenerateTagsQueue(
-                mappedEventRecords.filter((records) => records.status === EVENT_STATUS.PROCESSING)
+                mappedEventRecords.filter(
+                    (record) =>
+                        record.status === EVENT_STATUS.PROCESSING &&
+                        record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
+                )
             )
 
             telegramService.addMessagesToQueue(messageQueueRecords)

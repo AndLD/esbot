@@ -12,7 +12,12 @@ import { Utils } from '../../utils/utils'
 import { jsonService } from '../json'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
-import { EVENT_STATUS, IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
+import {
+    EVENT_DUPLICATION_STATUS,
+    EVENT_STATUS,
+    IMappedCost,
+    IMappedEvent
+} from '../../utils/interfaces/events'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { IApiResponse, IEvent, IOfferResponse } from '../../utils/interfaces/websites/ticketmaster'
 import { telegramService } from '../telegram'
@@ -219,7 +224,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         sourceEventId: event.id,
         datePosted: null,
         title: event.name,
-        startDate: event.dates.start.dateTime,
+        startDate: Utils.normalizeDate(event.dates.start.dateTime),
         endDate: event.dates.end?.dateTime || null,
         category: categories.length
             ? `${Array.from(new Set(categories)).join(' - ')}${
@@ -546,7 +551,8 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                         messageQueueRecords.push({
                             message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
                             mappedEvent: eventRecordBody.event,
-                            status: eventRecordBody.status
+                            status: eventRecordBody.status,
+                            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
                         })
                     }
                 }
@@ -563,7 +569,9 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
 
                 aiService.addEventsToGenerateTagsQueue(
                     mappedEventRecords.filter(
-                        (records) => records.status === EVENT_STATUS.PROCESSING
+                        (record) =>
+                            record.status === EVENT_STATUS.PROCESSING &&
+                            record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
                     )
                 )
 

@@ -19,11 +19,13 @@ import { Utils } from '../utils/utils'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
     IMappedShortEventRecord,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
+import { csDuplicationCheckService } from './csDuplicationCheck'
 
 const logger = getLogger('services/telegram')
 
@@ -227,6 +229,32 @@ async function _setupBot(botId: string) {
                     [EVENT_STATUS.VALIDATION]: 0,
                     [EVENT_STATUS.ERROR]: 0
                 } as Record<EVENT_STATUS, number>,
+                eventsCountByDuplicationStatuses: {
+                    [EVENT_DUPLICATION_STATUS.READY]: 0,
+                    [EVENT_DUPLICATION_STATUS.CS_DUPLICATION]: 0,
+                    [EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING]: 0
+                } as Record<EVENT_DUPLICATION_STATUS, number>,
+                eventsCountByReadyDuplicationStatus: {
+                    [EVENT_STATUS.READY]: 0,
+                    [EVENT_STATUS.BUILD]: 0,
+                    [EVENT_STATUS.PROCESSING]: 0,
+                    [EVENT_STATUS.VALIDATION]: 0,
+                    [EVENT_STATUS.ERROR]: 0
+                } as Record<EVENT_STATUS, number>,
+                eventsCountByWebsitesReadyDuplication: {
+                    [WEBSITES.RA]: 0,
+                    [WEBSITES.DICE]: 0,
+                    [WEBSITES.TICKETMASTER]: 0,
+                    [WEBSITES.AXS]: 0,
+                    [WEBSITES.EVENTBRITE]: 0,
+                    [WEBSITES.ALLEVENTS]: 0,
+                    [WEBSITES.TODAYTIX]: 0,
+                    [WEBSITES.STUBHUB]: 0,
+                    [WEBSITES.LIVENATION]: 0,
+                    [WEBSITES.SEATGEEK]: 0,
+                    [WEBSITES.VIVIDSEATS]: 0,
+                    OTHER: 0
+                } as Record<WEBSITES | 'OTHER', number>,
                 eventsWithEmptyTagsCount: 0,
                 eventsCountByWebsites: {
                     [WEBSITES.RA]: 0,
@@ -270,6 +298,30 @@ async function _setupBot(botId: string) {
                     counters.eventsCountByStatuses[shortEvent.status]++
                 }
 
+                // Count events by duplication statuses
+                if (shortEvent.duplicationStatus in counters.eventsCountByDuplicationStatuses) {
+                    counters.eventsCountByDuplicationStatuses[shortEvent.duplicationStatus]++
+                }
+
+                if (shortEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.READY) {
+                    // Count events by statuses (event duplication status is READY)
+                    if (shortEvent.status in counters.eventsCountByReadyDuplicationStatus) {
+                        counters.eventsCountByReadyDuplicationStatus[shortEvent.status]++
+                    }
+
+                    // Count events by websites (event duplication status is READY)
+                    if (
+                        shortEvent.event.websiteBaseUrl in
+                        counters.eventsCountByWebsitesReadyDuplication
+                    ) {
+                        counters.eventsCountByWebsitesReadyDuplication[
+                            shortEvent.event.websiteBaseUrl
+                        ]++
+                    } else {
+                        counters.eventsCountByWebsitesReadyDuplication.OTHER++
+                    }
+                }
+
                 // getCountOfEventsWithEmptyTags
                 if (
                     shortEvent.status === EVENT_STATUS.VALIDATION &&
@@ -291,6 +343,7 @@ async function _setupBot(botId: string) {
 
             let message = `Env: ${environment}.\n`
             message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nCS duplication check ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
             message += `\nAI queue ${aiService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
@@ -333,6 +386,21 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             message += `\n\nEvents by statuses:`
             Object.keys(counters.eventsCountByStatuses).length
                 ? Object.entries(counters.eventsCountByStatuses).forEach((entry) => {
+                      message += `
+- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `\n\nEvents by statuses (duplication status is READY):`
+            Object.keys(counters.eventsCountByReadyDuplicationStatus).length
+                ? Object.entries(counters.eventsCountByReadyDuplicationStatus).forEach((entry) => {
+                      message += `\n- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `\n\nEvents by duplication statuses:`
+            Object.keys(counters.eventsCountByDuplicationStatuses).length
+                ? Object.entries(counters.eventsCountByDuplicationStatuses).forEach((entry) => {
                       message += `\n- ${entry[0]}: ${entry[1]}`
                   })
                 : '\n-'
@@ -342,6 +410,15 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
                 ? Object.entries(counters.eventsCountByWebsites).forEach((entry) => {
                       message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
                   })
+                : '\n-'
+
+            message += `\n\nEvents by websites (duplication status is READY):`
+            Object.keys(counters.eventsCountByWebsitesReadyDuplication).length
+                ? Object.entries(counters.eventsCountByWebsitesReadyDuplication).forEach(
+                      (entry) => {
+                          message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
+                      }
+                  )
                 : '\n-'
 
             const messagesInQueue = _getTotalMessagesOnQueue()
@@ -446,7 +523,8 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             }
         } else if (message === 'load_ai_queue') {
             const processingEventRecords = await eventsService.getEventsByStatus(
-                EVENT_STATUS.PROCESSING
+                EVENT_STATUS.PROCESSING,
+                EVENT_DUPLICATION_STATUS.READY
             )
             if (processingEventRecords.length > 0) {
                 aiService.addEventsToGenerateTagsQueue(processingEventRecords)
@@ -471,7 +549,7 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             } else {
                 await ctx.reply('Missing website label')
             }
-        } else if (message === 'get_duplications') {
+        } else if (message === 'get_source_event_id_duplications_per_website') {
             const shortEvents = await eventsService.getAllShortEvents()
 
             const eventsObj: Record<string, true> = {}
@@ -497,8 +575,23 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
             }
 
             const message = `Found ${duplicationsCount} duplications in events.`
-            logger.warn(`get_duplications command result: ${message}`, duplicationsObj)
+            logger.warn(
+                `get_source_event_id_duplications_per_website command result: ${message}`,
+                duplicationsObj
+            )
             await ctx.reply(message)
+        } else if (message === 'start_cs_duplication_check') {
+            csDuplicationCheckService.init()
+            await ctx.reply('CS duplication check started')
+        } else if (message === 'stop_cs_duplication_check') {
+            csDuplicationCheckService.stop()
+            await ctx.reply('CS duplication check stopped')
+        } else if (message === 'run_cs_duplication_check') {
+            ctx.reply('Manual CS duplication check initiated...')
+            csDuplicationCheckService.runManualCheck()
+        } else if (message === 'run_cs_duplication_check_test_mode') {
+            ctx.reply('Manual CS duplication check initiated in TEST MODE (queuing disabled)...')
+            csDuplicationCheckService.runTestModeCheck()
         }
     })
 
@@ -678,11 +771,12 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
 }
 
 function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
-    if (!SEND_ALL_PARSED_EVENTS_FOR_VALIDATION) {
-        messagesQueueRecords = messagesQueueRecords.filter(
-            (messagesQueueRecord) => messagesQueueRecord.status === EVENT_STATUS.VALIDATION
-        )
-    }
+    messagesQueueRecords = messagesQueueRecords.filter(
+        (record) =>
+            record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
+            ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && record.status === EVENT_STATUS.READY) ||
+                (SEND_PARSED_EVENTS_TO_TELEGRAM && record.status === EVENT_STATUS.VALIDATION))
+    )
 
     if (!messagesQueueRecords.length) {
         return []
@@ -750,7 +844,8 @@ async function _pushNotPostedEventsToQueue() {
         return {
             message,
             mappedEvent: eventRecord.event,
-            status: eventRecord.status
+            status: eventRecord.status,
+            duplicationStatus: eventRecord.duplicationStatus
         }
     })
     messagesQueueRecords = telegramService.addMessagesToQueue(messagesQueueRecords)

@@ -1,4 +1,5 @@
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
@@ -369,7 +370,8 @@ async function processMappedEvents(
                 messageQueueRecords.push({
                     message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
                     mappedEvent: eventRecordBody.event,
-                    status: eventRecordBody.status
+                    status: eventRecordBody.status,
+                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
                 })
             }
         }
@@ -383,7 +385,11 @@ async function processMappedEvents(
         }
 
         aiService.addEventsToGenerateTagsQueue(
-            mappedEventRecords.filter((record) => record.status === EVENT_STATUS.PROCESSING)
+            mappedEventRecords.filter(
+                (record) =>
+                    record.status === EVENT_STATUS.PROCESSING &&
+                    record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
+            )
         )
         telegramService.addMessagesToQueue(messageQueueRecords)
 

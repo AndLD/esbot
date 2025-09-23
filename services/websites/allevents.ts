@@ -156,7 +156,7 @@ async function parseAdditionalInfoForEvent(
 }
 
 function formatDate(secondsSince1970: string) {
-    return new Date(parseInt(secondsSince1970) * 1000).toISOString()
+    return Utils.normalizeDate(new Date(parseInt(secondsSince1970) * 1000).toISOString())
 }
 
 function mapEvent(event: IEvent): IMappedEvent {
