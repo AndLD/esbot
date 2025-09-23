@@ -55,7 +55,7 @@ const createMockEvent = (
     rating: 0
 })
 
-describe('deduplicationService - Integration Tests', () => {
+describe('csDuplicationCheckService - Integration Tests', () => {
     let eventsCollection: any
 
     beforeAll(async () => {

@@ -184,7 +184,7 @@ async function processQueue(force = false) {
     }
 }
 
-async function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
+function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
     generateTagsQueue.push(
         ...eventRecords.map((eventRecord) => {
             let description = (

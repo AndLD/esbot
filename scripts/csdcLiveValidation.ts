@@ -6,7 +6,7 @@ import dotenv from 'dotenv'
 
 dotenv.config({ path: `.env.${process.env.NODE_ENV || 'development'}` })
 
-const logger = getLogger('scripts/liveValidation')
+const logger = getLogger('scripts/csdcLiveValidation')
 
 async function runCSDCLiveAnalysis() {
     logger.info('Connecting to database...')

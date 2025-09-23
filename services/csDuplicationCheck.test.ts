@@ -31,7 +31,7 @@ const mockedEventsService = eventsService as jest.Mocked<typeof eventsService>
 const mockedAiService = aiService as jest.Mocked<typeof aiService>
 const mockedTelegramService = telegramService as jest.Mocked<typeof telegramService>
 
-describe('deduplicationService', () => {
+describe('csDuplicationCheckService', () => {
     beforeEach(() => {
         // Reset mocks before each test
         jest.clearAllMocks()
