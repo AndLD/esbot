@@ -117,7 +117,7 @@ export const Utils = {
         return Utils.escapeDots(Utils.escapeText(str).replace(/([()[]])/g, '\\$1'), format)
     },
     escapeText(str: string) {
-        return Utils.escapeSpecialChars(str.replace(/([_`~])/g, '\\$1').replace(/\*/g, ''))
+        return Utils.escapeSpecialChars(str.replace(/@/g, '').replace(/([_`~])/g, '\\$1').replace(/\*/g, ''))
     },
     escapeDots(str: string, format: MESSAGE_FORMAT) {
         // Escape all dots with a backslash (for Markdown/Telegram)
@@ -140,7 +140,7 @@ export const Utils = {
                 tags
                     .map((item) => {
                         const unified = Utils.escapeSpecialChars(
-                            item.replace(/([_`~\s.,!?’'+\-])/g, '')
+                            item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
                         ).toLowerCase()
 
                         if (unified.length === 3) {
@@ -227,7 +227,13 @@ export const Utils = {
             processTags(eventTextTags, escapedTags)
         }
 
-        return Array.from(new Set(escapedTags))
+        const finalTags = new Set(escapedTags)
+
+        TAGS_TO_BE_REMOVED.forEach((tagToRemove) => {
+            finalTags.delete(tagToRemove)
+        })
+
+        return Array.from(finalTags)
     },
     getAllTagFields(tags: string[] | null | undefined, eventTextToParseTags: string) {
         const initialTags = tags ? Utils.escapeTags(tags) : null
@@ -1050,7 +1056,11 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'throwback',
                 'retro night',
                 'nostalgia party',
-                'y2k'
+                'y2k',
+                '2000smusic',
+                '90smusic',
+                '80smusic',
+                '00s'
             ],
             Disco: ['disco', 'funk', 'boogie', 'nu-disco', 'groovy'],
             LGBTQ: [
@@ -1265,6 +1275,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
 
     return Utils.escapeCategoryAndTriggerTags(RAW_CATEGORIES)
 })()
+export const TAGS_TO_BE_REMOVED = []
 export const CATEGORIES = (() => {
     return {
         ...CATEGORIES_WITHOUT_NOT_USED_CATEGORIES,
