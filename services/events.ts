@@ -657,7 +657,6 @@ async function getDuplicateCandidatesForGroups(
             $or: orQuery,
             duplicationStatus: { $ne: EVENT_DUPLICATION_STATUS.CS_DUPLICATION }
         }
-        logger.debug(`getDuplicateCandidatesForGroups filter: ${JSON.stringify(filter)}`)
 
         return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, filter)
     } catch (error: any) {
