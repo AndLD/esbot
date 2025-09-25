@@ -6,7 +6,10 @@ import {
     ICSDuplicateGroup,
     IMappedEventRecord
 } from '../utils/interfaces/events'
-import { WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
+import {
+    ALLOW_ORIGINAL_EVENT_REDEFINITION,
+    WEBSITES_ORIGINALITY_ORDER
+} from '../utils/constants'
 import { Utils } from '../utils/utils'
 import { aiService } from './ai'
 import { telegramService } from './telegram'
@@ -70,6 +73,47 @@ async function runTestModeCheck() {
     }
     shouldCancelTask = false
     await checkCrossSiteDuplications({ skipQueuing: true })
+}
+
+function _handleDuplicateGroup(
+    group: IMappedEventRecord[],
+    updates: { eventId: string; duplicationStatus: EVENT_DUPLICATION_STATUS }[],
+    newlyReadyEvents: IMappedEventRecord[],
+    eventsForAIQueue: IMappedEventRecord[]
+) {
+    group.sort((a, b) => {
+        const indexA = WEBSITES_ORIGINALITY_ORDER.indexOf(a.event.websiteBaseUrl)
+        const indexB = WEBSITES_ORIGINALITY_ORDER.indexOf(b.event.websiteBaseUrl)
+
+        if (indexA === -1 && indexB === -1) return 0
+        if (indexA === -1) return 1
+        if (indexB === -1) return -1
+
+        return indexA - indexB
+    })
+
+    const originalEvent = group[0]
+    const duplicateEvents = group.slice(1)
+
+    if (originalEvent.duplicationStatus !== EVENT_DUPLICATION_STATUS.READY) {
+        updates.push({
+            eventId: originalEvent._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+        })
+        newlyReadyEvents.push(originalEvent)
+        if (originalEvent.status === EVENT_STATUS.PROCESSING) {
+            eventsForAIQueue.push(originalEvent)
+        }
+    }
+
+    for (const event of duplicateEvents) {
+        if (event.duplicationStatus !== EVENT_DUPLICATION_STATUS.CS_DUPLICATION) {
+            updates.push({
+                eventId: event._id.toString(),
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
+            })
+        }
+    }
 }
 
 async function checkCrossSiteDuplications(options?: {
@@ -136,71 +180,23 @@ async function checkCrossSiteDuplications(options?: {
                     )
 
                     if (existingOriginal) {
-                        logger.info(
-                            `Existing original found: ${existingOriginal._id.toString()} with status ${existingOriginal.duplicationStatus}`
-                        )
-                        for (const event of group) {
-                            logger.info(
-                                `Processing event in group: ${event._id.toString()} with status ${event.duplicationStatus}`
-                            )
-                            if (
-                                event.duplicationStatus ===
-                                EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                            ) {
-                                logger.info(`Marking ${event._id.toString()} as CS_DUPLICATION`)
-                                updates.push({
-                                    eventId: event._id.toString(),
-                                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
-                                })
+                        if (ALLOW_ORIGINAL_EVENT_REDEFINITION) {
+                            _handleDuplicateGroup(group, updates, newlyReadyEvents, eventsForAIQueue)
+                        } else {
+                            for (const event of group) {
+                                if (
+                                    event.duplicationStatus ===
+                                    EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+                                ) {
+                                    updates.push({
+                                        eventId: event._id.toString(),
+                                        duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
+                                    })
+                                }
                             }
                         }
-                        logger.info(
-                            `Updates array after processing group: ${JSON.stringify(updates)}`
-                        )
                     } else {
-                        group.sort((a, b) => {
-                            const indexA = WEBSITES_ORIGINALITY_ORDER.indexOf(
-                                a.event.websiteBaseUrl
-                            )
-                            const indexB = WEBSITES_ORIGINALITY_ORDER.indexOf(
-                                b.event.websiteBaseUrl
-                            )
-
-                            if (indexA === -1 && indexB === -1) return 0
-                            if (indexA === -1) return 1
-                            if (indexB === -1) return -1
-
-                            return indexA - indexB
-                        })
-
-                        const originalEvent = group[0]
-                        const duplicateEvents = group.slice(1)
-
-                        if (
-                            originalEvent.duplicationStatus ===
-                            EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                        ) {
-                            updates.push({
-                                eventId: originalEvent._id.toString(),
-                                duplicationStatus: EVENT_DUPLICATION_STATUS.READY
-                            })
-                            newlyReadyEvents.push(originalEvent)
-                            if (originalEvent.status === EVENT_STATUS.PROCESSING) {
-                                eventsForAIQueue.push(originalEvent)
-                            }
-                        }
-
-                        for (const event of duplicateEvents) {
-                            if (
-                                event.duplicationStatus ===
-                                EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                            ) {
-                                updates.push({
-                                    eventId: event._id.toString(),
-                                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
-                                })
-                            }
-                        }
+                        _handleDuplicateGroup(group, updates, newlyReadyEvents, eventsForAIQueue)
                     }
                 }
 
@@ -279,6 +275,9 @@ async function checkCrossSiteDuplications(options?: {
         }
 
         logger.info('Cross-site duplication check finished.')
+    } catch (error) {
+        logger.error('An error occurred during cross-site duplication check:', error)
+        throw error
     } finally {
         isChecking = false
     }
@@ -296,3 +295,5 @@ export const csDuplicationCheckService = {
     runTestModeCheck,
     checkCrossSiteDuplications
 }
+
+

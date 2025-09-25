@@ -7,6 +7,7 @@ import {
     EVENT_STATUS,
     IMappedEventRecord
 } from '../utils/interfaces/events'
+import * as constants from '../utils/constants'
 import { WEBSITES, WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { ObjectId } from 'mongodb'
 import dotenv from 'dotenv'
@@ -131,6 +132,49 @@ describe('csDuplicationCheckService - Integration Tests', () => {
         expect(challengerResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
     })
 
+    it('should redefine original if a more original one appears and flag is ON', async () => {
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: true,
+            writable: true
+        })
+
+        const commonTitle = 'Redefine Original Test'
+        const commonDate = '2025-11-07T20:00:00.000Z'
+        const highOriginalitySite = WEBSITES_ORIGINALITY_ORDER[0] // e.g., RA
+        const lowOriginalitySite = WEBSITES_ORIGINALITY_ORDER[5] // e.g., Vividseats
+
+        const existingOriginal = createMockEvent(
+            new ObjectId(),
+            commonTitle,
+            commonDate,
+            lowOriginalitySite,
+            EVENT_STATUS.READY,
+            EVENT_DUPLICATION_STATUS.READY
+        )
+        const newChallenger = createMockEvent(
+            new ObjectId(),
+            commonTitle,
+            commonDate,
+            highOriginalitySite
+        )
+
+        await eventsCollection.insertMany([existingOriginal, newChallenger])
+
+        await csDuplicationCheckService.runTestModeCheck()
+
+        const oldOriginalResult = await eventsCollection.findOne({ _id: existingOriginal._id })
+        const newOriginalResult = await eventsCollection.findOne({ _id: newChallenger._id })
+
+        expect(oldOriginalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+        expect(newOriginalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+
+        // Restore the original value
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: false,
+            writable: true
+        })
+    })
+
     it('should handle case-insensitivity correctly', async () => {
         const commonDate = '2025-11-03T20:00:00.000Z'
         const originalSite = WEBSITES_ORIGINALITY_ORDER[0]
@@ -249,5 +293,31 @@ describe('csDuplicationCheckService - Integration Tests', () => {
         )
         // The valid event should be processed normally
         expect(correctEventResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+    })
+
+    it('should handle a large group of duplicates correctly', async () => {
+        const commonTitle = 'Large Group Test'
+        const commonDate = '2025-11-08T20:00:00.000Z'
+        const originalSite = WEBSITES_ORIGINALITY_ORDER[0]
+        const duplicateSites = WEBSITES_ORIGINALITY_ORDER.slice(1, 10)
+
+        const originalEvent = createMockEvent(new ObjectId(), commonTitle, commonDate, originalSite)
+        const duplicateEvents = duplicateSites.map((site) =>
+            createMockEvent(new ObjectId(), commonTitle, commonDate, site)
+        )
+
+        await eventsCollection.insertMany([originalEvent, ...duplicateEvents])
+
+        await csDuplicationCheckService.runTestModeCheck()
+
+        const originalResult = await eventsCollection.findOne({ _id: originalEvent._id })
+        expect(originalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+
+        for (const event of duplicateEvents) {
+            const duplicateResult = await eventsCollection.findOne({ _id: event._id })
+            expect(duplicateResult.duplicationStatus).toBe(
+                EVENT_DUPLICATION_STATUS.CS_DUPLICATION
+            )
+        }
     })
 })
