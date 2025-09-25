@@ -48,7 +48,10 @@ function applyTagExclusionRules(finalTags: Set<string>, initialTagsSet: Set<stri
             const uniqueTagsToRemove = [...new Set(tagsToRemove)]
 
             uniqueTagsToRemove.forEach((tag) => {
-                if (finalTags.has(tag) && !initialTagsSet.has(tag)) {
+                if (
+                    finalTags.has(tag) &&
+                    (rule.forceInitialTagDelete || !initialTagsSet.has(tag))
+                ) {
                     finalTags.delete(tag)
                 }
             })
@@ -1127,7 +1130,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'invite only',
                 'sunset view',
                 'backyard'
-            ]
+            ],
+            DJ: []
         },
         Festivals: {
             Dance: ['dance festival', 'edm festival', 'music fest', 'open air'],
@@ -1322,11 +1326,26 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
     return Utils.escapeCategoryAndTriggerTags(RAW_CATEGORIES)
 })()
 export const TAGS_TO_BE_REMOVED = []
-export const TAG_EXCLUSION_RULES = [
+export const QUESTIONABLE_TAGS_TO_VALIDATE = ['#gig']
+
+interface ITagExclusionRule {
+    ifPresent: string[]
+    thenRemove: string[]
+    removeNestedTags?: boolean
+    forceInitialTagDelete?: boolean
+}
+
+export const TAG_EXCLUSION_RULES: ITagExclusionRule[] = [
     {
         ifPresent: ['#concerts', '#party'],
         thenRemove: ['#sport'],
         removeNestedTags: true
+    },
+    {
+        ifPresent: ['#party'],
+        thenRemove: ['#concerts', '#festivals'],
+        removeNestedTags: true,
+        forceInitialTagDelete: true
     }
 ]
 export const CATEGORIES = (() => {

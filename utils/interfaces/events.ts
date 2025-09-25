@@ -23,7 +23,8 @@ export enum VALIDATION_REASON {
     AI_COULD_NOT_CHOOSE_TAGS = 'AI could not choose tags',
     ALL_TAGS_NOT_USED_FOR_SEARCH = 'All tags not used for search',
     NEED_FINAL_REVIEW = 'Need final review',
-    MISSING_TITLE = 'MISSING_TITLE'
+    MISSING_TITLE = 'Missing title',
+    QUESTIONABLE_TAG = 'Questionable tag'
 }
 
 export type IMappedEventRecordBody = Pick<
