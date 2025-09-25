@@ -1,3 +1,4 @@
+import fs from 'fs'
 import moment from 'moment-timezone'
 import {
     CITIES,
@@ -22,6 +23,7 @@ import getSymbolFromCurrency from 'currency-symbol-map'
 import { getLogger } from './logger'
 import { deburr } from 'lodash'
 import { Logger } from 'log4js'
+import axios, { AxiosError } from 'axios'
 
 function applyTagExclusionRules(finalTags: Set<string>, initialTagsSet: Set<string>): Set<string> {
     for (const rule of TAG_EXCLUSION_RULES) {
@@ -730,6 +732,19 @@ export const Utils = {
         const results = await Promise.all(arr.map(callback))
         return arr.filter((_, index) => results[index])
     },
+    async writeFile(filePath: string, data: string | Buffer) {
+        return new Promise((resolve, reject) => {
+            fs.writeFile(filePath, data, (err) => {
+                if (err) {
+                    logger.error(`Failed to write file ${filePath}: ${err.message}`)
+                    reject(err)
+                } else {
+                    logger.info(`File written successfully: ${filePath}`)
+                    resolve(true)
+                }
+            })
+        })
+    },
     flattenParams(params: any, parentKey: string = '', result: any = {}): any {
         for (const key in params) {
             if (params.hasOwnProperty(key)) {
@@ -900,6 +915,40 @@ export const Utils = {
             },
             {} as Record<string, T[]>
         )
+    },
+    async downloadAsBuffer(url: string, attempt = 1): Promise<Buffer | null> {
+        try {
+            const response = await axios.get(url, { responseType: 'arraybuffer' })
+            return Buffer.from(response.data, 'binary')
+        } catch (error) {
+            const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
+            const isGetAddrInfoError = (error as AxiosError).toString().includes('getaddrinfo')
+
+            if ((error as AxiosError).status === 404) {
+                logger.error(`404 for image URL: ${url}`)
+                return null
+            } else if (isAggregateError || isGetAddrInfoError) {
+                const message = `${
+                    isAggregateError ? 'AggregateError' : 'getaddrinfo error'
+                } for image URL: ${url}`
+
+                if (attempt <= 5) {
+                    const waitTime = 2000
+                    logger.warn(
+                        `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${
+                            attempt + 1
+                        }...`
+                    )
+                    await Utils.sleep(waitTime)
+
+                    return Utils.downloadAsBuffer(url, attempt + 1)
+                } else {
+                    logger.error(`${message}. It was last attempt.`)
+                    throw error
+                }
+            }
+            throw error
+        }
     }
 }
 

@@ -3,7 +3,7 @@ import {
     DATE_TYPE,
     DEFAULT_MAX_EVENTS_PER_SESSION,
     jsonFilePath,
-    staticDir,
+    STATIC_DIR,
     WEBSITES,
     WEBSITES_API
 } from '../utils/constants'
@@ -111,7 +111,7 @@ function setLastDatePickedForWebsite(baseUrl: WEBSITES, date: string) {
 
 function getMockedResponse(baseUrl: WEBSITES) {
     const path =
-        staticDir + `/mock_${Utils.getEnumKeyByValue(WEBSITES, baseUrl)?.toLowerCase()}.json`
+        STATIC_DIR + `/mock_${Utils.getEnumKeyByValue(WEBSITES, baseUrl)?.toLowerCase()}.json`
 
     return fs.existsSync(path) ? JSON.parse(fs.readFileSync(path).toString()) : []
 }

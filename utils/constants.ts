@@ -11,8 +11,8 @@ export const isProduction = environment === 'production'
 
 export const JSON_FILENAME = 'data.json'
 
-export const staticDir = path.join(__dirname, '..', 'static')
-export const jsonFilePath = path.join(staticDir, JSON_FILENAME)
+export const STATIC_DIR = path.join(__dirname, '..', 'static')
+export const jsonFilePath = path.join(STATIC_DIR, JSON_FILENAME)
 
 export enum DATE_TYPE {
     ANNOUNCED_DATE = 'announced_date',

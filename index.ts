@@ -2,7 +2,7 @@ import fs from 'fs'
 import dotenv from 'dotenv'
 dotenv.config({ path: `.env.${process.env.NODE_ENV || 'development'}` })
 import { getLogger } from './utils/logger'
-import { environment, staticDir } from './utils/constants'
+import { environment, STATIC_DIR } from './utils/constants'
 import { telegramService } from './services/telegram'
 import { jsonService } from './services/json'
 import { dbService } from './services/db'
@@ -11,16 +11,18 @@ import { statService } from './services/stat'
 import { aiService } from './services/ai'
 import { eventsService } from './services/events'
 import packageJson from './package.json'
+import { imageService } from './services/image'
 
 const logger = getLogger('index')
 
 async function setupApp() {
     logger.info(`${packageJson.name} ${packageJson.version}, env=${environment}. Starting app...`)
 
-    if (!fs.existsSync(staticDir)) {
-        fs.mkdirSync(staticDir)
+    if (!fs.existsSync(STATIC_DIR)) {
+        fs.mkdirSync(STATIC_DIR)
     }
 
+    imageService.init()
     await aiService.init()
     await dbService.init()
     jsonService.init()

@@ -1,4 +1,3 @@
-import axios, { AxiosError } from 'axios'
 import { Telegraf, TelegramError } from 'telegraf'
 import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
 import {
@@ -21,7 +20,6 @@ import { aiService } from './ai'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
-    IMappedShortEventRecord,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
@@ -63,39 +61,10 @@ async function init() {
     }
 }
 
-const _downloadAsBuffer = async (url: string, attempt = 1): Promise<Buffer | null> => {
-    try {
-        const response = await axios.get(url, { responseType: 'arraybuffer' })
-        return Buffer.from(response.data, 'binary')
-    } catch (error) {
-        const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
-        const isGetAddrInfoError = (error as AxiosError).toString().includes('getaddrinfo')
-
-        if ((error as AxiosError).status === 404) {
-            logger.error(`404 for image URL: ${url}`)
-            return null
-        } else if (isAggregateError || isGetAddrInfoError) {
-            const message = `${isAggregateError ? 'AggregateError' : 'getaddrinfo error'} for image URL: ${url}`
-
-            if (attempt <= 5) {
-                const waitTime = 2000
-                logger.warn(
-                    `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${attempt + 1}...`
-                )
-                await Utils.sleep(waitTime)
-
-                return _downloadAsBuffer(url, attempt + 1)
-            } else {
-                logger.error(`${message}. It was last attempt.`)
-                throw error
-            }
-        }
-        throw error
-    }
-}
-
 const _prepareMediaItems = async (imageUrls: string[]) => {
-    const buffers = (await Promise.all(imageUrls.map(_downloadAsBuffer))).filter((item) => item)
+    const buffers = (await Promise.all(imageUrls.map(Utils.downloadAsBuffer))).filter(
+        (item) => item
+    )
     const media = []
     for (const buffer of buffers) {
         media.push({

@@ -35,6 +35,8 @@
         "cross-fetch": "^4.1.0",
         "currency-symbol-map": "^5.1.0",
         "dotenv": "^16.0.1",
+        "file-type": "^21.0.0",
+        "load-esm": "^1.0.3",
         "lodash": "^4.17.21",
         "log4js": "^6.6.1",
         "moment": "^2.30.1",
