@@ -420,10 +420,14 @@ export const Utils = {
                                 for (const sportGameName of SPORT_GAME_NAMES) {
                                     index = name.toLowerCase().indexOf(sportGameName)
                                     if (index >= 0) {
-                                        name = (
+                                        const newName = (
                                             name.slice(0, index) +
                                             name.slice(index + sportGameName.length).trim()
                                         ).trim()
+
+                                        if (newName) {
+                                            name = newName
+                                        }
 
                                         break
                                     }
