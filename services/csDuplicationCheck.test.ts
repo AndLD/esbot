@@ -649,6 +649,4 @@ describe('csDuplicationCheckService', () => {
             csDuplicationCheckService.stop() // Clean up
         })
     })
-
-    
 })

@@ -315,9 +315,7 @@ describe('csDuplicationCheckService - Integration Tests', () => {
 
         for (const event of duplicateEvents) {
             const duplicateResult = await eventsCollection.findOne({ _id: event._id })
-            expect(duplicateResult.duplicationStatus).toBe(
-                EVENT_DUPLICATION_STATUS.CS_DUPLICATION
-            )
+            expect(duplicateResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
         }
     })
 })

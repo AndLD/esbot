@@ -6,10 +6,7 @@ import {
     ICSDuplicateGroup,
     IMappedEventRecord
 } from '../utils/interfaces/events'
-import {
-    ALLOW_ORIGINAL_EVENT_REDEFINITION,
-    WEBSITES_ORIGINALITY_ORDER
-} from '../utils/constants'
+import { ALLOW_ORIGINAL_EVENT_REDEFINITION, WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { Utils } from '../utils/utils'
 import { aiService } from './ai'
 import { telegramService } from './telegram'
@@ -181,7 +178,12 @@ async function checkCrossSiteDuplications(options?: {
 
                     if (existingOriginal) {
                         if (ALLOW_ORIGINAL_EVENT_REDEFINITION) {
-                            _handleDuplicateGroup(group, updates, newlyReadyEvents, eventsForAIQueue)
+                            _handleDuplicateGroup(
+                                group,
+                                updates,
+                                newlyReadyEvents,
+                                eventsForAIQueue
+                            )
                         } else {
                             for (const event of group) {
                                 if (
@@ -295,5 +297,3 @@ export const csDuplicationCheckService = {
     runTestModeCheck,
     checkCrossSiteDuplications
 }
-
-
