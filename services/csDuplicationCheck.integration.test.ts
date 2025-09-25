@@ -7,6 +7,7 @@ import {
     EVENT_STATUS,
     IMappedEventRecord
 } from '../utils/interfaces/events'
+import * as constants from '../utils/constants'
 import { WEBSITES, WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { ObjectId } from 'mongodb'
 import dotenv from 'dotenv'
@@ -131,6 +132,49 @@ describe('csDuplicationCheckService - Integration Tests', () => {
         expect(challengerResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
     })
 
+    it('should redefine original if a more original one appears and flag is ON', async () => {
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: true,
+            writable: true
+        })
+
+        const commonTitle = 'Redefine Original Test'
+        const commonDate = '2025-11-07T20:00:00.000Z'
+        const highOriginalitySite = WEBSITES_ORIGINALITY_ORDER[0] // e.g., RA
+        const lowOriginalitySite = WEBSITES_ORIGINALITY_ORDER[5] // e.g., Vividseats
+
+        const existingOriginal = createMockEvent(
+            new ObjectId(),
+            commonTitle,
+            commonDate,
+            lowOriginalitySite,
+            EVENT_STATUS.READY,
+            EVENT_DUPLICATION_STATUS.READY
+        )
+        const newChallenger = createMockEvent(
+            new ObjectId(),
+            commonTitle,
+            commonDate,
+            highOriginalitySite
+        )
+
+        await eventsCollection.insertMany([existingOriginal, newChallenger])
+
+        await csDuplicationCheckService.runTestModeCheck()
+
+        const oldOriginalResult = await eventsCollection.findOne({ _id: existingOriginal._id })
+        const newOriginalResult = await eventsCollection.findOne({ _id: newChallenger._id })
+
+        expect(oldOriginalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+        expect(newOriginalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+
+        // Restore the original value
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: false,
+            writable: true
+        })
+    })
+
     it('should handle case-insensitivity correctly', async () => {
         const commonDate = '2025-11-03T20:00:00.000Z'
         const originalSite = WEBSITES_ORIGINALITY_ORDER[0]
@@ -249,5 +293,113 @@ describe('csDuplicationCheckService - Integration Tests', () => {
         )
         // The valid event should be processed normally
         expect(correctEventResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+    })
+
+    it('should handle a large group of duplicates correctly', async () => {
+        const commonTitle = 'Large Group Test'
+        const commonDate = '2025-11-08T20:00:00.000Z'
+        const originalSite = WEBSITES_ORIGINALITY_ORDER[0]
+        const duplicateSites = WEBSITES_ORIGINALITY_ORDER.slice(1, 10)
+
+        const originalEvent = createMockEvent(new ObjectId(), commonTitle, commonDate, originalSite)
+        const duplicateEvents = duplicateSites.map((site) =>
+            createMockEvent(new ObjectId(), commonTitle, commonDate, site)
+        )
+
+        await eventsCollection.insertMany([originalEvent, ...duplicateEvents])
+
+        await csDuplicationCheckService.runTestModeCheck()
+
+        const originalResult = await eventsCollection.findOne({ _id: originalEvent._id })
+        expect(originalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+
+        for (const event of duplicateEvents) {
+            const duplicateResult = await eventsCollection.findOne({ _id: event._id })
+            expect(duplicateResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+        }
+    })
+
+    it('should handle a multi-stage duplication flow correctly', async () => {
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: true,
+            writable: true
+        })
+
+        const commonTitle = 'Multi-Stage Duplication Test'
+        const commonDate = '2025-11-10T20:00:00.000Z'
+        const midOriginalitySite = WEBSITES_ORIGINALITY_ORDER[2]
+        const lowOriginalitySite = WEBSITES_ORIGINALITY_ORDER[4]
+        const highOriginalitySite = WEBSITES_ORIGINALITY_ORDER[0]
+
+        // --- Stage 1: Initial duplication check ---
+        const initialEvent1 = createMockEvent(new ObjectId(), commonTitle, commonDate, midOriginalitySite)
+        const initialEvent2 = createMockEvent(new ObjectId(), commonTitle, commonDate, lowOriginalitySite)
+
+        await eventsCollection.insertMany([initialEvent1, initialEvent2])
+        await csDuplicationCheckService.runTestModeCheck()
+
+        let originalResult = await eventsCollection.findOne({ _id: initialEvent1._id })
+        let duplicateResult = await eventsCollection.findOne({ _id: initialEvent2._id })
+
+        expect(originalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+        expect(duplicateResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+
+        // --- Stage 2: Introduce a less original event ---
+        const lessOriginalEvent = createMockEvent(new ObjectId(), commonTitle, commonDate, lowOriginalitySite)
+        await eventsCollection.insertOne(lessOriginalEvent)
+        await csDuplicationCheckService.runTestModeCheck()
+
+        originalResult = await eventsCollection.findOne({ _id: initialEvent1._id })
+        duplicateResult = await eventsCollection.findOne({ _id: lessOriginalEvent._id })
+
+        expect(originalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY) // Should remain original
+        expect(duplicateResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+
+        // --- Stage 3: Introduce a more original event ---
+        const moreOriginalEvent = createMockEvent(new ObjectId(), commonTitle, commonDate, highOriginalitySite)
+        await eventsCollection.insertOne(moreOriginalEvent)
+        await csDuplicationCheckService.runTestModeCheck()
+
+        const newOriginalResult = await eventsCollection.findOne({ _id: moreOriginalEvent._id })
+        const oldOriginalResult = await eventsCollection.findOne({ _id: initialEvent1._id })
+
+        expect(newOriginalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+        expect(oldOriginalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
+
+        // Restore the original value
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: false,
+            writable: true
+        })
+    })
+
+    it('should not change original when a new event with the same originality level appears', async () => {
+        const commonTitle = 'Same Level Originality Test'
+        const commonDate = '2025-11-12T20:00:00.000Z'
+        const highOriginalitySite = WEBSITES_ORIGINALITY_ORDER[1]
+        const lowOriginalitySite = WEBSITES_ORIGINALITY_ORDER[3]
+
+        // --- Stage 1: Establish an original event ---
+        const initialOriginal = createMockEvent(new ObjectId(), commonTitle, commonDate, highOriginalitySite)
+        const initialDuplicate = createMockEvent(new ObjectId(), commonTitle, commonDate, lowOriginalitySite)
+
+        await eventsCollection.insertMany([initialOriginal, initialDuplicate])
+        await csDuplicationCheckService.runTestModeCheck()
+
+        let originalResult = await eventsCollection.findOne({ _id: initialOriginal._id })
+        expect(originalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+
+        // --- Stage 2: Introduce a new event with the same (high) originality ---
+        const sameLevelEvent = createMockEvent(new ObjectId(), commonTitle, commonDate, highOriginalitySite)
+        await eventsCollection.insertOne(sameLevelEvent)
+        await csDuplicationCheckService.runTestModeCheck()
+
+        // The initial original should remain the original
+        originalResult = await eventsCollection.findOne({ _id: initialOriginal._id })
+        expect(originalResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.READY)
+
+        // The new event with the same originality should be marked as a duplicate
+        const newDuplicateResult = await eventsCollection.findOne({ _id: sameLevelEvent._id })
+        expect(newDuplicateResult.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION)
     })
 })

@@ -9,6 +9,7 @@ import {
     ICSDuplicateGroup,
     IMappedEventRecord
 } from '../utils/interfaces/events'
+import * as constants from '../utils/constants'
 import { WEBSITES } from '../utils/constants'
 import { ObjectId } from 'mongodb'
 
@@ -215,6 +216,72 @@ describe('csDuplicationCheckService', () => {
 
         // Nothing should be sent to the AI queue because no *new* original was chosen
         expect(mockedAiService.addEventsToGenerateTagsQueue).not.toHaveBeenCalled()
+    })
+
+    it('should redefine original event if a more original one appears and the flag is on', async () => {
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: true,
+            writable: true
+        })
+
+        const existingOriginal = createMockEvent(
+            '65a6a8a8a8a8a8a8a8a8a8a1',
+            'Redefine Original',
+            '2025-10-12T20:00:00.000Z',
+            WEBSITES.DICE // Lower originality
+        )
+        existingOriginal.duplicationStatus = EVENT_DUPLICATION_STATUS.READY
+
+        const newChallenger = createMockEvent(
+            '65a6a8a8a8a8a8a8a8a8a8a2',
+            'Redefine Original',
+            '2025-10-12T20:00:00.000Z',
+            WEBSITES.RA // Higher originality
+        )
+        const ids = [newChallenger._id]
+        const updates: any[] = []
+
+        const duplicateGroup: ICSDuplicateGroup = {
+            _id: { title: 'Redefine Original', startDate: '2025-10-12T20:00:00.000Z' },
+            events: [
+                { _id: newChallenger._id, websiteBaseUrl: newChallenger.event.websiteBaseUrl }
+            ],
+            count: 2
+        }
+
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
+        mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
+            existingOriginal,
+            newChallenger
+        ])
+        mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
+            updates.push(...upd)
+            return Promise.resolve(upd.length)
+        })
+
+        await csDuplicationCheckService.runManualCheck()
+
+        // The old original should be demoted
+        expect(updates).toContainEqual({
+            eventId: existingOriginal._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION
+        })
+
+        // The new challenger should be promoted
+        expect(updates).toContainEqual({
+            eventId: newChallenger._id.toString(),
+            duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+        })
+
+        // The new original should be sent to the AI queue
+        expect(mockedAiService.addEventsToGenerateTagsQueue).toHaveBeenCalledWith([newChallenger])
+
+        // Restore the original value
+        Object.defineProperty(constants, 'ALLOW_ORIGINAL_EVENT_REDEFINITION', {
+            value: false,
+            writable: true
+        })
     })
 
     it('should ignore events with null or empty titles/dates', async () => {
@@ -548,5 +615,38 @@ describe('csDuplicationCheckService', () => {
 
         // getIdsForCSCheck should only have been called once for the first run
         expect(mockedEventsService.getIdsForCSCheck).toHaveBeenCalledTimes(1)
+    })
+
+    describe('Scheduler Control', () => {
+        beforeEach(() => {
+            jest.useFakeTimers()
+        })
+
+        afterEach(() => {
+            jest.useRealTimers()
+        })
+
+        it('should start the timer when init() is called', () => {
+            const setIntervalSpy = jest.spyOn(global, 'setInterval')
+            csDuplicationCheckService.init()
+            expect(setIntervalSpy).toHaveBeenCalledTimes(1)
+            expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 5 * 60 * 1000)
+            csDuplicationCheckService.stop() // Clean up
+        })
+
+        it('should clear the timer when stop() is called', () => {
+            const clearIntervalSpy = jest.spyOn(global, 'clearInterval')
+            csDuplicationCheckService.init()
+            csDuplicationCheckService.stop()
+            expect(clearIntervalSpy).toHaveBeenCalledTimes(1)
+        })
+
+        it('should not start a new timer if init() is called when already active', () => {
+            const setIntervalSpy = jest.spyOn(global, 'setInterval')
+            csDuplicationCheckService.init() // First call
+            csDuplicationCheckService.init() // Second call
+            expect(setIntervalSpy).toHaveBeenCalledTimes(1) // Should only be called once
+            csDuplicationCheckService.stop() // Clean up
+        })
     })
 })

@@ -148,6 +148,8 @@ export const WEBSITES_ORIGINALITY_ORDER: WEBSITES[] = [
 
 export const IS_MAX_EVENTS_PER_SESSION_STRICT = true
 
+export const ALLOW_ORIGINAL_EVENT_REDEFINITION = true
+
 // TODO: Fix mocking
 export const IS_MOCK = false
 
