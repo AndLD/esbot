@@ -21,6 +21,7 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
+import { QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
 import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
@@ -1132,17 +1133,17 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             }
         }
 
-        if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
-            return { _id: id, event, status: EVENT_STATUS.PROCESSING }
-        }
-
-        if (SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS) {
+        if (event.tags?.some((tag) => QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag))) {
             return {
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
-                validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
+                validationReasons: [VALIDATION_REASON.QUESTIONABLE_TAG]
             }
+        }
+
+        if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
+            return { _id: id, event, status: EVENT_STATUS.PROCESSING }
         }
 
         if (!event.title || event.title === VALIDATION_REASON.MISSING_TITLE) {
@@ -1151,6 +1152,15 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 event,
                 status: EVENT_STATUS.VALIDATION,
                 validationReasons: [VALIDATION_REASON.MISSING_TITLE]
+            }
+        }
+
+        if (SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS) {
+            return {
+                _id: id,
+                event,
+                status: EVENT_STATUS.VALIDATION,
+                validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
             }
         }
 

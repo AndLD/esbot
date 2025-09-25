@@ -23,6 +23,43 @@ import { getLogger } from './logger'
 import { deburr } from 'lodash'
 import { Logger } from 'log4js'
 
+function applyTagExclusionRules(finalTags: Set<string>, initialTagsSet: Set<string>): Set<string> {
+    for (const rule of TAG_EXCLUSION_RULES) {
+        const ruleIsActive = rule.ifPresent.some((tag) => finalTags.has(tag))
+
+        if (ruleIsActive) {
+            let tagsToRemove = [...rule.thenRemove]
+
+            if (rule.removeNestedTags) {
+                for (const categoryTag of rule.thenRemove) {
+                    const category = CATEGORIES[categoryTag]
+                    if (category) {
+                        for (const subcategoryTag in category) {
+                            // Add the subcategory tag itself
+                            tagsToRemove.push(subcategoryTag)
+                            // Add all of its triggers
+                            const triggers = category[subcategoryTag]
+                            tagsToRemove.push(...triggers)
+                        }
+                    }
+                }
+            }
+
+            const uniqueTagsToRemove = [...new Set(tagsToRemove)]
+
+            uniqueTagsToRemove.forEach((tag) => {
+                if (
+                    finalTags.has(tag) &&
+                    (rule.forceInitialTagDelete || !initialTagsSet.has(tag))
+                ) {
+                    finalTags.delete(tag)
+                }
+            })
+        }
+    }
+    return finalTags
+}
+
 const logger = getLogger('utils/utils')
 
 export type EventUrlType = 'event' | 'tickets' | 'venue' | 'lineup-item'
@@ -117,7 +154,12 @@ export const Utils = {
         return Utils.escapeDots(Utils.escapeText(str).replace(/([()[]])/g, '\\$1'), format)
     },
     escapeText(str: string) {
-        return Utils.escapeSpecialChars(str.replace(/([_`~])/g, '\\$1').replace(/\*/g, ''))
+        return Utils.escapeSpecialChars(
+            str
+                .replace(/@/g, '')
+                .replace(/([_`~])/g, '\\$1')
+                .replace(/\*/g, '')
+        )
     },
     escapeDots(str: string, format: MESSAGE_FORMAT) {
         // Escape all dots with a backslash (for Markdown/Telegram)
@@ -140,7 +182,7 @@ export const Utils = {
                 tags
                     .map((item) => {
                         const unified = Utils.escapeSpecialChars(
-                            item.replace(/([_`~\s.,!?’'+\-])/g, '')
+                            item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
                         ).toLowerCase()
 
                         if (unified.length === 3) {
@@ -227,7 +269,16 @@ export const Utils = {
             processTags(eventTextTags, escapedTags)
         }
 
-        return Array.from(new Set(escapedTags))
+        let finalTags = new Set(escapedTags)
+        const initialTagsSet = new Set(Utils.escapeTags(tags || []))
+
+        finalTags = applyTagExclusionRules(finalTags, initialTagsSet)
+
+        TAGS_TO_BE_REMOVED.forEach((tagToRemove) => {
+            finalTags.delete(tagToRemove)
+        })
+
+        return Array.from(finalTags)
     },
     getAllTagFields(tags: string[] | null | undefined, eventTextToParseTags: string) {
         const initialTags = tags ? Utils.escapeTags(tags) : null
@@ -414,10 +465,14 @@ export const Utils = {
                                 for (const sportGameName of SPORT_GAME_NAMES) {
                                     index = name.toLowerCase().indexOf(sportGameName)
                                     if (index >= 0) {
-                                        name = (
+                                        const newName = (
                                             name.slice(0, index) +
                                             name.slice(index + sportGameName.length).trim()
                                         ).trim()
+
+                                        if (newName) {
+                                            name = newName
+                                        }
 
                                         break
                                     }
@@ -571,7 +626,7 @@ export const Utils = {
     },
     appendTagsAndPostedDateToMessage(message: string, event: IMappedEvent, format: MESSAGE_FORMAT) {
         const sourceTag = `#${Utils.getEnumKeyByValue(WEBSITES, event.websiteBaseUrl)}`
-        const tags = `${sourceTag}${event.tags?.length ? ` ${Utils.refineTags(event.tags, event.title).join(' ')}` : ''}`
+        const tags = `${sourceTag}${event.tags?.length ? ` ${Utils.escapeTags(event.tags).join(' ')}` : ''}`
         const datePosted = event.datePosted
             ? `🕗 Posted: ${Utils.formatDateRedeable(event.datePosted, {
                   hour: '2-digit',
@@ -1050,7 +1105,11 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'throwback',
                 'retro night',
                 'nostalgia party',
-                'y2k'
+                'y2k',
+                '2000smusic',
+                '90smusic',
+                '80smusic',
+                '00s'
             ],
             Disco: ['disco', 'funk', 'boogie', 'nu-disco', 'groovy'],
             LGBTQ: [
@@ -1071,7 +1130,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'invite only',
                 'sunset view',
                 'backyard'
-            ]
+            ],
+            DJ: []
         },
         Festivals: {
             Dance: ['dance festival', 'edm festival', 'music fest', 'open air'],
@@ -1265,6 +1325,29 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
 
     return Utils.escapeCategoryAndTriggerTags(RAW_CATEGORIES)
 })()
+export const TAGS_TO_BE_REMOVED = []
+export const QUESTIONABLE_TAGS_TO_VALIDATE = ['#gig']
+
+interface ITagExclusionRule {
+    ifPresent: string[]
+    thenRemove: string[]
+    removeNestedTags?: boolean
+    forceInitialTagDelete?: boolean
+}
+
+export const TAG_EXCLUSION_RULES: ITagExclusionRule[] = [
+    {
+        ifPresent: ['#concerts', '#party'],
+        thenRemove: ['#sport'],
+        removeNestedTags: true
+    },
+    {
+        ifPresent: ['#party'],
+        thenRemove: ['#concerts', '#festivals'],
+        removeNestedTags: true,
+        forceInitialTagDelete: true
+    }
+]
 export const CATEGORIES = (() => {
     return {
         ...CATEGORIES_WITHOUT_NOT_USED_CATEGORIES,
