@@ -360,39 +360,13 @@ async function processMappedEvents(
         const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 
         // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
-        const messageQueueRecords: IMessageQueueRecord[] = []
-        for (const eventRecordBody of eventRecordBodies) {
-            if (
-                (SEND_ALL_PARSED_EVENTS_FOR_VALIDATION &&
-                    eventRecordBody.status === EVENT_STATUS.READY) ||
-                (SEND_PARSED_EVENTS_TO_TELEGRAM &&
-                    eventRecordBody.status === EVENT_STATUS.VALIDATION)
-            ) {
-                messageQueueRecords.push({
-                    message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
-                    mappedEvent: eventRecordBody.event,
-                    status: eventRecordBody.status,
-                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                })
-            }
-        }
+        telegramService.addEventsToQueue(eventRecordBodies, callback)
 
         // Save mapped events to DB
         const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
         counters.eventsTotal += chunk.length
 
-        if (callback) {
-            callback(messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message))
-        }
-
-        aiService.addEventsToGenerateTagsQueue(
-            mappedEventRecords.filter(
-                (record) =>
-                    record.status === EVENT_STATUS.PROCESSING &&
-                    record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
-            )
-        )
-        telegramService.addMessagesToQueue(messageQueueRecords)
+        aiService.addEventsToGenerateTagsQueue(mappedEventRecords)
 
         jsonService.setLastDatePickedForWebsite(
             WEBSITES[websiteLabel],
@@ -1129,6 +1103,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 validationReasons: [VALIDATION_REASON.ALL_TAGS_NOT_USED_FOR_SEARCH]
             }
         }
@@ -1138,12 +1113,18 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 validationReasons: [VALIDATION_REASON.QUESTIONABLE_TAG]
             }
         }
 
         if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
-            return { _id: id, event, status: EVENT_STATUS.PROCESSING }
+            return {
+                _id: id,
+                event,
+                status: EVENT_STATUS.PROCESSING,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+            }
         }
 
         if (!event.title || event.title === VALIDATION_REASON.MISSING_TITLE) {
@@ -1151,6 +1132,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 validationReasons: [VALIDATION_REASON.MISSING_TITLE]
             }
         }
@@ -1160,11 +1142,17 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
             }
         }
 
-        return { _id: id, event, status: EVENT_STATUS.READY }
+        return {
+            _id: id,
+            event,
+            status: EVENT_STATUS.READY,
+            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+        }
     })
 }
 

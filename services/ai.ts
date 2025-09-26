@@ -164,17 +164,7 @@ async function processQueue(force = false) {
 
             eventRecords = await eventsService.getEventsByIds(eventIds)
 
-            const messages = eventRecords.map<ITelegramMessage>(
-                Utils.convertMappedEventToTelegramMessage
-            )
-            telegramService.addMessagesToQueue(
-                messages.map((message, i) => ({
-                    mappedEvent: eventRecords[i].event,
-                    message,
-                    status: eventRecords[i].status,
-                    duplicationStatus: eventRecords[i].duplicationStatus
-                }))
-            )
+            telegramService.addEventsToQueue(eventRecords)
         } catch {
             // Set STATUS="BUILD" for processed event IDs
             await eventsService.setEventsStatusBulk(eventIds, EVENT_STATUS.BUILD)
@@ -186,49 +176,51 @@ async function processQueue(force = false) {
 
 function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
     generateTagsQueue.push(
-        ...eventRecords.map((eventRecord) => {
-            let description = (
-                eventRecord.event.description ||
-                eventRecord.event.summary ||
-                ''
-            ).slice(0, 200)
-            const queueRecord: IGenerateTagsQueueRecord = {
-                eventId: eventRecord._id.toString(),
-                title: eventRecord.event.title
-            }
-
-            if (eventRecord.event.category) {
-                if (Array.isArray(eventRecord.event.category)) {
-                    queueRecord.category = eventRecord.event.category.join(' - ')
-                } else {
-                    queueRecord.category = eventRecord.event.category
+        ...eventRecords
+            .filter(Utils.eventServiceFilters.filterAiTagsGenerationQueueCandidates)
+            .map((eventRecord) => {
+                let description = (
+                    eventRecord.event.description ||
+                    eventRecord.event.summary ||
+                    ''
+                ).slice(0, 200)
+                const queueRecord: IGenerateTagsQueueRecord = {
+                    eventId: eventRecord._id.toString(),
+                    title: eventRecord.event.title
                 }
-            }
 
-            if (eventRecord.event.tags?.length) {
-                queueRecord.tags = eventRecord.event.tags
-            }
-
-            if (!description) {
-                if (Array.isArray(eventRecord.event.lineup)) {
-                    const performerCategories = eventRecord.event.lineup
-                        .map((artist) => artist.categories)
-                        .flat()
-                        .filter(Boolean)
-                        .join(', ')
-
-                    if (performerCategories) {
-                        description += `Performer categories: ${performerCategories}.`
+                if (eventRecord.event.category) {
+                    if (Array.isArray(eventRecord.event.category)) {
+                        queueRecord.category = eventRecord.event.category.join(' - ')
+                    } else {
+                        queueRecord.category = eventRecord.event.category
                     }
                 }
-            }
 
-            if (description) {
-                queueRecord.description = description
-            }
+                if (eventRecord.event.tags?.length) {
+                    queueRecord.tags = eventRecord.event.tags
+                }
 
-            return queueRecord
-        })
+                if (!description) {
+                    if (Array.isArray(eventRecord.event.lineup)) {
+                        const performerCategories = eventRecord.event.lineup
+                            .map((artist) => artist.categories)
+                            .flat()
+                            .filter(Boolean)
+                            .join(', ')
+
+                        if (performerCategories) {
+                            description += `Performer categories: ${performerCategories}.`
+                        }
+                    }
+                }
+
+                if (description) {
+                    queueRecord.description = description
+                }
+
+                return queueRecord
+            })
     )
     logger.info(`Added ${eventRecords.length} events to the generate tags queue`)
 }

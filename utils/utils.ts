@@ -12,6 +12,7 @@ import {
     WEBSITES
 } from './constants'
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
@@ -915,6 +916,15 @@ export const Utils = {
             },
             {} as Record<string, T[]>
         )
+    },
+    eventServiceFilters: {
+        filterAiTagsGenerationQueueCandidates: (eventRecord: IMappedEventRecord) =>
+            eventRecord.status === EVENT_STATUS.PROCESSING &&
+            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY,
+        filterTelegramQueueCandidates: (eventRecord: IMappedEventRecord | IMappedEventRecordBody) =>
+            eventRecord.status !== EVENT_STATUS.READY &&
+            (!('postedAt' in eventRecord) || !eventRecord.postedAt) &&
+            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
     },
     async downloadAsBuffer(url: string, attempt = 1): Promise<Buffer | null> {
         try {

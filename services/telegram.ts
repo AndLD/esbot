@@ -13,13 +13,18 @@ import { getLogger } from '../utils/logger'
 import { websitesService } from './websites'
 import { cronService } from './cron'
 import { jsonService } from './json'
-import { IMessageQueueRecord, ITelegramBotRecord } from '../utils/interfaces/telegram'
+import {
+    IMessageQueueRecord,
+    ITelegramBotRecord,
+    ITelegramMessage
+} from '../utils/interfaces/telegram'
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
+    IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
@@ -757,6 +762,26 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
     return messagesQueueRecords
 }
 
+function addEventsToQueue(
+    eventRecordBodies: IMappedEventRecordBody[],
+    callback?: (messages: ITelegramMessage[]) => void
+) {
+    const messageQueueRecords: IMessageQueueRecord[] = eventRecordBodies
+        .filter(Utils.eventServiceFilters.filterTelegramQueueCandidates)
+        .map((eventRecordBody) => ({
+            message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
+            mappedEvent: eventRecordBody.event,
+            status: eventRecordBody.status,
+            duplicationStatus: eventRecordBody.duplicationStatus
+        }))
+
+    if (callback) {
+        callback(messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message))
+    }
+
+    return telegramService.addMessagesToQueue(messageQueueRecords)
+}
+
 let i = 0
 async function _processQueue() {
     i++
@@ -827,5 +852,6 @@ export const telegramService = {
     postMediaGroup,
     postMessagesBulk,
     addMessagesToQueue,
+    addEventsToQueue,
     stopQueue
 }

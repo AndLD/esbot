@@ -440,42 +440,14 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(mappedItems)
 
             // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
-            const messageQueueRecords: IMessageQueueRecord[] = []
-            for (const eventRecordBody of eventRecordBodies) {
-                if (
-                    (SEND_ALL_PARSED_EVENTS_FOR_VALIDATION &&
-                        eventRecordBody.status === EVENT_STATUS.READY) ||
-                    (SEND_PARSED_EVENTS_TO_TELEGRAM &&
-                        eventRecordBody.status === EVENT_STATUS.VALIDATION)
-                ) {
-                    messageQueueRecords.push({
-                        message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
-                        mappedEvent: eventRecordBody.event,
-                        status: eventRecordBody.status,
-                        duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                    })
-                }
-            }
+            telegramService.addEventsToQueue(eventRecordBodies, callback)
 
             // Save mapped events to DB
             const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
             eventsTotal += mappedItems.length
 
-            if (callback) {
-                callback(
-                    messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message)
-                )
-            }
+            aiService.addEventsToGenerateTagsQueue(mappedEventRecords)
 
-            aiService.addEventsToGenerateTagsQueue(
-                mappedEventRecords.filter(
-                    (record) =>
-                        record.status === EVENT_STATUS.PROCESSING &&
-                        record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
-                )
-            )
-
-            telegramService.addMessagesToQueue(messageQueueRecords)
             jsonService.setLastDatePickedForWebsite(
                 WEBSITES.RA,
                 eventListings[eventListings.length - 1].event.datePosted
