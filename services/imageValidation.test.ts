@@ -1,6 +1,6 @@
 
 import { imageValidationService } from './imageValidation'
-import { db } from './db'
+import { dbService } from './db'
 import { eventsService } from './events'
 import { websiteServiceUtils } from './websites/utils'
 import { Utils } from '../utils/utils'
@@ -10,8 +10,8 @@ import { EVENT_IMAGE_VALIDATION, VALIDATION_REASON } from '../utils/interfaces/e
 import { ObjectId } from 'mongodb'
 
 jest.mock('./db', () => ({
-  db: {
-    collection: jest.fn(),
+  dbService: {
+    getDocsByFilter: jest.fn(),
   },
 }))
 jest.mock('./events')
@@ -20,7 +20,7 @@ jest.mock('../utils/utils')
 jest.mock('image-size')
 jest.mock('./image')
 
-const mockedDb = db as jest.Mocked<typeof db>
+const mockedDbService = dbService as jest.Mocked<typeof dbService>
 const mockedEventsService = eventsService as jest.Mocked<typeof eventsService>
 const mockedWebsiteServiceUtils = websiteServiceUtils as jest.Mocked<typeof websiteServiceUtils>
 const mockedUtils = Utils as jest.Mocked<typeof Utils>
@@ -41,11 +41,7 @@ describe('imageValidationService', () => {
     }
     const imageBuffer = Buffer.alloc(11 * 1024)
 
-    ;(mockedDb.collection as jest.Mock).mockReturnValue({
-      find: jest.fn().mockReturnValue({
-        toArray: jest.fn().mockResolvedValue([event]),
-      }),
-    })
+    mockedDbService.getDocsByFilter.mockResolvedValueOnce([event])
     mockedUtils.downloadAsBuffer.mockResolvedValue(imageBuffer)
     mockedImageService.getExtensionFromBuffer.mockResolvedValue('jpg')
     mockedImageSize.mockImplementation(() => ({ width: 500, height: 500, type: 'jpg' }))
@@ -66,11 +62,7 @@ describe('imageValidationService', () => {
       imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
     }
 
-    ;(mockedDb.collection as jest.Mock).mockReturnValue({
-      find: jest.fn().mockReturnValue({
-        toArray: jest.fn().mockResolvedValue([event]),
-      }),
-    })
+    mockedDbService.getDocsByFilter.mockResolvedValueOnce([event])
 
     await (imageValidationService as any).validateImages()
 
@@ -92,11 +84,7 @@ describe('imageValidationService', () => {
       imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
     }
 
-    ;(mockedDb.collection as jest.Mock).mockReturnValue({
-      find: jest.fn().mockReturnValue({
-        toArray: jest.fn().mockResolvedValue([event]),
-      }),
-    })
+    mockedDbService.getDocsByFilter.mockResolvedValueOnce([event])
     mockedUtils.downloadAsBuffer.mockResolvedValue(null)
 
     await (imageValidationService as any).validateImages()
@@ -119,11 +107,7 @@ describe('imageValidationService', () => {
     }
     const imageBuffer = Buffer.from('large image'.repeat(1024 * 1024))
 
-    ;(mockedDb.collection as jest.Mock).mockReturnValue({
-      find: jest.fn().mockReturnValue({
-        toArray: jest.fn().mockResolvedValue([event]),
-      }),
-    })
+    mockedDbService.getDocsByFilter.mockResolvedValueOnce([event])
     mockedUtils.downloadAsBuffer.mockResolvedValue(imageBuffer)
     mockedImageService.getExtensionFromBuffer.mockResolvedValue('jpg')
     mockedImageSize.mockImplementation(() => ({ width: 500, height: 500, type: 'jpg' }))
