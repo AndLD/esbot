@@ -38,6 +38,7 @@ describe('imageValidationService integration', () => {
   beforeEach(async () => {
     await eventsCollection.deleteMany({})
     jest.clearAllMocks()
+    mockedUtils.sleep.mockResolvedValue(undefined);
   })
 
   it('should only process events with PENDING status', async () => {

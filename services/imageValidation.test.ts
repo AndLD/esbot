@@ -30,6 +30,7 @@ const mockedImageService = imageService as jest.Mocked<typeof imageService>
 describe('imageValidationService', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockedUtils.sleep.mockResolvedValue(undefined);
   })
 
   it('should validate a valid image', async () => {
