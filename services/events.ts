@@ -2,6 +2,7 @@ import { ObjectId, UpdateFilter } from 'mongodb'
 import { COLLECTION, DEFAULT_RATING, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION,
     EVENT_STATUS,
     IMappedEvent,
     IMappedEventRecord,
@@ -118,7 +119,8 @@ async function addEventsBatch(eventRecordBodies: IMappedEventRecordBody[]) {
                 ...eventRecordBody,
                 createdAt: Date.now(),
                 rating: DEFAULT_RATING,
-                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING
             }))
         )
     } catch (error: any) {
@@ -198,6 +200,24 @@ async function _updateEvent(
     }
 }
 
+async function updateEventById(_id: ObjectId, updates: UpdateFilter<IMappedEventRecord>) {
+    try {
+        const result = await dbService.updateDocByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                _id
+            },
+            updates
+        )
+        if (result.modifiedCount === 0) {
+            throw new Error('No documents were updated')
+        }
+        return result
+    } catch (error: any) {
+        throw new Error(`Failed to update event: ${error.message}`)
+    }
+}
+
 async function setEventPostedAt(websiteUrl: WEBSITES, sourceEventId: string, postedAt: number) {
     return setEventFieldValue(websiteUrl, sourceEventId, 'postedAt', postedAt)
 }
@@ -224,6 +244,16 @@ async function setEventError(
     }
 
     return _updateEvent(websiteUrl, sourceEventId, updates)
+}
+
+async function addEventValidationReason(_id: ObjectId, validationReason: VALIDATION_REASON) {
+    const updates: Record<string, any> = {
+        $push: {
+            validationReasons: validationReason
+        }
+    }
+
+    return eventsService.updateEventById(_id, updates)
 }
 
 async function getTotalCountOfEvents(websiteUrl?: WEBSITES) {
@@ -657,7 +687,6 @@ async function getDuplicateCandidatesForGroups(
             $or: orQuery,
             duplicationStatus: { $ne: EVENT_DUPLICATION_STATUS.CS_DUPLICATION }
         }
-        logger.debug(`getDuplicateCandidatesForGroups filter: ${JSON.stringify(filter)}`)
 
         return await dbService.getDocsByFilter<IMappedEventRecord>(COLLECTION.EVENTS, filter)
     } catch (error: any) {
@@ -763,6 +792,7 @@ export const eventsService = {
     getEventsByStatus,
     getEventsByDuplicationStatus,
     setEventError,
+    addEventValidationReason,
     getCountEventsByFilters,
     deleteSpamEventsByUrl,
     getCountOfSpamEventsByUrl,
@@ -778,5 +808,6 @@ export const eventsService = {
     countAllEventsByStatuses,
     getCountOfEventsWithEmptyTags,
     processBuildStatusEvents,
-    getAllShortEvents
+    getAllShortEvents,
+    updateEventById
 }

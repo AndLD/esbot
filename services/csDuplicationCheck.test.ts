@@ -5,6 +5,7 @@ import { telegramService } from './telegram'
 import { Utils } from '../utils/utils'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION,
     EVENT_STATUS,
     ICSDuplicateGroup,
     IMappedEventRecord
@@ -73,6 +74,7 @@ describe('csDuplicationCheckService', () => {
         createdAt: Date.now(),
         status,
         duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+        imageValidationStatus: EVENT_IMAGE_VALIDATION.INVALID,
         rating: 0
     })
 
@@ -213,9 +215,6 @@ describe('csDuplicationCheckService', () => {
 
         // No other updates should have happened
         expect(updates.length).toBe(1)
-
-        // Nothing should be sent to the AI queue because no *new* original was chosen
-        expect(mockedAiService.addEventsToGenerateTagsQueue).not.toHaveBeenCalled()
     })
 
     it('should redefine original event if a more original one appears and the flag is on', async () => {

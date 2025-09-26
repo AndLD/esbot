@@ -24,7 +24,20 @@ export enum VALIDATION_REASON {
     ALL_TAGS_NOT_USED_FOR_SEARCH = 'All tags not used for search',
     NEED_FINAL_REVIEW = 'Need final review',
     MISSING_TITLE = 'Missing title',
-    QUESTIONABLE_TAG = 'Questionable tag'
+    QUESTIONABLE_TAG = 'Questionable tag',
+    EVENT_WITHOUT_IMAGE_URL = 'Event without image url',
+    IMAGE_FAILED_TO_DOWNLOAD = 'Image failed to download',
+    IMAGE_SIZE_TOO_BIG = 'Image size too big',
+    IMAGE_SIZE_TOO_SMALL = 'Image size too small',
+    IMAGE_ASPECT_RATIO_INVALID = 'Image aspect ratio invalid',
+    IMAGE_EXT_INVALID = 'Image extension invalid',
+    IMAGE_PROCESS_FAILED = 'Image process failed'
+}
+
+export enum EVENT_IMAGE_VALIDATION {
+    PENDING = 'PENDING',
+    INVALID = 'INVALID',
+    READY = 'READY'
 }
 
 export type IMappedEventRecordBody = Pick<
@@ -42,6 +55,7 @@ export interface IMappedEventRecord {
     duplicationStatus: EVENT_DUPLICATION_STATUS
     validationReasons?: VALIDATION_REASON[]
     rating: number
+    imageValidationStatus: EVENT_IMAGE_VALIDATION
 }
 
 export interface IMappedShortEventRecord {

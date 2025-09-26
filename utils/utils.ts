@@ -27,6 +27,7 @@ import { getLogger } from './logger'
 import { deburr } from 'lodash'
 import { Logger } from 'log4js'
 import axios, { AxiosError } from 'axios'
+import { IMessageQueueRecord } from './interfaces/telegram'
 
 function applyTagExclusionRules(finalTags: Set<string>, initialTagsSet: Set<string>): Set<string> {
     for (const rule of TAG_EXCLUSION_RULES) {
@@ -676,28 +677,32 @@ export const Utils = {
 
         return message
     },
-    convertMappedEventToTelegramMessage(eventRecord: IMappedEventRecord | IMappedEventRecordBody) {
-        if (!eventRecord.event.messageBuild) {
-            eventRecord.event.messageBuild = Utils.buildMessage(eventRecord.event)
+    convertMappedEventToTelegramMessage(
+        eventRecord: IMappedEventRecord | IMappedEventRecordBody | IMessageQueueRecord
+    ) {
+        const event = 'event' in eventRecord ? eventRecord.event : eventRecord.mappedEvent
+
+        if (!event.messageBuild) {
+            event.messageBuild = Utils.buildMessage(event)
         }
 
         const queueRecord = {
-            imageUrl: eventRecord.event.imageUrl,
+            imageUrl: event.imageUrl,
             text: Utils.fillMessageTemplate(
-                eventRecord.event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN],
+                event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN],
                 eventRecord._id.toHexString()
             )
         }
         queueRecord.text = Utils.appendTagsAndPostedDateToMessage(
             queueRecord.text,
-            eventRecord.event,
+            event,
             MESSAGE_FORMAT.TELEGRAM_MARKDOWN
         )
 
         if (eventRecord.status === EVENT_STATUS.VALIDATION) {
             queueRecord.text = Utils.appendTechnicalInfoToMessage(
                 queueRecord.text,
-                eventRecord.event,
+                event,
                 eventRecord.validationReasons
             )
         }

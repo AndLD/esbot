@@ -667,25 +667,56 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     showWarnLog(429, remainingMessagesQueueRecords.length, retryAfter)
 
                     await retry(retryAfter, remainingMessagesQueueRecords)
-                } else if (
-                    (error as TelegramError)?.response?.error_code === 400 &&
-                    (['PHOTO_INVALID_DIMENSIONS', 'IMAGE_PROCESS_FAILED', 'PHOTO_EXT_INVALID'].find(
-                        (errorType) => (error as TelegramError).description?.includes(errorType)
-                    ) ||
-                        error?.toString().includes('message caption is too long'))
-                ) {
-                    remainingMessagesQueueRecords[0].message.imageUrl = null
-                    const retryAfter =
-                        (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
+                } else if ((error as TelegramError)?.response?.error_code === 400) {
+                    const errorDesc = (error as TelegramError).description || ''
+                    let validationReason: VALIDATION_REASON | undefined
 
-                    showWarnLog(
-                        400,
-                        remainingMessagesQueueRecords.length,
-                        retryAfter,
-                        error as TelegramError
-                    )
+                    if (errorDesc.includes('PHOTO_INVALID_DIMENSIONS')) {
+                        validationReason = VALIDATION_REASON.IMAGE_ASPECT_RATIO_INVALID
+                    } else if (errorDesc.includes('IMAGE_PROCESS_FAILED')) {
+                        validationReason = VALIDATION_REASON.IMAGE_PROCESS_FAILED
+                    } else if (errorDesc.includes('PHOTO_EXT_INVALID')) {
+                        validationReason = VALIDATION_REASON.IMAGE_EXT_INVALID
+                    }
 
-                    await retry(retryAfter, remainingMessagesQueueRecords)
+                    if (validationReason) {
+                        await eventsService.setEventError(
+                            messagesQueueRecord.mappedEvent.websiteBaseUrl,
+                            messagesQueueRecord.mappedEvent.sourceEventId,
+                            error?.toString() || 'unknown error',
+                            EVENT_STATUS.VALIDATION,
+                            validationReason
+                        )
+                        messagesQueueRecord.validationReasons = [
+                            ...(messagesQueueRecord.validationReasons || []),
+                            validationReason
+                        ]
+                        messagesQueueRecord.message.text =
+                            Utils.convertMappedEventToTelegramMessage(messagesQueueRecord).text
+                    }
+
+                    if (
+                        validationReason ||
+                        error?.toString().includes('message caption is too long')
+                    ) {
+                        remainingMessagesQueueRecords[0].message.imageUrl = null
+                        const retryAfter =
+                            (secondsPerChunk / chunk.length) *
+                            (chunk.indexOf(messagesQueueRecord) + 1)
+
+                        showWarnLog(
+                            400,
+                            remainingMessagesQueueRecords.length,
+                            retryAfter,
+                            error as TelegramError
+                        )
+
+                        await retry(retryAfter, remainingMessagesQueueRecords)
+                    } else {
+                        logger.error(
+                            `Telegram error for event ${messagesQueueRecord._id}: ${error}`
+                        )
+                    }
                 } else if ((error as any).toString().includes('/sendMediaGroup failed')) {
                     const retryAfter =
                         (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
@@ -767,7 +798,8 @@ function addEventsToQueue(
             message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
             mappedEvent: eventRecordBody.event,
             status: eventRecordBody.status,
-            duplicationStatus: eventRecordBody.duplicationStatus
+            duplicationStatus: eventRecordBody.duplicationStatus,
+            validationReasons: eventRecordBody.validationReasons
         }))
 
     if (callback) {
