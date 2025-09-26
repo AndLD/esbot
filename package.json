@@ -14,7 +14,8 @@
         "format": "prettier --config .prettierrc.json --write .",
         "test": "jest",
         "run:csdc-live-validation": "ts-node scripts/csdcLiveValidation.ts",
-        "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts"
+        "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts",
+        "run:image-validation-live-test": "ts-node scripts/imageValidationLiveTest.ts"
     },
     "license": "ISC",
     "devDependencies": {

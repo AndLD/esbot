@@ -937,7 +937,12 @@ export const Utils = {
             (!('postedAt' in eventRecord) || !eventRecord.postedAt) &&
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
     },
-    async downloadAsBuffer(url: string, attempt = 1): Promise<Buffer | null> {
+    async downloadAsBuffer(
+        url: string,
+        maxAttempt = 5,
+        waitTime = 2000,
+        attempt = 1
+    ): Promise<Buffer | null> {
         try {
             const response = await axios.get(url, { responseType: 'arraybuffer' })
             return Buffer.from(response.data, 'binary')
@@ -953,8 +958,7 @@ export const Utils = {
                     isAggregateError ? 'AggregateError' : 'getaddrinfo error'
                 } for image URL: ${url}`
 
-                if (attempt <= 5) {
-                    const waitTime = 2000
+                if (attempt <= maxAttempt) {
                     logger.warn(
                         `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${
                             attempt + 1
@@ -962,7 +966,7 @@ export const Utils = {
                     )
                     await Utils.sleep(waitTime)
 
-                    return Utils.downloadAsBuffer(url, attempt + 1)
+                    return Utils.downloadAsBuffer(url, maxAttempt, waitTime, attempt + 1)
                 } else {
                     logger.error(`${message}. It was last attempt.`)
                     throw error

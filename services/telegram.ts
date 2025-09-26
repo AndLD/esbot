@@ -67,9 +67,9 @@ async function init() {
 }
 
 const _prepareMediaItems = async (imageUrls: string[]) => {
-    const buffers = (await Promise.all(imageUrls.map(Utils.downloadAsBuffer))).filter(
-        (item) => item
-    )
+    const buffers = (
+        await Promise.all(imageUrls.map((imageUrl) => Utils.downloadAsBuffer(imageUrl)))
+    ).filter((item) => item)
     const media = []
     for (const buffer of buffers) {
         media.push({

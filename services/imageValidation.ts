@@ -1,5 +1,6 @@
 import { getLogger } from '../utils/logger'
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_IMAGE_VALIDATION,
     IMappedEventRecord,
     VALIDATION_REASON
@@ -7,17 +8,20 @@ import {
 import { Utils } from '../utils/utils'
 import { websiteServiceUtils } from './websites/utils'
 import { imageSize } from 'image-size'
-import { db } from './db'
+import { dbService } from './db'
 import { eventsService } from './events'
 import { imageService } from './image'
+import { COLLECTION } from '../utils/constants'
 
 const logger = getLogger('services/imageValidation')
 
 const IMAGE_MAX_SIZE = 10 * 1024 * 1024 // 10 MB
 const IMAGE_MAX_DIMENSION_SUM = 10000
 const IMAGE_ASPECT_RATIO_MAX = 20
-const IMAGE_MIN_SIZE = 10 * 1024 // 10 KB, assuming a reasonable minimum size
-const CONCURRENCY_LIMIT = 10
+const IMAGE_MIN_SIZE = 100 // 10 * 1024 // 10 KB, assuming a reasonable minimum size
+const CONCURRENCY_LIMIT = 50
+const LIMIT_PER_RUN = 1000
+const DELAY_BETWEEN_CHUNKS = 5000 // 5 seconds
 
 let job: NodeJS.Timeout | null
 let isJobRunning = false
@@ -52,7 +56,12 @@ async function processEventValidation(event: IMappedEventRecord): Promise<IMappe
     if (!event.event.imageUrl) {
         validationReasons.push(VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL)
     } else {
-        const imageBuffer = await Utils.downloadAsBuffer(event.event.imageUrl)
+        let imageBuffer: Buffer | null = null
+        try {
+            imageBuffer = await Utils.downloadAsBuffer(event.event.imageUrl, 3, 3000)
+        } catch (error) {
+            logger.warn(`Failed to download image for event ${event._id}: ${error}`)
+        }
         if (!imageBuffer) {
             validationReasons.push(VALIDATION_REASON.IMAGE_FAILED_TO_DOWNLOAD)
         } else {
@@ -99,7 +108,9 @@ async function processEventValidation(event: IMappedEventRecord): Promise<IMappe
     return event
 }
 
-async function validateImages() {
+async function validateImages(options?: {
+    onChunkComplete?: (chunkIndex: number, totalChunks: number) => Promise<void>
+}) {
     if (isJobRunning) {
         logger.warn('Image validation job is already running. Skipping this run.')
         return
@@ -109,12 +120,14 @@ async function validateImages() {
     logger.info('Image validation started')
 
     try {
-        const eventsToValidate = await db
-            .collection<IMappedEventRecord>('events')
-            .find({
-                imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING
-            })
-            .toArray()
+        const eventsToValidate = await dbService.getDocsByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+            },
+            { limit: LIMIT_PER_RUN }
+        )
 
         if (!eventsToValidate.length) {
             logger.info('No events to validate')
@@ -130,7 +143,13 @@ async function validateImages() {
             const promises = chunk.map(processEventValidation)
             const results = await Promise.all(promises)
             validatedEvents.push(...results)
-            await Utils.sleep(5000)
+            if (options?.onChunkComplete) {
+                await options.onChunkComplete(
+                    Math.floor(i / CONCURRENCY_LIMIT) + 1,
+                    Math.ceil(eventsToValidate.length / CONCURRENCY_LIMIT)
+                )
+            }
+            await Utils.sleep(DELAY_BETWEEN_CHUNKS)
         }
 
         if (validatedEvents.length) {

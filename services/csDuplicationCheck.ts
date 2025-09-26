@@ -2,14 +2,11 @@ import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
 import {
     EVENT_DUPLICATION_STATUS,
-    EVENT_STATUS,
     ICSDuplicateGroup,
     IMappedEventRecord
 } from '../utils/interfaces/events'
 import { ALLOW_ORIGINAL_EVENT_REDEFINITION, WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { Utils } from '../utils/utils'
-import { aiService } from './ai'
-import { telegramService } from './telegram'
 import { websiteServiceUtils } from './websites/utils'
 
 const logger = getLogger('services/deduplication')
@@ -20,6 +17,7 @@ let isSchedulerEnabled = false
 let shouldCancelTask = false
 
 const GROUPS_CHUNK_SIZE = 100
+const DELAY_BETWEEN_CHUNKS = 5000 // 5 seconds
 
 function init() {
     if (isSchedulerEnabled) {
@@ -206,7 +204,7 @@ async function checkCrossSiteDuplications(options?: {
                 }
 
                 if (chunkIndex < chunks.length) {
-                    await Utils.sleep(5000)
+                    await Utils.sleep(DELAY_BETWEEN_CHUNKS)
                 }
             }
         }
