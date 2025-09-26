@@ -10,6 +10,7 @@ import { ALLOW_ORIGINAL_EVENT_REDEFINITION, WEBSITES_ORIGINALITY_ORDER } from '.
 import { Utils } from '../utils/utils'
 import { aiService } from './ai'
 import { telegramService } from './telegram'
+import { websiteServiceUtils } from './websites/utils'
 
 const logger = getLogger('services/deduplication')
 
@@ -197,8 +198,7 @@ async function checkCrossSiteDuplications(options?: {
                 }
 
                 if (!options?.skipQueuing) {
-                    aiService.addEventsToGenerateTagsQueue(newOriginals)
-                    telegramService.addEventsToQueue(newOriginals)
+                    websiteServiceUtils.addEventsToAllQueues(newOriginals)
                 }
 
                 if (options?.onChunkComplete) {
@@ -228,8 +228,7 @@ async function checkCrossSiteDuplications(options?: {
                 if (!options?.skipQueuing) {
                     const newOriginals = await eventsService.getEventsByIds(nonDuplicateIds)
 
-                    aiService.addEventsToGenerateTagsQueue(newOriginals)
-                    telegramService.addEventsToQueue(newOriginals)
+                    websiteServiceUtils.addEventsToAllQueues(newOriginals)
                 }
             }
         }

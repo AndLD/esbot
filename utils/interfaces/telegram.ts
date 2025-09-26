@@ -1,5 +1,6 @@
 import { Telegraf } from 'telegraf'
 import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent } from './events'
+import { ObjectId } from 'mongodb'
 
 export interface ITelegramMessage {
     imageUrl: string | null
@@ -14,6 +15,7 @@ export interface ITelegramBotRecord {
 }
 
 export interface IMessageQueueRecord {
+    _id: ObjectId
     message: ITelegramMessage
     mappedEvent: IMappedEvent
     status: EVENT_STATUS

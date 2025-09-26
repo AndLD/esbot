@@ -3,6 +3,7 @@ import {
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
+    IMappedEventRecord,
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
@@ -13,8 +14,6 @@ import {
     COUNTIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
-    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
-    SEND_PARSED_EVENTS_TO_TELEGRAM,
     SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS,
     SPORT_USA_BASEBALL_TEAM_NAMES,
     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
@@ -25,7 +24,7 @@ import { QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
 import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
-import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
+import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
@@ -1156,6 +1155,11 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
     })
 }
 
+function addEventsToAllQueues(eventRecords: (IMappedEventRecord | IMappedEventRecordBody)[]) {
+    aiService.addEventsToGenerateTagsQueue(eventRecords)
+    telegramService.addEventsToQueue(eventRecords)
+}
+
 export const websiteServiceUtils = {
     getStopParsingRequests,
     addStopParsingRequest,
@@ -1183,5 +1187,6 @@ export const websiteServiceUtils = {
     // Utility
     incrementSpamCounter,
     isCategorySubcategoryPairPresentInTags,
-    getEventRecordBodies
+    getEventRecordBodies,
+    addEventsToAllQueues
 }

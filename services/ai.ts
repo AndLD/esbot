@@ -1,12 +1,16 @@
 import OpenAI from 'openai'
 import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
-import { EVENT_STATUS, IMappedEventRecord, VALIDATION_REASON } from '../utils/interfaces/events'
+import {
+    EVENT_STATUS,
+    IMappedEventRecord,
+    IMappedEventRecordBody,
+    VALIDATION_REASON
+} from '../utils/interfaces/events'
 import { Utils } from '../utils/utils'
 import { OPENAI_MODEL } from '../utils/constants'
 import { CATEGORIES_SUBCATEGORIES, ALL_AVAILABLE_TAGS } from '../utils/utils'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
-import { ITelegramMessage } from '../utils/interfaces/telegram'
 import { telegramService } from './telegram'
 
 const logger = getLogger('services/ai')
@@ -174,7 +178,9 @@ async function processQueue(force = false) {
     }
 }
 
-function addEventsToGenerateTagsQueue(eventRecords: IMappedEventRecord[]) {
+function addEventsToGenerateTagsQueue(
+    eventRecords: (IMappedEventRecord | IMappedEventRecordBody)[]
+) {
     generateTagsQueue.push(
         ...eventRecords
             .filter(Utils.eventServiceFilters.filterAiTagsGenerationQueueCandidates)

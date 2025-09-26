@@ -744,14 +744,8 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
     }
 }
 
+/** Depreceted, use addEventsToQueue instead */
 function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
-    messagesQueueRecords = messagesQueueRecords.filter(
-        (record) =>
-            record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
-            ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && record.status === EVENT_STATUS.READY) ||
-                (SEND_PARSED_EVENTS_TO_TELEGRAM && record.status === EVENT_STATUS.VALIDATION))
-    )
-
     if (!messagesQueueRecords.length) {
         return []
     }
@@ -769,6 +763,7 @@ function addEventsToQueue(
     const messageQueueRecords: IMessageQueueRecord[] = eventRecordBodies
         .filter(Utils.eventServiceFilters.filterTelegramQueueCandidates)
         .map((eventRecordBody) => ({
+            _id: eventRecordBody._id,
             message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
             mappedEvent: eventRecordBody.event,
             status: eventRecordBody.status,
@@ -788,6 +783,7 @@ async function _processQueue() {
     const botIds = Object.keys(botRecords)
 
     if (i % 30 === 0) {
+        i = 0
         logger.info(`Processing messages queue. ${messagesQueue.length} items on queue`)
     }
 
@@ -833,16 +829,8 @@ function _getTotalMessagesOnQueue() {
 
 async function _pushNotPostedEventsToQueue() {
     const eventRecords = await eventsService.getNotPostedEvents()
-    let messagesQueueRecords = eventRecords.map((eventRecord) => {
-        const message = Utils.convertMappedEventToTelegramMessage(eventRecord)
-        return {
-            message,
-            mappedEvent: eventRecord.event,
-            status: eventRecord.status,
-            duplicationStatus: eventRecord.duplicationStatus
-        }
-    })
-    messagesQueueRecords = telegramService.addMessagesToQueue(messagesQueueRecords)
+
+    const messagesQueueRecords = telegramService.addEventsToQueue(eventRecords)
 
     return messagesQueueRecords
 }

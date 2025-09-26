@@ -7,6 +7,8 @@ import {
     EVENT_STATUSES_TO_SKIP,
     MAX_MESSAGE_CAPTION_SIZE,
     MESSAGE_FORMAT,
+    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
+    SEND_PARSED_EVENTS_TO_TELEGRAM,
     SPORT_GAME_NAMES,
     WEBHOOK_BASE_URL,
     WEBSITES
@@ -918,11 +920,15 @@ export const Utils = {
         )
     },
     eventServiceFilters: {
-        filterAiTagsGenerationQueueCandidates: (eventRecord: IMappedEventRecord) =>
+        filterAiTagsGenerationQueueCandidates: (
+            eventRecord: IMappedEventRecord | IMappedEventRecordBody
+        ) =>
             eventRecord.status === EVENT_STATUS.PROCESSING &&
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY,
         filterTelegramQueueCandidates: (eventRecord: IMappedEventRecord | IMappedEventRecordBody) =>
-            eventRecord.status !== EVENT_STATUS.READY &&
+            ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && eventRecord.status === EVENT_STATUS.READY) ||
+                (SEND_PARSED_EVENTS_TO_TELEGRAM &&
+                    eventRecord.status === EVENT_STATUS.VALIDATION)) &&
             (!('postedAt' in eventRecord) || !eventRecord.postedAt) &&
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
     },
