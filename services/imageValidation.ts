@@ -128,7 +128,7 @@ async function validateImages(options?: {
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY
             },
-            { limit: LIMIT_PER_RUN }
+            { limit: LIMIT_PER_RUN, sort: { createdAt: 1 } }
         )
 
         if (!eventsToValidate.length) {
