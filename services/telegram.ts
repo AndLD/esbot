@@ -333,10 +333,10 @@ async function _setupBot(botId: string) {
             }
 
             let message = `Env: ${environment}.\n`
-            message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nCS duplication check ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nImage validation ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nAI queue ${aiService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nWebsites parsing service (queue) ${cronService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nCS duplication check service ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nImage validation service ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nAI tags generation service (queue) ${aiService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
                 .map(
