@@ -1,7 +1,7 @@
 import { getLogger } from '../utils/logger'
 import {
     EVENT_DUPLICATION_STATUS,
-    EVENT_IMAGE_VALIDATION,
+    EVENT_IMAGE_VALIDATION_STATUS,
     IMappedEventRecord,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
@@ -97,7 +97,9 @@ async function processEventValidation(event: IMappedEventRecord): Promise<IMappe
     }
 
     const imageValidationStatus =
-        validationReasons.length > 0 ? EVENT_IMAGE_VALIDATION.INVALID : EVENT_IMAGE_VALIDATION.READY
+        validationReasons.length > 0
+            ? EVENT_IMAGE_VALIDATION_STATUS.INVALID
+            : EVENT_IMAGE_VALIDATION_STATUS.READY
 
     await eventsService.updateEventById(event._id, {
         $set: {
@@ -123,7 +125,7 @@ async function validateImages(options?: {
         const eventsToValidate = await dbService.getDocsByFilter<IMappedEventRecord>(
             COLLECTION.EVENTS,
             {
-                imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY
             },
             { limit: LIMIT_PER_RUN }
@@ -163,9 +165,14 @@ async function validateImages(options?: {
     }
 }
 
+function isActive() {
+    return !!job
+}
+
 export const imageValidationService = {
     init,
     start,
     stop,
-    validateImages
+    validateImages,
+    isActive
 }

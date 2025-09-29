@@ -2,7 +2,7 @@ import { imageValidationService } from '../services/imageValidation'
 import { db, dbService } from '../services/db'
 import { getLogger } from '../utils/logger'
 import dotenv from 'dotenv'
-import { EVENT_IMAGE_VALIDATION, IMappedEventRecord } from '../utils/interfaces/events'
+import { EVENT_IMAGE_VALIDATION_STATUS, IMappedEventRecord } from '../utils/interfaces/events'
 
 dotenv.config({ path: `.env.${process.env.NODE_ENV || 'development'}` })
 
@@ -18,17 +18,17 @@ async function runImageValidationLiveTest() {
         logger.info(`--- Analysis after Chunk #${chunkIndex}/${totalChunks} ---`)
 
         const pendingCount = await eventsCollection.countDocuments({
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
         })
         logger.info(`Events still PENDING: ${pendingCount}`)
 
         const readyCount = await eventsCollection.countDocuments({
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.READY
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY
         })
         logger.info(`Events marked READY: ${readyCount}`)
 
         const invalidCount = await eventsCollection.countDocuments({
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.INVALID
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID
         })
         logger.info(`Events marked INVALID: ${invalidCount}`)
     }
@@ -47,17 +47,17 @@ async function runImageValidationLiveTest() {
         // Final verification of results
         logger.info('Final results summary:')
         const finalPendingCount = await eventsCollection.countDocuments({
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
         })
         logger.info(`Total events still PENDING: ${finalPendingCount}`)
 
         const finalReadyCount = await eventsCollection.countDocuments({
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.READY
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY
         })
         logger.info(`Total events marked READY: ${finalReadyCount}`)
 
         const finalInvalidCount = await eventsCollection.countDocuments({
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.INVALID
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID
         })
         logger.info(`Total events marked INVALID: ${finalInvalidCount}`)
 

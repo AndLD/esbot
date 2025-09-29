@@ -1,5 +1,6 @@
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
@@ -1103,6 +1104,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 event,
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.ALL_TAGS_NOT_USED_FOR_SEARCH]
             }
         }
@@ -1113,6 +1115,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 event,
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.QUESTIONABLE_TAG]
             }
         }
@@ -1122,7 +1125,8 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.PROCESSING,
-                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
             }
         }
 
@@ -1132,6 +1136,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 event,
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.MISSING_TITLE]
             }
         }
@@ -1142,6 +1147,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 event,
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
             }
         }
@@ -1150,7 +1156,8 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             _id: id,
             event,
             status: EVENT_STATUS.READY,
-            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
         }
     })
 }

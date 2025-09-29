@@ -13,7 +13,13 @@ export enum EVENT_STATUS {
 export enum EVENT_DUPLICATION_STATUS {
     CS_DUPLICATION_CHECKING = 'CS_DUPLICATION_CHECKING',
     CS_DUPLICATION = 'CS_DUPLICATION',
-    READY = 'READY' // ready to post, no duplication found
+    READY = 'READY'
+}
+
+export enum EVENT_IMAGE_VALIDATION_STATUS {
+    PENDING = 'PENDING',
+    INVALID = 'INVALID',
+    READY = 'READY'
 }
 
 export enum VALIDATION_REASON {
@@ -34,15 +40,9 @@ export enum VALIDATION_REASON {
     IMAGE_PROCESS_FAILED = 'Image process failed'
 }
 
-export enum EVENT_IMAGE_VALIDATION {
-    PENDING = 'PENDING',
-    INVALID = 'INVALID',
-    READY = 'READY'
-}
-
 export type IMappedEventRecordBody = Pick<
     IMappedEventRecord,
-    '_id' | 'event' | 'status' | 'duplicationStatus' | 'validationReasons'
+    '_id' | 'event' | 'status' | 'duplicationStatus' | 'imageValidationStatus' | 'validationReasons'
 >
 
 export interface IMappedEventRecord {
@@ -53,9 +53,9 @@ export interface IMappedEventRecord {
     error?: string
     status: EVENT_STATUS
     duplicationStatus: EVENT_DUPLICATION_STATUS
+    imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
     validationReasons?: VALIDATION_REASON[]
     rating: number
-    imageValidationStatus: EVENT_IMAGE_VALIDATION
 }
 
 export interface IMappedShortEventRecord {
@@ -64,6 +64,7 @@ export interface IMappedShortEventRecord {
     error?: string
     status: EVENT_STATUS
     duplicationStatus: EVENT_DUPLICATION_STATUS
+    imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
 }
 
 export interface IMappedEvent {

@@ -3,7 +3,7 @@ import { imageValidationService } from './imageValidation'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
-    EVENT_IMAGE_VALIDATION,
+    EVENT_IMAGE_VALIDATION_STATUS,
     IMappedEventRecord,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
@@ -54,7 +54,7 @@ describe('imageValidationService integration', () => {
                 status: EVENT_STATUS.READY,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
                 rating: 0,
-                imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 event: { imageUrl: 'http://example.com/a.jpg' } as any
             },
             {
@@ -63,7 +63,7 @@ describe('imageValidationService integration', () => {
                 status: EVENT_STATUS.READY,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
                 rating: 0,
-                imageValidationStatus: EVENT_IMAGE_VALIDATION.READY,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
                 event: { imageUrl: 'http://example.com/b.jpg' } as any
             },
             {
@@ -72,7 +72,7 @@ describe('imageValidationService integration', () => {
                 status: EVENT_STATUS.READY,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
                 rating: 0,
-                imageValidationStatus: EVENT_IMAGE_VALIDATION.INVALID,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
                 event: { imageUrl: 'http://example.com/c.jpg' } as any
             }
         ]
@@ -86,17 +86,17 @@ describe('imageValidationService integration', () => {
         const processedEvent = await eventsCollection.findOne({
             'event.imageUrl': 'http://example.com/a.jpg'
         })
-        expect(processedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.READY)
+        expect(processedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.READY)
 
         const readyEvent = await eventsCollection.findOne({
             'event.imageUrl': 'http://example.com/b.jpg'
         })
-        expect(readyEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.READY)
+        expect(readyEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.READY)
 
         const invalidEvent = await eventsCollection.findOne({
             'event.imageUrl': 'http://example.com/c.jpg'
         })
-        expect(invalidEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.INVALID)
+        expect(invalidEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
     })
 
     it('should set status to READY for valid image', async () => {
@@ -106,7 +106,7 @@ describe('imageValidationService integration', () => {
             status: EVENT_STATUS.READY,
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
             event: { imageUrl: 'https://via.placeholder.com/150' } as any,
             validationReasons: []
         }
@@ -118,7 +118,7 @@ describe('imageValidationService integration', () => {
         await imageValidationService.validateImages()
 
         const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-        expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.READY)
+        expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.READY)
         expect(updatedEvent!.validationReasons).toEqual([])
     })
 
@@ -129,7 +129,7 @@ describe('imageValidationService integration', () => {
             status: EVENT_STATUS.READY,
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
             event: { imageUrl: null } as any,
             validationReasons: []
         }
@@ -138,7 +138,7 @@ describe('imageValidationService integration', () => {
         await imageValidationService.validateImages()
 
         const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-        expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.INVALID)
+        expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
         expect(updatedEvent!.validationReasons).toContain(VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL)
     })
 
@@ -149,7 +149,7 @@ describe('imageValidationService integration', () => {
             status: EVENT_STATUS.READY,
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
             event: {
                 imageUrl:
                     'https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png'
@@ -169,7 +169,7 @@ describe('imageValidationService integration', () => {
         await imageValidationService.validateImages()
 
         const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-        expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.READY)
+        expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.READY)
         expect(updatedEvent!.validationReasons).toEqual([])
     })
 
@@ -180,7 +180,7 @@ describe('imageValidationService integration', () => {
             status: EVENT_STATUS.READY,
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
-            imageValidationStatus: EVENT_IMAGE_VALIDATION.PENDING,
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
             event: { imageUrl } as any,
             validationReasons: []
         })
@@ -195,7 +195,7 @@ describe('imageValidationService integration', () => {
             await imageValidationService.validateImages()
 
             const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.INVALID)
+            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
             expect(updatedEvent!.validationReasons).toContain(VALIDATION_REASON.IMAGE_SIZE_TOO_BIG)
         })
 
@@ -209,7 +209,7 @@ describe('imageValidationService integration', () => {
             await imageValidationService.validateImages()
 
             const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.INVALID)
+            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
             expect(updatedEvent!.validationReasons).toContain(
                 VALIDATION_REASON.IMAGE_SIZE_TOO_SMALL
             )
@@ -225,7 +225,7 @@ describe('imageValidationService integration', () => {
             await imageValidationService.validateImages()
 
             const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.INVALID)
+            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
             expect(updatedEvent!.validationReasons).toContain(
                 VALIDATION_REASON.IMAGE_ASPECT_RATIO_INVALID
             )
@@ -241,7 +241,7 @@ describe('imageValidationService integration', () => {
             await imageValidationService.validateImages()
 
             const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.INVALID)
+            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
             expect(updatedEvent!.validationReasons).toContain(
                 VALIDATION_REASON.IMAGE_ASPECT_RATIO_INVALID
             )
@@ -257,7 +257,7 @@ describe('imageValidationService integration', () => {
             await imageValidationService.validateImages()
 
             const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.INVALID)
+            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
             expect(updatedEvent!.validationReasons).toContain(VALIDATION_REASON.IMAGE_EXT_INVALID)
         })
 
@@ -273,7 +273,7 @@ describe('imageValidationService integration', () => {
             await imageValidationService.validateImages()
 
             const updatedEvent = await eventsCollection.findOne({ _id: event._id })
-            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION.READY)
+            expect(updatedEvent!.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.READY)
         })
     })
 })

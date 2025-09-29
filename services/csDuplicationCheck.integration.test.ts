@@ -1,7 +1,7 @@
 import { csDuplicationCheckService } from './csDuplicationCheck'
 import {
     EVENT_DUPLICATION_STATUS,
-    EVENT_IMAGE_VALIDATION,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedEventRecord
 } from '../utils/interfaces/events'
@@ -52,7 +52,7 @@ const createMockEvent = (
     createdAt: Date.now(),
     status,
     duplicationStatus,
-    imageValidationStatus: EVENT_IMAGE_VALIDATION.INVALID,
+    imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
     rating: 0
 })
 

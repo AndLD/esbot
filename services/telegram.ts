@@ -23,12 +23,14 @@ import { eventsService } from './events'
 import { aiService } from './ai'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
 import { csDuplicationCheckService } from './csDuplicationCheck'
+import { imageValidationService } from './imageValidation'
 
 const logger = getLogger('services/telegram')
 
@@ -208,6 +210,11 @@ async function _setupBot(botId: string) {
                     [EVENT_DUPLICATION_STATUS.CS_DUPLICATION]: 0,
                     [EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING]: 0
                 } as Record<EVENT_DUPLICATION_STATUS, number>,
+                eventsCountByImageValidationStatuses: {
+                    [EVENT_IMAGE_VALIDATION_STATUS.READY]: 0,
+                    [EVENT_IMAGE_VALIDATION_STATUS.PENDING]: 0,
+                    [EVENT_IMAGE_VALIDATION_STATUS.INVALID]: 0
+                } as Record<EVENT_IMAGE_VALIDATION_STATUS, number>,
                 eventsCountByReadyDuplicationStatus: {
                     [EVENT_STATUS.READY]: 0,
                     [EVENT_STATUS.BUILD]: 0,
@@ -277,6 +284,16 @@ async function _setupBot(botId: string) {
                     counters.eventsCountByDuplicationStatuses[shortEvent.duplicationStatus]++
                 }
 
+                // Count events by image validation statuses
+                if (
+                    shortEvent.imageValidationStatus in
+                    counters.eventsCountByImageValidationStatuses
+                ) {
+                    counters.eventsCountByImageValidationStatuses[
+                        shortEvent.imageValidationStatus
+                    ]++
+                }
+
                 if (shortEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.READY) {
                     // Count events by statuses (event duplication status is READY)
                     if (shortEvent.status in counters.eventsCountByReadyDuplicationStatus) {
@@ -318,6 +335,7 @@ async function _setupBot(botId: string) {
             let message = `Env: ${environment}.\n`
             message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCS duplication check ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nImage validation ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
             message += `\nAI queue ${aiService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
@@ -350,12 +368,9 @@ async function _setupBot(botId: string) {
             }
 
             message += `\n\nPosted events: ${counters.postedEventsCount}`
-            message += `
-Not posted events: ${counters.notPostedEventsCount}`
-            message += `
-Events with empty tags: ${counters.eventsWithEmptyTagsCount}`
-            message += `
-Events with error (with / without ERROR status): ${counters.eventsWithErrorCount}`
+            message += `\nNot posted events: ${counters.notPostedEventsCount}`
+            message += `\nEvents with empty tags: ${counters.eventsWithEmptyTagsCount}`
+            message += `\nEvents with error (with / without ERROR status): ${counters.eventsWithErrorCount}`
 
             message += `\n\nEvents by statuses:`
             Object.keys(counters.eventsCountByStatuses).length
@@ -372,9 +387,20 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
                   })
                 : '\n-'
 
-            message += `\n\nEvents by duplication statuses:`
+            message += `
+
+Events by duplication statuses:`
             Object.keys(counters.eventsCountByDuplicationStatuses).length
                 ? Object.entries(counters.eventsCountByDuplicationStatuses).forEach((entry) => {
+                      message += `\n- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `
+
+Events by image validation statuses:`
+            Object.keys(counters.eventsCountByImageValidationStatuses).length
+                ? Object.entries(counters.eventsCountByImageValidationStatuses).forEach((entry) => {
                       message += `\n- ${entry[0]}: ${entry[1]}`
                   })
                 : '\n-'
@@ -498,7 +524,8 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
         } else if (message === 'load_ai_queue') {
             const processingEventRecords = await eventsService.getEventsByStatus(
                 EVENT_STATUS.PROCESSING,
-                EVENT_DUPLICATION_STATUS.READY
+                EVENT_DUPLICATION_STATUS.READY,
+                EVENT_IMAGE_VALIDATION_STATUS.READY
             )
             if (processingEventRecords.length > 0) {
                 aiService.addEventsToGenerateTagsQueue(processingEventRecords)

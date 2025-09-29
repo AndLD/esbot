@@ -5,7 +5,7 @@ import { telegramService } from './telegram'
 import { Utils } from '../utils/utils'
 import {
     EVENT_DUPLICATION_STATUS,
-    EVENT_IMAGE_VALIDATION,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     ICSDuplicateGroup,
     IMappedEventRecord
@@ -74,7 +74,7 @@ describe('csDuplicationCheckService', () => {
         createdAt: Date.now(),
         status,
         duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
-        imageValidationStatus: EVENT_IMAGE_VALIDATION.INVALID,
+        imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
         rating: 0
     })
 
