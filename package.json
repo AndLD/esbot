@@ -14,13 +14,15 @@
         "format": "prettier --config .prettierrc.json --write .",
         "test": "jest",
         "run:csdc-live-validation": "ts-node scripts/csdcLiveValidation.ts",
-        "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts"
+        "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts",
+        "run:image-validation-live-test": "ts-node scripts/imageValidationLiveTest.ts"
     },
     "license": "ISC",
     "devDependencies": {
         "@types/jest": "^30.0.0",
         "cpx": "^1.5.0",
         "jest": "^30.0.4",
+        "mongodb-memory-server": "^10.2.1",
         "nodemon": "^2.0.19",
         "prettier": "^3.6.2",
         "ts-jest": "^29.4.0",
@@ -35,6 +37,9 @@
         "cross-fetch": "^4.1.0",
         "currency-symbol-map": "^5.1.0",
         "dotenv": "^16.0.1",
+        "file-type": "^16.5.4",
+        "image-size": "^1.1.1",
+        "load-esm": "^1.0.3",
         "lodash": "^4.17.21",
         "log4js": "^6.6.1",
         "moment": "^2.30.1",

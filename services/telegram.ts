@@ -1,4 +1,3 @@
-import axios, { AxiosError } from 'axios'
 import { Telegraf, TelegramError } from 'telegraf'
 import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
 import {
@@ -14,18 +13,24 @@ import { getLogger } from '../utils/logger'
 import { websitesService } from './websites'
 import { cronService } from './cron'
 import { jsonService } from './json'
-import { IMessageQueueRecord, ITelegramBotRecord } from '../utils/interfaces/telegram'
+import {
+    IMessageQueueRecord,
+    ITelegramBotRecord,
+    ITelegramMessage
+} from '../utils/interfaces/telegram'
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
 import { aiService } from './ai'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
-    IMappedShortEventRecord,
+    IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { websiteServiceUtils } from './websites/utils'
 import { csDuplicationCheckService } from './csDuplicationCheck'
+import { imageValidationService } from './imageValidation'
 
 const logger = getLogger('services/telegram')
 
@@ -63,39 +68,10 @@ async function init() {
     }
 }
 
-const _downloadAsBuffer = async (url: string, attempt = 1): Promise<Buffer | null> => {
-    try {
-        const response = await axios.get(url, { responseType: 'arraybuffer' })
-        return Buffer.from(response.data, 'binary')
-    } catch (error) {
-        const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
-        const isGetAddrInfoError = (error as AxiosError).toString().includes('getaddrinfo')
-
-        if ((error as AxiosError).status === 404) {
-            logger.error(`404 for image URL: ${url}`)
-            return null
-        } else if (isAggregateError || isGetAddrInfoError) {
-            const message = `${isAggregateError ? 'AggregateError' : 'getaddrinfo error'} for image URL: ${url}`
-
-            if (attempt <= 5) {
-                const waitTime = 2000
-                logger.warn(
-                    `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${attempt + 1}...`
-                )
-                await Utils.sleep(waitTime)
-
-                return _downloadAsBuffer(url, attempt + 1)
-            } else {
-                logger.error(`${message}. It was last attempt.`)
-                throw error
-            }
-        }
-        throw error
-    }
-}
-
 const _prepareMediaItems = async (imageUrls: string[]) => {
-    const buffers = (await Promise.all(imageUrls.map(_downloadAsBuffer))).filter((item) => item)
+    const buffers = (
+        await Promise.all(imageUrls.map((imageUrl) => Utils.downloadAsBuffer(imageUrl)))
+    ).filter((item) => item)
     const media = []
     for (const buffer of buffers) {
         media.push({
@@ -234,6 +210,11 @@ async function _setupBot(botId: string) {
                     [EVENT_DUPLICATION_STATUS.CS_DUPLICATION]: 0,
                     [EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING]: 0
                 } as Record<EVENT_DUPLICATION_STATUS, number>,
+                eventsCountByImageValidationStatuses: {
+                    [EVENT_IMAGE_VALIDATION_STATUS.READY]: 0,
+                    [EVENT_IMAGE_VALIDATION_STATUS.PENDING]: 0,
+                    [EVENT_IMAGE_VALIDATION_STATUS.INVALID]: 0
+                } as Record<EVENT_IMAGE_VALIDATION_STATUS, number>,
                 eventsCountByReadyDuplicationStatus: {
                     [EVENT_STATUS.READY]: 0,
                     [EVENT_STATUS.BUILD]: 0,
@@ -303,6 +284,16 @@ async function _setupBot(botId: string) {
                     counters.eventsCountByDuplicationStatuses[shortEvent.duplicationStatus]++
                 }
 
+                // Count events by image validation statuses
+                if (
+                    shortEvent.imageValidationStatus in
+                    counters.eventsCountByImageValidationStatuses
+                ) {
+                    counters.eventsCountByImageValidationStatuses[
+                        shortEvent.imageValidationStatus
+                    ]++
+                }
+
                 if (shortEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.READY) {
                     // Count events by statuses (event duplication status is READY)
                     if (shortEvent.status in counters.eventsCountByReadyDuplicationStatus) {
@@ -342,9 +333,10 @@ async function _setupBot(botId: string) {
             }
 
             let message = `Env: ${environment}.\n`
-            message += `\nCron ${cronService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nCS duplication check ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nAI queue ${aiService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nWebsites parsing service (queue) ${cronService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nCS duplication check service ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nImage validation service ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nAI tags generation service (queue) ${aiService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
                 .map(
@@ -376,12 +368,9 @@ async function _setupBot(botId: string) {
             }
 
             message += `\n\nPosted events: ${counters.postedEventsCount}`
-            message += `
-Not posted events: ${counters.notPostedEventsCount}`
-            message += `
-Events with empty tags: ${counters.eventsWithEmptyTagsCount}`
-            message += `
-Events with error (with / without ERROR status): ${counters.eventsWithErrorCount}`
+            message += `\nNot posted events: ${counters.notPostedEventsCount}`
+            message += `\nEvents with empty tags: ${counters.eventsWithEmptyTagsCount}`
+            message += `\nEvents with error (with / without ERROR status): ${counters.eventsWithErrorCount}`
 
             message += `\n\nEvents by statuses:`
             Object.keys(counters.eventsCountByStatuses).length
@@ -398,9 +387,20 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
                   })
                 : '\n-'
 
-            message += `\n\nEvents by duplication statuses:`
+            message += `
+
+Events by duplication statuses:`
             Object.keys(counters.eventsCountByDuplicationStatuses).length
                 ? Object.entries(counters.eventsCountByDuplicationStatuses).forEach((entry) => {
+                      message += `\n- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `
+
+Events by image validation statuses:`
+            Object.keys(counters.eventsCountByImageValidationStatuses).length
+                ? Object.entries(counters.eventsCountByImageValidationStatuses).forEach((entry) => {
                       message += `\n- ${entry[0]}: ${entry[1]}`
                   })
                 : '\n-'
@@ -524,7 +524,8 @@ Events with error (with / without ERROR status): ${counters.eventsWithErrorCount
         } else if (message === 'load_ai_queue') {
             const processingEventRecords = await eventsService.getEventsByStatus(
                 EVENT_STATUS.PROCESSING,
-                EVENT_DUPLICATION_STATUS.READY
+                EVENT_DUPLICATION_STATUS.READY,
+                EVENT_IMAGE_VALIDATION_STATUS.READY
             )
             if (processingEventRecords.length > 0) {
                 aiService.addEventsToGenerateTagsQueue(processingEventRecords)
@@ -693,25 +694,56 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     showWarnLog(429, remainingMessagesQueueRecords.length, retryAfter)
 
                     await retry(retryAfter, remainingMessagesQueueRecords)
-                } else if (
-                    (error as TelegramError)?.response?.error_code === 400 &&
-                    (['PHOTO_INVALID_DIMENSIONS', 'IMAGE_PROCESS_FAILED', 'PHOTO_EXT_INVALID'].find(
-                        (errorType) => (error as TelegramError).description?.includes(errorType)
-                    ) ||
-                        error?.toString().includes('message caption is too long'))
-                ) {
-                    remainingMessagesQueueRecords[0].message.imageUrl = null
-                    const retryAfter =
-                        (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
+                } else if ((error as TelegramError)?.response?.error_code === 400) {
+                    const errorDesc = (error as TelegramError).description || ''
+                    let validationReason: VALIDATION_REASON | undefined
 
-                    showWarnLog(
-                        400,
-                        remainingMessagesQueueRecords.length,
-                        retryAfter,
-                        error as TelegramError
-                    )
+                    if (errorDesc.includes('PHOTO_INVALID_DIMENSIONS')) {
+                        validationReason = VALIDATION_REASON.IMAGE_ASPECT_RATIO_INVALID
+                    } else if (errorDesc.includes('IMAGE_PROCESS_FAILED')) {
+                        validationReason = VALIDATION_REASON.IMAGE_PROCESS_FAILED
+                    } else if (errorDesc.includes('PHOTO_EXT_INVALID')) {
+                        validationReason = VALIDATION_REASON.IMAGE_EXT_INVALID
+                    }
 
-                    await retry(retryAfter, remainingMessagesQueueRecords)
+                    if (validationReason) {
+                        await eventsService.setEventError(
+                            messagesQueueRecord.mappedEvent.websiteBaseUrl,
+                            messagesQueueRecord.mappedEvent.sourceEventId,
+                            error?.toString() || 'unknown error',
+                            EVENT_STATUS.VALIDATION,
+                            validationReason
+                        )
+                        messagesQueueRecord.validationReasons = [
+                            ...(messagesQueueRecord.validationReasons || []),
+                            validationReason
+                        ]
+                        messagesQueueRecord.message.text =
+                            Utils.convertMappedEventToTelegramMessage(messagesQueueRecord).text
+                    }
+
+                    if (
+                        validationReason ||
+                        error?.toString().includes('message caption is too long')
+                    ) {
+                        remainingMessagesQueueRecords[0].message.imageUrl = null
+                        const retryAfter =
+                            (secondsPerChunk / chunk.length) *
+                            (chunk.indexOf(messagesQueueRecord) + 1)
+
+                        showWarnLog(
+                            400,
+                            remainingMessagesQueueRecords.length,
+                            retryAfter,
+                            error as TelegramError
+                        )
+
+                        await retry(retryAfter, remainingMessagesQueueRecords)
+                    } else {
+                        logger.error(
+                            `Telegram error for event ${messagesQueueRecord._id}: ${error}`
+                        )
+                    }
                 } else if ((error as any).toString().includes('/sendMediaGroup failed')) {
                     const retryAfter =
                         (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
@@ -770,14 +802,8 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
     }
 }
 
+/** Depreceted, use addEventsToQueue instead */
 function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
-    messagesQueueRecords = messagesQueueRecords.filter(
-        (record) =>
-            record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
-            ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && record.status === EVENT_STATUS.READY) ||
-                (SEND_PARSED_EVENTS_TO_TELEGRAM && record.status === EVENT_STATUS.VALIDATION))
-    )
-
     if (!messagesQueueRecords.length) {
         return []
     }
@@ -788,12 +814,35 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
     return messagesQueueRecords
 }
 
+function addEventsToQueue(
+    eventRecordBodies: IMappedEventRecordBody[],
+    callback?: (messages: ITelegramMessage[]) => void
+) {
+    const messageQueueRecords: IMessageQueueRecord[] = eventRecordBodies
+        .filter(Utils.eventServiceFilters.filterTelegramQueueCandidates)
+        .map((eventRecordBody) => ({
+            _id: eventRecordBody._id,
+            message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
+            mappedEvent: eventRecordBody.event,
+            status: eventRecordBody.status,
+            duplicationStatus: eventRecordBody.duplicationStatus,
+            validationReasons: eventRecordBody.validationReasons
+        }))
+
+    if (callback) {
+        callback(messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message))
+    }
+
+    return telegramService.addMessagesToQueue(messageQueueRecords)
+}
+
 let i = 0
 async function _processQueue() {
     i++
     const botIds = Object.keys(botRecords)
 
     if (i % 30 === 0) {
+        i = 0
         logger.info(`Processing messages queue. ${messagesQueue.length} items on queue`)
     }
 
@@ -839,16 +888,8 @@ function _getTotalMessagesOnQueue() {
 
 async function _pushNotPostedEventsToQueue() {
     const eventRecords = await eventsService.getNotPostedEvents()
-    let messagesQueueRecords = eventRecords.map((eventRecord) => {
-        const message = Utils.convertMappedEventToTelegramMessage(eventRecord)
-        return {
-            message,
-            mappedEvent: eventRecord.event,
-            status: eventRecord.status,
-            duplicationStatus: eventRecord.duplicationStatus
-        }
-    })
-    messagesQueueRecords = telegramService.addMessagesToQueue(messagesQueueRecords)
+
+    const messagesQueueRecords = telegramService.addEventsToQueue(eventRecords)
 
     return messagesQueueRecords
 }
@@ -858,5 +899,6 @@ export const telegramService = {
     postMediaGroup,
     postMessagesBulk,
     addMessagesToQueue,
+    addEventsToQueue,
     stopQueue
 }

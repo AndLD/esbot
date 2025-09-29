@@ -1,3 +1,4 @@
+import fs from 'fs'
 import moment from 'moment-timezone'
 import {
     CITIES,
@@ -6,11 +7,14 @@ import {
     EVENT_STATUSES_TO_SKIP,
     MAX_MESSAGE_CAPTION_SIZE,
     MESSAGE_FORMAT,
+    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
+    SEND_PARSED_EVENTS_TO_TELEGRAM,
     SPORT_GAME_NAMES,
     WEBHOOK_BASE_URL,
     WEBSITES
 } from './constants'
 import {
+    EVENT_DUPLICATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
@@ -22,6 +26,8 @@ import getSymbolFromCurrency from 'currency-symbol-map'
 import { getLogger } from './logger'
 import { deburr } from 'lodash'
 import { Logger } from 'log4js'
+import axios, { AxiosError } from 'axios'
+import { IMessageQueueRecord } from './interfaces/telegram'
 
 function applyTagExclusionRules(finalTags: Set<string>, initialTagsSet: Set<string>): Set<string> {
     for (const rule of TAG_EXCLUSION_RULES) {
@@ -671,28 +677,32 @@ export const Utils = {
 
         return message
     },
-    convertMappedEventToTelegramMessage(eventRecord: IMappedEventRecord | IMappedEventRecordBody) {
-        if (!eventRecord.event.messageBuild) {
-            eventRecord.event.messageBuild = Utils.buildMessage(eventRecord.event)
+    convertMappedEventToTelegramMessage(
+        eventRecord: IMappedEventRecord | IMappedEventRecordBody | IMessageQueueRecord
+    ) {
+        const event = 'event' in eventRecord ? eventRecord.event : eventRecord.mappedEvent
+
+        if (!event.messageBuild) {
+            event.messageBuild = Utils.buildMessage(event)
         }
 
         const queueRecord = {
-            imageUrl: eventRecord.event.imageUrl,
+            imageUrl: event.imageUrl,
             text: Utils.fillMessageTemplate(
-                eventRecord.event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN],
+                event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN],
                 eventRecord._id.toHexString()
             )
         }
         queueRecord.text = Utils.appendTagsAndPostedDateToMessage(
             queueRecord.text,
-            eventRecord.event,
+            event,
             MESSAGE_FORMAT.TELEGRAM_MARKDOWN
         )
 
         if (eventRecord.status === EVENT_STATUS.VALIDATION) {
             queueRecord.text = Utils.appendTechnicalInfoToMessage(
                 queueRecord.text,
-                eventRecord.event,
+                event,
                 eventRecord.validationReasons
             )
         }
@@ -729,6 +739,19 @@ export const Utils = {
     async filterAsync<T>(arr: T[], callback: (item: T) => Promise<boolean>) {
         const results = await Promise.all(arr.map(callback))
         return arr.filter((_, index) => results[index])
+    },
+    async writeFile(filePath: string, data: string | Buffer) {
+        return new Promise((resolve, reject) => {
+            fs.writeFile(filePath, data, (err) => {
+                if (err) {
+                    logger.error(`Failed to write file ${filePath}: ${err.message}`)
+                    reject(err)
+                } else {
+                    logger.info(`File written successfully: ${filePath}`)
+                    resolve(true)
+                }
+            })
+        })
     },
     flattenParams(params: any, parentKey: string = '', result: any = {}): any {
         for (const key in params) {
@@ -900,6 +923,57 @@ export const Utils = {
             },
             {} as Record<string, T[]>
         )
+    },
+    eventServiceFilters: {
+        filterAiTagsGenerationQueueCandidates: (
+            eventRecord: IMappedEventRecord | IMappedEventRecordBody
+        ) =>
+            eventRecord.status === EVENT_STATUS.PROCESSING &&
+            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY,
+        filterTelegramQueueCandidates: (eventRecord: IMappedEventRecord | IMappedEventRecordBody) =>
+            ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && eventRecord.status === EVENT_STATUS.READY) ||
+                (SEND_PARSED_EVENTS_TO_TELEGRAM &&
+                    eventRecord.status === EVENT_STATUS.VALIDATION)) &&
+            (!('postedAt' in eventRecord) || !eventRecord.postedAt) &&
+            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
+    },
+    async downloadAsBuffer(
+        url: string,
+        maxAttempt = 5,
+        waitTime = 2000,
+        attempt = 1
+    ): Promise<Buffer | null> {
+        try {
+            const response = await axios.get(url, { responseType: 'arraybuffer' })
+            return Buffer.from(response.data, 'binary')
+        } catch (error) {
+            const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
+            const isGetAddrInfoError = (error as AxiosError).toString().includes('getaddrinfo')
+
+            if ((error as AxiosError).status === 404) {
+                logger.error(`404 for image URL: ${url}`)
+                return null
+            } else if (isAggregateError || isGetAddrInfoError) {
+                const message = `${
+                    isAggregateError ? 'AggregateError' : 'getaddrinfo error'
+                } for image URL: ${url}`
+
+                if (attempt <= maxAttempt) {
+                    logger.warn(
+                        `${message}. Waiting ${(waitTime / 1000).toFixed(2)}s before retry, attempt ${
+                            attempt + 1
+                        }...`
+                    )
+                    await Utils.sleep(waitTime)
+
+                    return Utils.downloadAsBuffer(url, maxAttempt, waitTime, attempt + 1)
+                } else {
+                    logger.error(`${message}. It was last attempt.`)
+                    throw error
+                }
+            }
+            throw error
+        }
     }
 }
 

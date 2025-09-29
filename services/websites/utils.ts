@@ -1,8 +1,10 @@
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
+    IMappedEventRecord,
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
@@ -13,8 +15,6 @@ import {
     COUNTIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
-    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
-    SEND_PARSED_EVENTS_TO_TELEGRAM,
     SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS,
     SPORT_USA_BASEBALL_TEAM_NAMES,
     SPORT_USA_BASEBALL_TEAM_NAMES_WITHOUT_CITIES,
@@ -25,7 +25,7 @@ import { QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
 import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
-import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
+import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { eventsService } from '../events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { getLogger } from '../../utils/logger'
@@ -360,39 +360,13 @@ async function processMappedEvents(
         const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 
         // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
-        const messageQueueRecords: IMessageQueueRecord[] = []
-        for (const eventRecordBody of eventRecordBodies) {
-            if (
-                (SEND_ALL_PARSED_EVENTS_FOR_VALIDATION &&
-                    eventRecordBody.status === EVENT_STATUS.READY) ||
-                (SEND_PARSED_EVENTS_TO_TELEGRAM &&
-                    eventRecordBody.status === EVENT_STATUS.VALIDATION)
-            ) {
-                messageQueueRecords.push({
-                    message: Utils.convertMappedEventToTelegramMessage(eventRecordBody),
-                    mappedEvent: eventRecordBody.event,
-                    status: eventRecordBody.status,
-                    duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
-                })
-            }
-        }
+        telegramService.addEventsToQueue(eventRecordBodies, callback)
 
         // Save mapped events to DB
         const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
         counters.eventsTotal += chunk.length
 
-        if (callback) {
-            callback(messageQueueRecords.map((messageQueueRecord) => messageQueueRecord.message))
-        }
-
-        aiService.addEventsToGenerateTagsQueue(
-            mappedEventRecords.filter(
-                (record) =>
-                    record.status === EVENT_STATUS.PROCESSING &&
-                    record.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
-            )
-        )
-        telegramService.addMessagesToQueue(messageQueueRecords)
+        aiService.addEventsToGenerateTagsQueue(mappedEventRecords)
 
         jsonService.setLastDatePickedForWebsite(
             WEBSITES[websiteLabel],
@@ -1129,6 +1103,8 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.ALL_TAGS_NOT_USED_FOR_SEARCH]
             }
         }
@@ -1138,12 +1114,20 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.QUESTIONABLE_TAG]
             }
         }
 
         if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
-            return { _id: id, event, status: EVENT_STATUS.PROCESSING }
+            return {
+                _id: id,
+                event,
+                status: EVENT_STATUS.PROCESSING,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
+            }
         }
 
         if (!event.title || event.title === VALIDATION_REASON.MISSING_TITLE) {
@@ -1151,6 +1135,8 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.MISSING_TITLE]
             }
         }
@@ -1160,12 +1146,25 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 _id: id,
                 event,
                 status: EVENT_STATUS.VALIDATION,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
             }
         }
 
-        return { _id: id, event, status: EVENT_STATUS.READY }
+        return {
+            _id: id,
+            event,
+            status: EVENT_STATUS.READY,
+            duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
+        }
     })
+}
+
+function addEventsToAllQueues(eventRecords: (IMappedEventRecord | IMappedEventRecordBody)[]) {
+    aiService.addEventsToGenerateTagsQueue(eventRecords)
+    telegramService.addEventsToQueue(eventRecords)
 }
 
 export const websiteServiceUtils = {
@@ -1195,5 +1194,6 @@ export const websiteServiceUtils = {
     // Utility
     incrementSpamCounter,
     isCategorySubcategoryPairPresentInTags,
-    getEventRecordBodies
+    getEventRecordBodies,
+    addEventsToAllQueues
 }
