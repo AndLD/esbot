@@ -1120,7 +1120,10 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             }
         }
 
-        if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
+        if (
+            !event.tags?.length ||
+            !websiteServiceUtils.isCategorySubcategoryPairPresentInTags(event.tags)
+        ) {
             return {
                 _id: id,
                 event,

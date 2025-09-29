@@ -15,6 +15,7 @@ import {
 } from './constants'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
@@ -929,7 +930,8 @@ export const Utils = {
             eventRecord: IMappedEventRecord | IMappedEventRecordBody
         ) =>
             eventRecord.status === EVENT_STATUS.PROCESSING &&
-            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY,
+            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
+            eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY,
         filterTelegramQueueCandidates: (eventRecord: IMappedEventRecord | IMappedEventRecordBody) =>
             ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && eventRecord.status === EVENT_STATUS.READY) ||
                 (SEND_PARSED_EVENTS_TO_TELEGRAM &&
