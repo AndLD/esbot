@@ -46,11 +46,17 @@ const createMockEvent = (
     rating: 0
 })
 
+jest.mock('../utils/constants', () => ({
+    ...jest.requireActual('../utils/constants'),
+    USE_OCR_WORKER: true,
+}));
+
+jest.mock('worker_threads', () => ({
+    ...jest.requireActual('worker_threads'),
+    Worker: jest.fn()
+}))
+
 describe('imageOcrService - Integration Tests', () => {
-    jest.mock('worker_threads', () => ({
-        ...jest.requireActual('worker_threads'),
-        Worker: jest.fn()
-    }))
 
     let eventsCollection: Collection<IMappedEventRecord>
     let mongod: MongoMemoryServer
@@ -94,7 +100,7 @@ describe('imageOcrService - Integration Tests', () => {
         await eventsCollection.insertOne(event1)
         ;(Worker as unknown as jest.Mock).mockImplementation(() => mockWorker)
 
-        const ocrText = 'ocr text'
+        const ocrText = 'rock house unrecognized1 unrecognized2'
         mockWorker.on.mockImplementation((event, callback) => {
             if (event === 'message') {
                 callback({ text: ocrText })
@@ -110,7 +116,7 @@ describe('imageOcrService - Integration Tests', () => {
         expect(updatedEvent).not.toBeNull()
         expect(updatedEvent!.imageOcrStatus).toBe(EVENT_IMAGE_OCR_STATUS.READY)
         expect(updatedEvent!.event.imageOcrText).toBe(ocrText)
-        expect(updatedEvent!.event.imageOcrTags).toEqual(['#ocr', '#text'])
+        expect(updatedEvent!.event.imageOcrTags).toEqual(['#rock', '#house'])
     })
 
     it('should handle OCR worker error', async () => {

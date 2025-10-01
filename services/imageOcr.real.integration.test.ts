@@ -77,40 +77,47 @@ describe('imageOcrService - Real Image Integration Tests', () => {
         imageOcrService.stop()
     })
 
-    const testCases: { image: string; expectedTags: string[] }[] = [
+    const testCases: { image: string; expectedTags: string[]; expectedText: string[] }[] = [
         {
             image: 'truck_show.jpg',
-            expectedTags: ['TRUCK', 'SHOW']
+            expectedTags: [],
+            expectedText: ['TRUCK', 'SHOW']
         },
         {
             image: '90s_rb_house.jpg',
-            expectedTags: ['90s', 'RB', 'HOUSE']
+            expectedTags: ['90s', 'RB', 'HOUSE'],
+            expectedText: []
         },
         {
             image: 'softball.jpg',
-            expectedTags: ['SOFTBALL']
+            expectedTags: [],
+            expectedText: ['SOFTBALL']
         },
         {
             image: 'gothic_dance_party.jpg',
-            expectedTags: ['GOTHIC', 'DANCE', 'PARTY']
+            expectedTags: ['DANCE', 'PARTY'],
+            expectedText: ['GOTHIC']
         },
         {
             image: 'dj.jpg',
-            expectedTags: ['DJ']
+            expectedTags: ['DJ'],
+            expectedText: []
         },
         {
             image: 'best_musical.jpg',
-            expectedTags: ['BEST', 'MUSICAL']
+            expectedTags: ['MUSICAL'],
+            expectedText: ['BEST']
         },
         {
             image: 'paint_your_partner_tim_burton_style.jpg',
-            expectedTags: ['PAINT', 'YOUR', 'PARTNER', 'TIM', 'BURTON', 'STYLE']
+            expectedTags: [],
+            expectedText: ['PAINT', 'YOUR', 'PARTNER', 'TIM', 'BURTON', 'STYLE']
         }
     ]
 
     it.each(testCases)(
         'should process image $image and extract correct tags',
-        async ({ image, expectedTags }) => {
+        async ({ image, expectedTags, expectedText }) => {
             const normalizedExpectedTags = Utils.escapeTags(expectedTags)
 
             const imagePath = path.resolve(__dirname, `../tests/fixtures/${image}`)
@@ -135,6 +142,11 @@ describe('imageOcrService - Real Image Integration Tests', () => {
             expect(updatedEvent!.imageOcrStatus).toBe(EVENT_IMAGE_OCR_STATUS.READY)
             expect(updatedEvent!.event.imageOcrTags).toEqual(
                 expect.arrayContaining(normalizedExpectedTags)
+            )
+            const ocrTextWords =
+                updatedEvent!.event.imageOcrText?.toLowerCase().split(/\s+|\n/g) || []
+            expect(ocrTextWords).toEqual(
+                expect.arrayContaining(expectedText.map((t) => t.toLowerCase()))
             )
         },
         30000

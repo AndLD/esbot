@@ -20,7 +20,7 @@ class OcrRequest(BaseModel):
     image_url: str
 
 # Initialize PaddleOCR
-ocr = PaddleOCR(use_angle_cls=False, lang='en')
+ocr = PaddleOCR(use_textline_orientation=False, lang='en')
 
 async def log_memory_usage():
     """Logs the process's memory usage every 5 seconds."""
