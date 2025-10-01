@@ -188,7 +188,7 @@ async function _setupBot(botId: string) {
                 }
                 jsonService.setLastDatePickedForWebsite(WEBSITES[websiteLabel], date)
 
-                await ctx.reply('Last event parsed date successfully updated for all websites.')
+                await ctx.reply(`Last event parsed date successfully updated for ${websiteLabel}.`)
             } else {
                 await ctx.reply('Missing website label')
             }
@@ -451,12 +451,14 @@ async function _setupBot(botId: string) {
             cronService.init()
             aiService.startQueue()
             imageOcrService.init()
+            imageValidationService.init()
             csDuplicationCheckService.init()
             await ctx.reply('All services started.')
         } else if (message === 'stop_all') {
             cronService.stopCron()
             aiService.stopQueue()
             imageOcrService.stop()
+            imageValidationService.stop()
             csDuplicationCheckService.stop()
             await ctx.reply('All services stopped.')
         } else if (message.startsWith('start_service ')) {

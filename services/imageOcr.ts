@@ -205,7 +205,7 @@ async function runImageOcr() {
                     const promise = _processSingleEvent(eventRecord, updates)
                     promises.push(promise)
                     // Wait before starting the next request
-                    await Utils.sleep(200)
+                    await Utils.sleep(2000)
                 }
                 await Promise.all(promises)
                 _increaseQueueCount(-batch.length)
@@ -222,7 +222,7 @@ async function runImageOcr() {
             // Add a longer delay between batches
             if (batchIndex < batches.length) {
                 logger.info('Waiting 2 seconds before processing next batch...')
-                await Utils.sleep(2000)
+                await Utils.sleep(10_000)
             }
         }
 

@@ -677,6 +677,6 @@ if (!WEBHOOK_BASE_URL) {
 }
 
 export const USE_OCR_WORKER = false
-export const PROCESS_OCR_BATCH_SYNCHRONOUSLY = false
+export const PROCESS_OCR_BATCH_SYNCHRONOUSLY = true
 
 export const GCP_SA_KEY_JSON_NAME = `service-account-${environment}.json`
