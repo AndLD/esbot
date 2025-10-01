@@ -23,6 +23,7 @@ import { eventsService } from './events'
 import { aiService } from './ai'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedEventRecordBody,
@@ -31,6 +32,7 @@ import {
 import { websiteServiceUtils } from './websites/utils'
 import { csDuplicationCheckService } from './csDuplicationCheck'
 import { imageValidationService } from './imageValidation'
+import { imageOcrService } from './imageOcr'
 
 const logger = getLogger('services/telegram')
 
@@ -215,6 +217,12 @@ async function _setupBot(botId: string) {
                     [EVENT_IMAGE_VALIDATION_STATUS.PENDING]: 0,
                     [EVENT_IMAGE_VALIDATION_STATUS.INVALID]: 0
                 } as Record<EVENT_IMAGE_VALIDATION_STATUS, number>,
+                eventsCountByImageOcrStatuses: {
+                    [EVENT_IMAGE_OCR_STATUS.SKIPPED]: 0,
+                    [EVENT_IMAGE_OCR_STATUS.PENDING]: 0,
+                    [EVENT_IMAGE_OCR_STATUS.ERROR]: 0,
+                    [EVENT_IMAGE_OCR_STATUS.READY]: 0
+                } as Record<EVENT_IMAGE_OCR_STATUS, number>,
                 eventsCountByReadyDuplicationStatus: {
                     [EVENT_STATUS.READY]: 0,
                     [EVENT_STATUS.BUILD]: 0,
@@ -294,6 +302,11 @@ async function _setupBot(botId: string) {
                     ]++
                 }
 
+                // Count events by image ocr statuses
+                if (shortEvent.imageOcrStatus in counters.eventsCountByImageOcrStatuses) {
+                    counters.eventsCountByImageOcrStatuses[shortEvent.imageOcrStatus]++
+                }
+
                 if (shortEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.READY) {
                     // Count events by statuses (event duplication status is READY)
                     if (shortEvent.status in counters.eventsCountByReadyDuplicationStatus) {
@@ -336,6 +349,7 @@ async function _setupBot(botId: string) {
             message += `\nWebsites parsing service (queue) ${cronService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCS duplication check service ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
             message += `\nImage validation service ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
+            message += `\nImage OCR service ${imageOcrService.isActive() ? 'active' : 'inactive'}.`
             message += `\nAI tags generation service (queue) ${aiService.isActive() ? 'active' : 'inactive'}.`
             message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
@@ -387,32 +401,35 @@ async function _setupBot(botId: string) {
                   })
                 : '\n-'
 
-            message += `
-
-Events by duplication statuses:`
+            message += `\n\nEvents by duplication statuses:`
             Object.keys(counters.eventsCountByDuplicationStatuses).length
                 ? Object.entries(counters.eventsCountByDuplicationStatuses).forEach((entry) => {
                       message += `\n- ${entry[0]}: ${entry[1]}`
                   })
                 : '\n-'
 
-            message += `
-
-Events by image validation statuses:`
+            message += `\n\nEvents by image validation statuses:`
             Object.keys(counters.eventsCountByImageValidationStatuses).length
                 ? Object.entries(counters.eventsCountByImageValidationStatuses).forEach((entry) => {
                       message += `\n- ${entry[0]}: ${entry[1]}`
                   })
                 : '\n-'
 
-            message += `\n\nEvents by websites:`
+            message += `\n\nEvents by image OCR statuses:`
+            Object.keys(counters.eventsCountByImageOcrStatuses).length
+                ? Object.entries(counters.eventsCountByImageOcrStatuses).forEach((entry) => {
+                      message += `\n- ${entry[0]}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            message += `\n\nEvents by WEBSITES:`
             Object.keys(counters.eventsCountByWebsites).length
                 ? Object.entries(counters.eventsCountByWebsites).forEach((entry) => {
                       message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
                   })
                 : '\n-'
 
-            message += `\n\nEvents by websites (duplication status is READY):`
+            message += `\n\nEvents by WEBSITES (duplication status is READY):`
             Object.keys(counters.eventsCountByWebsitesReadyDuplication).length
                 ? Object.entries(counters.eventsCountByWebsitesReadyDuplication).forEach(
                       (entry) => {
@@ -428,6 +445,114 @@ Events by image validation statuses:`
             await ctx.reply(message)
         } else if (message === 'ping') {
             await ctx.reply("I'm alive")
+        } else if (message.startsWith('start ')) {
+            const splitted = message.split(' ')
+            const serviceName = splitted[1]
+            let reply = 'Unknown service'
+
+            switch (serviceName) {
+                case 'cron':
+                    cronService.init()
+                    reply = 'Cron service started'
+                    break
+                case 'ai':
+                    aiService.startQueue()
+                    reply = 'AI queue started'
+                    break
+                case 'ocr':
+                    imageOcrService.init()
+                    reply = 'Image OCR service started'
+                    break
+                case 'cs':
+                    csDuplicationCheckService.init()
+                    reply = 'CS duplication check started'
+                    break
+            }
+            await ctx.reply(reply)
+        } else if (message.startsWith('stop ')) {
+            const splitted = message.split(' ')
+            const serviceName = splitted[1]
+            let reply = 'Unknown service'
+
+            switch (serviceName) {
+                case 'cron':
+                    cronService.stopCron()
+                    reply = 'Cron service stopped'
+                    break
+                case 'ai':
+                    aiService.stopQueue()
+                    reply = 'AI queue stopped'
+                    break
+                case 'ocr':
+                    imageOcrService.stop()
+                    reply = 'Image OCR service stopped'
+                    break
+                case 'cs':
+                    csDuplicationCheckService.stop()
+                    reply = 'CS duplication check stopped'
+                    break
+            }
+            await ctx.reply(reply)
+        } else if (message === 'start_all') {
+            cronService.init()
+            aiService.startQueue()
+            imageOcrService.init()
+            csDuplicationCheckService.init()
+            await ctx.reply('All services started.')
+        } else if (message === 'stop_all') {
+            cronService.stopCron()
+            aiService.stopQueue()
+            imageOcrService.stop()
+            csDuplicationCheckService.stop()
+            await ctx.reply('All services stopped.')
+        } else if (message.startsWith('start_service ')) {
+            const splitted = message.split(' ')
+            const serviceName = splitted[1]
+            let reply = 'Unknown service'
+
+            switch (serviceName) {
+                case 'parsing_cron':
+                    cronService.init()
+                    reply = 'Cron service started'
+                    break
+                case 'AI':
+                    aiService.startQueue()
+                    reply = 'AI queue started'
+                    break
+                case 'OCR':
+                    imageOcrService.init()
+                    reply = 'Image OCR service started'
+                    break
+                case 'CSDC':
+                    csDuplicationCheckService.init()
+                    reply = 'CS duplication check started'
+                    break
+            }
+            await ctx.reply(reply)
+        } else if (message.startsWith('stop_service ')) {
+            const splitted = message.split(' ')
+            const serviceName = splitted[1]
+            let reply = 'Unknown service'
+
+            switch (serviceName) {
+                case 'parsing_cron':
+                    cronService.stopCron()
+                    reply = 'Cron service stopped'
+                    break
+                case 'AI':
+                    aiService.stopQueue()
+                    reply = 'AI queue stopped'
+                    break
+                case 'OCR':
+                    imageOcrService.stop()
+                    reply = 'Image OCR service stopped'
+                    break
+                case 'CSDC':
+                    csDuplicationCheckService.stop()
+                    reply = 'CS duplication check stopped'
+                    break
+            }
+            await ctx.reply(reply)
         } else if (message === 'enable_all_websites') {
             const data = jsonService.getData()
             for (const key in data.websites) {
@@ -525,7 +650,8 @@ Events by image validation statuses:`
             const processingEventRecords = await eventsService.getEventsByStatus(
                 EVENT_STATUS.PROCESSING,
                 EVENT_DUPLICATION_STATUS.READY,
-                EVENT_IMAGE_VALIDATION_STATUS.READY
+                { $ne: EVENT_IMAGE_VALIDATION_STATUS.PENDING },
+                { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }
             )
             if (processingEventRecords.length > 0) {
                 aiService.addEventsToGenerateTagsQueue(processingEventRecords)
@@ -593,6 +719,24 @@ Events by image validation statuses:`
         } else if (message === 'run_cs_duplication_check_test_mode') {
             ctx.reply('Manual CS duplication check initiated in TEST MODE (queuing disabled)...')
             csDuplicationCheckService.runTestModeCheck()
+        } else if (message === 'start_ocr') {
+            imageOcrService.start()
+            await ctx.reply('Image OCR service started')
+        } else if (message === 'stop_ocr') {
+            imageOcrService.stop()
+            await ctx.reply('Image OCR service stopped')
+        } else if (message === 'start_all') {
+            cronService.init()
+            aiService.startQueue()
+            imageOcrService.init()
+            csDuplicationCheckService.init()
+            await ctx.reply('All services started.')
+        } else if (message === 'stop_all') {
+            cronService.stopCron()
+            aiService.stopQueue()
+            imageOcrService.stop()
+            csDuplicationCheckService.stop()
+            await ctx.reply('All services stopped.')
         }
     })
 

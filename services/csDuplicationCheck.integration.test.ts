@@ -1,6 +1,7 @@
 import { csDuplicationCheckService } from './csDuplicationCheck'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedEventRecord
@@ -53,6 +54,10 @@ const createMockEvent = (
     status,
     duplicationStatus,
     imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
+    imageOcrStatus:
+        status === EVENT_STATUS.PROCESSING
+            ? EVENT_IMAGE_OCR_STATUS.PENDING
+            : EVENT_IMAGE_OCR_STATUS.SKIPPED,
     rating: 0
 })
 

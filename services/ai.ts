@@ -2,6 +2,7 @@ import OpenAI from 'openai'
 import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
 import {
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_STATUS,
     IMappedEventRecord,
     IMappedEventRecordBody,
@@ -12,6 +13,7 @@ import { OPENAI_MODEL } from '../utils/constants'
 import { CATEGORIES_SUBCATEGORIES, ALL_AVAILABLE_TAGS } from '../utils/utils'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { telegramService } from './telegram'
+import { websiteServiceUtils } from './websites/utils'
 
 const logger = getLogger('services/ai')
 
@@ -97,15 +99,71 @@ async function processQueue(force = false) {
         }
 
         const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
+        const eventIds = queueRecords.map((record) => record.eventId)
+        const eventRecords = await eventsService.getEventsByIds(eventIds)
+
+        const queueRecordsByEventId = queueRecords.reduce(
+            (acc, record) => {
+                acc[record.eventId] = record
+                return acc
+            },
+            {} as Record<string, IGenerateTagsQueueRecord>
+        )
+
+        const eventsForAi: IGenerateTagsQueueRecord[] = []
+        const eventsToSkipAi: IMappedEventRecord[] = []
+        const eventsToSkipAi_statuses: EVENT_STATUS[] = []
+        const eventsToSkipAi_validationReasons: VALIDATION_REASON[] = []
+
+        for (const eventRecord of eventRecords) {
+            if (
+                websiteServiceUtils.isCategorySubcategoryPairPresentInTags(eventRecord.event.tags)
+            ) {
+                eventsToSkipAi.push(eventRecord)
+                if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
+                    eventsToSkipAi_statuses.push(EVENT_STATUS.VALIDATION)
+                    eventsToSkipAi_validationReasons.push(
+                        VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION
+                    )
+                } else {
+                    eventsToSkipAi_statuses.push(EVENT_STATUS.VALIDATION)
+                    eventsToSkipAi_validationReasons.push(
+                        VALIDATION_REASON.AI_TAGS_GENERATION_SKIPPED_FOR_UNEXPECTED_REASON
+                    )
+                }
+            } else {
+                const queueRecord = queueRecordsByEventId[eventRecord._id.toString()]
+                if (queueRecord) {
+                    eventsForAi.push(queueRecord)
+                }
+            }
+        }
+
+        if (eventsToSkipAi.length) {
+            await eventsService.processBuildStatusEvents(
+                eventsToSkipAi,
+                eventsToSkipAi_statuses,
+                eventsToSkipAi_validationReasons
+            )
+
+            const eventsToSkipAiIds = eventsToSkipAi.map((e) => e._id.toString())
+            const updatedEventsToSkipAi = await eventsService.getEventsByIds(eventsToSkipAiIds)
+
+            websiteServiceUtils.addEventsToAllQueues(updatedEventsToSkipAi)
+        }
+
+        if (eventsForAi.length === 0) {
+            return
+        }
 
         let aiTagsByIds: Record<string, string[]> = {}
         // AI tags response
         try {
-            aiTagsByIds = await _generateTags(queueRecords)
+            aiTagsByIds = await _generateTags(eventsForAi)
         } catch (error) {
             logger.error(error)
             if ((error as any).toString().includes('429 You exceeded your current quota')) {
-                generateTagsQueue.unshift(...queueRecords)
+                generateTagsQueue.unshift(...eventsForAi)
                 aiService.stopQueue()
             }
             return
@@ -113,7 +171,7 @@ async function processQueue(force = false) {
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
-        const processedTagsByIds = queueRecords.reduce(
+        const processedTagsByIds = eventsForAi.reduce(
             (acc, record) => {
                 acc[record.eventId] = record.tags || null
                 return acc
@@ -121,14 +179,12 @@ async function processQueue(force = false) {
             {} as Record<string, string[] | null>
         )
 
-        const eventIds = Object.keys(aiTagsByIds)
+        const aiEventIds = Object.keys(aiTagsByIds)
         const mergedTagsByIds: Record<string, string[]> = {}
-        for (const eventId of eventIds) {
+        for (const eventId of aiEventIds) {
             const processedTags = processedTagsByIds[eventId] || []
             const aiTags = aiTagsByIds[eventId] || []
-            const filteredProcessedTags = processedTags.filter((tag) =>
-                ALL_AVAILABLE_TAGS.includes(tag)
-            )
+            const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
             const mergedTags = [...new Set([...aiTags, ...filteredProcessedTags])]
 
             const category = mergedTags.find((tag) =>
@@ -150,7 +206,7 @@ async function processQueue(force = false) {
 
         try {
             // Add messages to queue
-            let eventRecords = await eventsService.getEventsByIds(eventIds)
+            let eventRecords = await eventsService.getEventsByIds(aiEventIds)
 
             const validationReasons = eventRecords.map((eventRecord) => {
                 if (aiTagsByIds[eventRecord._id.toString()]?.length) {
@@ -166,12 +222,12 @@ async function processQueue(force = false) {
                 validationReasons
             )
 
-            eventRecords = await eventsService.getEventsByIds(eventIds)
+            eventRecords = await eventsService.getEventsByIds(aiEventIds)
 
-            telegramService.addEventsToQueue(eventRecords)
+            websiteServiceUtils.addEventsToAllQueues(eventRecords)
         } catch {
             // Set STATUS="BUILD" for processed event IDs
-            await eventsService.setEventsStatusBulk(eventIds, EVENT_STATUS.BUILD)
+            await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)
         }
     } finally {
         isProcessing = false

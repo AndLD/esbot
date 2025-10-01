@@ -13,9 +13,11 @@
         "build": "tsc && cpx \"src/cert/*.pem\" ts-built/cert",
         "format": "prettier --config .prettierrc.json --write .",
         "test": "jest",
+        "pretest": "tsc",
         "run:csdc-live-validation": "ts-node scripts/csdcLiveValidation.ts",
         "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts",
-        "run:image-validation-live-test": "ts-node scripts/imageValidationLiveTest.ts"
+        "run:image-validation-live-test": "ts-node scripts/imageValidationLiveTest.ts",
+        "paddleocr-api": "ONEDNN_PRIMITIVE_CACHE_CAPACITY=0 python paddleocr-api/main.py"
     },
     "license": "ISC",
     "devDependencies": {
@@ -47,6 +49,7 @@
         "mongodb": "^6.14.2",
         "node-html-parser": "^7.0.1",
         "openai": "^4.100.0",
+        "ppu-paddle-ocr": "^3.1.1",
         "puppeteer": "^24.4.0",
         "puppeteer-real-browser": "^1.4.2",
         "telegraf": "^4.16.3"

@@ -5,7 +5,8 @@ import {
     EVENT_STATUS,
     EVENT_IMAGE_VALIDATION_STATUS,
     IMappedEventRecord,
-    VALIDATION_REASON
+    VALIDATION_REASON,
+    EVENT_IMAGE_OCR_STATUS
 } from '../utils/interfaces/events'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { Utils } from '../utils/utils'
@@ -55,6 +56,7 @@ describe('imageValidationService integration', () => {
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
                 rating: 0,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
                 event: { imageUrl: 'http://example.com/a.jpg' } as any
             },
             {
@@ -64,6 +66,7 @@ describe('imageValidationService integration', () => {
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
                 rating: 0,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
                 event: { imageUrl: 'http://example.com/b.jpg' } as any
             },
             {
@@ -73,6 +76,7 @@ describe('imageValidationService integration', () => {
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
                 rating: 0,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
                 event: { imageUrl: 'http://example.com/c.jpg' } as any
             }
         ]
@@ -107,6 +111,7 @@ describe('imageValidationService integration', () => {
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
             imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
             event: { imageUrl: 'https://via.placeholder.com/150' } as any,
             validationReasons: []
         }
@@ -130,6 +135,7 @@ describe('imageValidationService integration', () => {
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
             imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
             event: { imageUrl: null } as any,
             validationReasons: []
         }
@@ -150,6 +156,7 @@ describe('imageValidationService integration', () => {
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
             imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
             event: {
                 imageUrl:
                     'https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png'
@@ -181,6 +188,7 @@ describe('imageValidationService integration', () => {
             duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
             rating: 0,
             imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
             event: { imageUrl } as any,
             validationReasons: []
         })

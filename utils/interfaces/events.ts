@@ -22,6 +22,13 @@ export enum EVENT_IMAGE_VALIDATION_STATUS {
     READY = 'READY'
 }
 
+export enum EVENT_IMAGE_OCR_STATUS {
+    SKIPPED = 'SKIPPED',
+    PENDING = 'PENDING',
+    ERROR = 'ERROR',
+    READY = 'READY'
+}
+
 export enum VALIDATION_REASON {
     NOT_ENOUGH_TAGS = 'Not enough tags',
     POSTING_EVENTS_FOR_VALIDATION_ERROR = 'Posting events for validation failed',
@@ -37,12 +44,20 @@ export enum VALIDATION_REASON {
     IMAGE_SIZE_TOO_SMALL = 'Image size too small',
     IMAGE_ASPECT_RATIO_INVALID = 'Image aspect ratio invalid',
     IMAGE_EXT_INVALID = 'Image extension invalid',
-    IMAGE_PROCESS_FAILED = 'Image process failed'
+    IMAGE_PROCESS_FAILED = 'Image process failed',
+    TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION = 'Tags generated from image OCR satisfied requirements, AI tags generation skipped',
+    AI_TAGS_GENERATION_SKIPPED_FOR_UNEXPECTED_REASON = 'AI tags generation skipped for unexpected reason'
 }
 
 export type IMappedEventRecordBody = Pick<
     IMappedEventRecord,
-    '_id' | 'event' | 'status' | 'duplicationStatus' | 'imageValidationStatus' | 'validationReasons'
+    | '_id'
+    | 'event'
+    | 'status'
+    | 'duplicationStatus'
+    | 'imageValidationStatus'
+    | 'imageOcrStatus'
+    | 'validationReasons'
 >
 
 export interface IMappedEventRecord {
@@ -54,6 +69,8 @@ export interface IMappedEventRecord {
     status: EVENT_STATUS
     duplicationStatus: EVENT_DUPLICATION_STATUS
     imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
+    imageOcrStatus: EVENT_IMAGE_OCR_STATUS
+    imageOcrError?: string
     validationReasons?: VALIDATION_REASON[]
     rating: number
 }
@@ -65,6 +82,7 @@ export interface IMappedShortEventRecord {
     status: EVENT_STATUS
     duplicationStatus: EVENT_DUPLICATION_STATUS
     imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
+    imageOcrStatus: EVENT_IMAGE_OCR_STATUS
 }
 
 export interface IMappedEvent {
@@ -99,6 +117,8 @@ export interface IMappedEvent {
     onsale?: boolean | null
     ticketsUrl: string | null
     imageUrl: string | null
+    imageOcrText?: string | null
+    imageOcrTags?: string[]
     language?: string | null
     isPromoted?: boolean
 
