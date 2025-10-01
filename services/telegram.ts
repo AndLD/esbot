@@ -447,54 +447,6 @@ async function _setupBot(botId: string) {
             await ctx.reply(message)
         } else if (message === 'ping') {
             await ctx.reply("I'm alive")
-        } else if (message.startsWith('start ')) {
-            const splitted = message.split(' ')
-            const serviceName = splitted[1]
-            let reply = 'Unknown service'
-
-            switch (serviceName) {
-                case 'cron':
-                    cronService.init()
-                    reply = 'Cron service started'
-                    break
-                case 'ai':
-                    aiService.startQueue()
-                    reply = 'AI queue started'
-                    break
-                case 'ocr':
-                    imageOcrService.init()
-                    reply = 'Image OCR service started'
-                    break
-                case 'cs':
-                    csDuplicationCheckService.init()
-                    reply = 'CS duplication check started'
-                    break
-            }
-            await ctx.reply(reply)
-        } else if (message.startsWith('stop ')) {
-            const splitted = message.split(' ')
-            const serviceName = splitted[1]
-            let reply = 'Unknown service'
-
-            switch (serviceName) {
-                case 'cron':
-                    cronService.stopCron()
-                    reply = 'Cron service stopped'
-                    break
-                case 'ai':
-                    aiService.stopQueue()
-                    reply = 'AI queue stopped'
-                    break
-                case 'ocr':
-                    imageOcrService.stop()
-                    reply = 'Image OCR service stopped'
-                    break
-                case 'cs':
-                    csDuplicationCheckService.stop()
-                    reply = 'CS duplication check stopped'
-                    break
-            }
-            await ctx.reply(reply)
         } else if (message === 'start_all') {
             cronService.init()
             aiService.startQueue()
@@ -525,6 +477,10 @@ async function _setupBot(botId: string) {
                     imageOcrService.init()
                     reply = 'Image OCR service started'
                     break
+                case 'image_validation':
+                    imageValidationService.init()
+                    reply = 'Image validation service started'
+                    break
                 case 'CSDC':
                     csDuplicationCheckService.init()
                     reply = 'CS duplication check started'
@@ -548,6 +504,10 @@ async function _setupBot(botId: string) {
                 case 'OCR':
                     imageOcrService.stop()
                     reply = 'Image OCR service stopped'
+                    break
+                case 'image_validation':
+                    imageValidationService.stop()
+                    reply = 'Image validation service stopped'
                     break
                 case 'CSDC':
                     csDuplicationCheckService.stop()
