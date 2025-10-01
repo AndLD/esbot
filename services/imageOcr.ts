@@ -41,7 +41,7 @@ function start() {
         return
     }
     logger.info('Starting Image OCR interval.')
-    ocrInterval = setInterval(runImageOcr, 5 * 60 * 1000) // 5 minutes
+    ocrInterval = setInterval(runImageOcr, 2 * 60 * 1000) // 5 minutes
 }
 
 function stop() {
@@ -73,7 +73,9 @@ async function _runOcrWithWorker(imageUrl: string): Promise<{ text?: string; err
     })
 }
 
-async function _runOcrDirectly(imageUrl: string): Promise<{ text?: string | null; error?: string }> {
+async function _runOcrDirectly(
+    imageUrl: string
+): Promise<{ text?: string | null; error?: string }> {
     try {
         const text = await googleVisionService.recognize(imageUrl)
         return { text }
