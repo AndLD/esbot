@@ -158,14 +158,18 @@ describe('Event Status Lifecycle Integration Test', () => {
         await csDuplicationCheckService.checkCrossSiteDuplications();
         (Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer);
         await imageValidationService.validateImages();
+        eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
+        expect(eventRecord.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.READY);
+
         (googleVisionService.recognize as jest.Mock).mockResolvedValue('some random text');
         await imageOcrService.runImageOcr();
+        eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
+        expect(eventRecord.imageOcrStatus).toBe(EVENT_IMAGE_OCR_STATUS.READY);
 
         // 3. AI Processing -> status: VALIDATION
         const mockAiResponse = { [eventRecord._id.toHexString()]: ['#concerts', '#rock'] };
         mockOpenAICreate.mockResolvedValue({ output_text: JSON.stringify(mockAiResponse), usage: {} });
-        const eventForAi = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
-        aiService.addEventsToGenerateTagsQueue([eventForAi]);
+        aiService.addEventsToGenerateTagsQueue([eventRecord]);
         await aiService.processQueue(true);
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
         expect(eventRecord.status).toBe(EVENT_STATUS.VALIDATION);
@@ -238,6 +242,7 @@ describe('Event Status Lifecycle Integration Test', () => {
 
         const duplicateEventData = createMockEvent({ title: 'Duplicate Event', startDate: originalEventData.startDate });
         let duplicateRecord = await createInitialEventRecord(duplicateEventData, EVENT_STATUS.PROCESSING);
+        expect(duplicateRecord.duplicationStatus).toBe(EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING);
         const initialImageStatus = duplicateRecord.imageValidationStatus;
 
         // 2. Run Duplication Check
@@ -311,6 +316,49 @@ describe('Event Status Lifecycle Integration Test', () => {
         expect(aiService.getGenerateTagsQueueItemsCount()).toBe(initialQueueSize + 1);
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
         expect(eventRecord.status).toBe(EVENT_STATUS.PROCESSING);
+    });
+
+    it.failing('FAILING: should set status to ERROR if AI processing fails with a non-transient error', async () => {
+        // 1. Initial State & Pre-AI steps
+        let eventRecord = await createInitialEventRecord(createMockEvent(), EVENT_STATUS.PROCESSING);
+        await csDuplicationCheckService.checkCrossSiteDuplications();
+        (Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer);
+        await imageValidationService.validateImages();
+        (googleVisionService.recognize as jest.Mock).mockResolvedValue('no useful tags here');
+        await imageOcrService.runImageOcr();
+
+        // 2. Setup AI mock to fail with a generic error
+        mockOpenAICreate.mockRejectedValue(new Error('Something went terribly wrong'));
+        
+        // 3. Run AI processing
+        const eventForAi = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
+        aiService.addEventsToGenerateTagsQueue([eventForAi]);
+        await aiService.processQueue(true);
+
+        // 4. Assert
+        eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
+        expect(eventRecord.status).toBe(EVENT_STATUS.ERROR);
+        expect(eventRecord.error).toContain('Something went terribly wrong');
+    });
+
+    it.failing('FAILING: should not process a DISABLED event', async () => {
+        // 1. Initial State
+        const eventData = createMockEvent();
+        let eventRecord = await createInitialEventRecord(eventData, EVENT_STATUS.DISABLED);
+        const originalRecord = { ...eventRecord };
+
+        // 2. Run all services
+        await csDuplicationCheckService.checkCrossSiteDuplications();
+        await imageValidationService.validateImages();
+        await imageOcrService.runImageOcr();
+        await aiService.processQueue(true);
+
+        // 3. Assert nothing has changed
+        eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
+        expect(eventRecord.status).toBe(EVENT_STATUS.DISABLED);
+        expect(eventRecord.duplicationStatus).toBe(originalRecord.duplicationStatus);
+        expect(eventRecord.imageValidationStatus).toBe(originalRecord.imageValidationStatus);
+        expect(eventRecord.imageOcrStatus).toBe(originalRecord.imageOcrStatus);
     });
 
     it('should start with VALIDATION status if a questionable tag is present', async () => {
