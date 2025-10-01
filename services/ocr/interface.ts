@@ -1,3 +1,3 @@
 export interface IOcrService {
-    recognize(imageUrl: string): Promise<string>
+    recognize(imageUrl: string): Promise<string | null>
 }

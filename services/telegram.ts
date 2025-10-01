@@ -952,10 +952,18 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
         return []
     }
 
-    messagesQueue.push(...messagesQueueRecords)
-    logger.debug(`Queued ${messagesQueueRecords.length} messages`)
+    const addedMessages = Utils.addEventsToQueue(
+        messagesQueue,
+        messagesQueueRecords,
+        '_id',
+        logger
+    )
 
-    return messagesQueueRecords
+    if (addedMessages.length > 0) {
+        logger.debug(`Queued ${addedMessages.length} new messages.`)
+    }
+
+    return addedMessages
 }
 
 function addEventsToQueue(

@@ -181,7 +181,7 @@ export const Utils = {
         return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     },
     escapeAllNonAllowedChars(str: string) {
-        return str.replace(/[^a-zA-Z0-9 &\n]/g, '').replace(/\n/g, ' ')
+        return str.replace(/[^a-zA-Z0-9]/g, '') // Relies OCR service escapes \n on its own
     },
     escapeTags(tags: string[]) {
         if (!tags || !tags.length) {
@@ -193,9 +193,9 @@ export const Utils = {
                 tags
                     .map((item) => {
                         let unified = Utils.escapeSpecialChars(
-                            item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
-                            // TODO: Remove. Or revert in case all non allowed chars escape is needed instead of particular chars.
-                            // Utils.escapeAllNonAllowedChars(item)
+                            Utils.escapeAllNonAllowedChars(item)
+                            // TODO: Remove. Or revert on any tags normalization issue.
+                            // item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
                         ).toLowerCase()
 
                         if (unified.length === 3) {
@@ -204,7 +204,7 @@ export const Utils = {
                             unified = unified.replace('&', 'n')
                         }
 
-                        return unified.split(' ')
+                        return unified
                     })
                     .flat()
                     .filter((item) => item)
@@ -930,6 +930,23 @@ export const Utils = {
             city: normalizedCity,
             country: normalizedCountry
         }
+    },
+    addEventsToQueue<T extends { _id: any } | { eventId: string }>(
+        queue: T[],
+        eventsToAdd: T[],
+        idKey: keyof T,
+        logger: Logger
+    ): T[] {
+        const queueIds = new Set(queue.map((item) => item[idKey].toString()))
+        const newEvents = eventsToAdd.filter((event) => !queueIds.has(event[idKey].toString()))
+
+        if (newEvents.length < eventsToAdd.length) {
+            const skippedCount = eventsToAdd.length - newEvents.length
+            logger.info(`Skipped ${skippedCount} events already present in the queue.`)
+        }
+
+        queue.push(...newEvents)
+        return newEvents
     },
     groupBy<T>(array: T[], getKey: (item: T) => string): Record<string, T[]> {
         return array.reduce(

@@ -73,7 +73,7 @@ async function _runOcrWithWorker(imageUrl: string): Promise<{ text?: string; err
     })
 }
 
-async function _runOcrDirectly(imageUrl: string): Promise<{ text?: string; error?: string }> {
+async function _runOcrDirectly(imageUrl: string): Promise<{ text?: string | null; error?: string }> {
     try {
         const text = await googleVisionService.recognize(imageUrl)
         return { text }
@@ -106,34 +106,38 @@ async function _processSingleEvent(
         : await _runOcrDirectly(eventRecord.event.imageUrl)
 
     let update: Partial<IMappedEventRecord> & {
-        'event.imageOcrText'?: string
+        'event.imageOcrText'?: string | null
         'event.imageOcrTags'?: string[]
         'event.tags'?: string[]
     }
+
     if (result.error) {
         update = {
             imageOcrStatus: EVENT_IMAGE_OCR_STATUS.ERROR,
             imageOcrError: result.error
         }
         Object.assign(eventRecord, update)
-    } else if (result.text) {
-        const imageOcrTags = Utils.filterOutUnrecognizedTags(
-            Utils.escapeTags(result.text.split(' '))
-        )
+    } else {
+        // OCR was successful, regardless of whether text was found.
+        const text = result.text // Can be string or null
+        const imageOcrTags = text
+            ? Utils.filterOutUnrecognizedTags(Utils.escapeTags(text.split(' ')))
+            : []
         const refinedTags = Utils.refineTags(eventRecord.event.processedTags || [], imageOcrTags)
+
         update = {
-            'event.imageOcrText': result.text,
+            'event.imageOcrText': text,
             'event.imageOcrTags': imageOcrTags,
             'event.tags': refinedTags,
             imageOcrStatus: EVENT_IMAGE_OCR_STATUS.READY
         }
-        eventRecord.event.imageOcrText = result.text
+
+        eventRecord.event.imageOcrText = text
         eventRecord.event.imageOcrTags = imageOcrTags
         eventRecord.event.tags = refinedTags
         eventRecord.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.READY
-    } else {
-        return
     }
+
     updates.push({
         updateOne: {
             filter: { _id: eventRecord._id },
@@ -175,12 +179,20 @@ async function runImageOcr() {
                     const eventIndex = batch.indexOf(eventRecord) + 1
                     logger.info(`Processing event ${eventIndex}/${batch.length}...`)
                     await _processSingleEvent(eventRecord, updates)
-                    await Utils.sleep(2000)
+                    // Add a delay between items in the batch
+                    if (batch.indexOf(eventRecord) < batch.length - 1) {
+                        await Utils.sleep(200)
+                    }
                 }
             } else {
-                const promises = batch.map((eventRecord) =>
-                    _processSingleEvent(eventRecord, updates)
-                )
+                // Stagger the start of parallel requests to avoid hitting rate limits
+                const promises: Promise<void>[] = []
+                for (const eventRecord of batch) {
+                    const promise = _processSingleEvent(eventRecord, updates)
+                    promises.push(promise)
+                    // Wait before starting the next request
+                    await Utils.sleep(200)
+                }
                 await Promise.all(promises)
             }
 
@@ -191,6 +203,12 @@ async function runImageOcr() {
             websiteServiceUtils.addEventsToAllQueues(batch)
 
             logger.info(`Batch ${batchIndex}/${batches.length} processed.`)
+
+            // Add a longer delay between batches
+            if (batchIndex < batches.length) {
+                logger.info('Waiting 2 seconds before processing next batch...')
+                await Utils.sleep(2000)
+            }
         }
 
         logger.info('Image OCR processing finished.')

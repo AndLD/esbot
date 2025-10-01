@@ -237,54 +237,62 @@ async function processQueue(force = false) {
 function addEventsToGenerateTagsQueue(
     eventRecords: (IMappedEventRecord | IMappedEventRecordBody)[]
 ) {
-    generateTagsQueue.push(
-        ...eventRecords
-            .filter(Utils.eventServiceFilters.filterAiTagsGenerationQueueCandidates)
-            .map((eventRecord) => {
-                let description = (
-                    eventRecord.event.description ||
-                    eventRecord.event.summary ||
-                    ''
-                ).slice(0, 200)
-                const queueRecord: IGenerateTagsQueueRecord = {
-                    eventId: eventRecord._id.toString(),
-                    title: eventRecord.event.title
-                }
+    const newQueueRecords = eventRecords
+        .filter(Utils.eventServiceFilters.filterAiTagsGenerationQueueCandidates)
+        .map((eventRecord) => {
+            let description = (
+                eventRecord.event.description ||
+                eventRecord.event.summary ||
+                ''
+            ).slice(0, 200)
+            const queueRecord: IGenerateTagsQueueRecord = {
+                eventId: eventRecord._id.toString(),
+                title: eventRecord.event.title
+            }
 
-                if (eventRecord.event.category) {
-                    if (Array.isArray(eventRecord.event.category)) {
-                        queueRecord.category = eventRecord.event.category.join(' - ')
-                    } else {
-                        queueRecord.category = eventRecord.event.category
+            if (eventRecord.event.category) {
+                if (Array.isArray(eventRecord.event.category)) {
+                    queueRecord.category = eventRecord.event.category.join(' - ')
+                } else {
+                    queueRecord.category = eventRecord.event.category
+                }
+            }
+
+            if (eventRecord.event.tags?.length) {
+                queueRecord.tags = eventRecord.event.tags
+            }
+
+            if (!description) {
+                if (Array.isArray(eventRecord.event.lineup)) {
+                    const performerCategories = eventRecord.event.lineup
+                        .map((artist) => artist.categories)
+                        .flat()
+                        .filter(Boolean)
+                        .join(', ')
+
+                    if (performerCategories) {
+                        description += `Performer categories: ${performerCategories}.`
                     }
                 }
+            }
 
-                if (eventRecord.event.tags?.length) {
-                    queueRecord.tags = eventRecord.event.tags
-                }
+            if (description) {
+                queueRecord.description = description
+            }
 
-                if (!description) {
-                    if (Array.isArray(eventRecord.event.lineup)) {
-                        const performerCategories = eventRecord.event.lineup
-                            .map((artist) => artist.categories)
-                            .flat()
-                            .filter(Boolean)
-                            .join(', ')
+            return queueRecord
+        })
 
-                        if (performerCategories) {
-                            description += `Performer categories: ${performerCategories}.`
-                        }
-                    }
-                }
-
-                if (description) {
-                    queueRecord.description = description
-                }
-
-                return queueRecord
-            })
+    const addedEvents = Utils.addEventsToQueue(
+        generateTagsQueue,
+        newQueueRecords,
+        'eventId',
+        logger
     )
-    logger.info(`Added ${eventRecords.length} events to the generate tags queue`)
+
+    if (addedEvents.length > 0) {
+        logger.info(`Added ${addedEvents.length} new events to the generate tags queue.`)
+    }
 }
 
 async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {

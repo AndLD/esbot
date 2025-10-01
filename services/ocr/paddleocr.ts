@@ -6,7 +6,7 @@ const logger = getLogger('services/ocr/paddleocr')
 
 const PADDLE_OCR_API_URL = 'http://127.0.0.1:8000/ocr'
 
-async function recognize(imageUrl: string): Promise<string> {
+async function recognize(imageUrl: string): Promise<string | null> {
     logger.info(`PaddleOCR: Starting OCR for image via API`)
 
     try {
@@ -17,7 +17,7 @@ async function recognize(imageUrl: string): Promise<string> {
         const lines: string[] = response.data
 
         if (!lines || lines.length === 0) {
-            return ''
+            return null
         }
 
         const text = lines.join('\n')
