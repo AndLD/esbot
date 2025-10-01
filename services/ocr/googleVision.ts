@@ -28,13 +28,8 @@ function initializeVisionClient(): ImageAnnotatorClient {
 
             return new ImageAnnotatorClient({ auth })
         } catch (error: any) {
-            logger.error(
-                `Failed to initialize GoogleAuth from key file at ${keyFilename}.`,
-                error
-            )
-            throw new Error(
-                `Failed to initialize Google Vision client from file: ${error.message}`
-            )
+            logger.error(`Failed to initialize GoogleAuth from key file at ${keyFilename}.`, error)
+            throw new Error(`Failed to initialize Google Vision client from file: ${error.message}`)
         }
     } else {
         logger.warn(
@@ -115,7 +110,9 @@ async function recognize(imageUrl: string): Promise<string | null> {
             )
             imageOcrService.stop()
         }
-        throw new Error('Failed to process image with Google Cloud Vision API after multiple retries.')
+        throw new Error(
+            'Failed to process image with Google Cloud Vision API after multiple retries.'
+        )
     }
 
     logger.info(`GoogleVision: OCR finished for image via API.`)
@@ -125,4 +122,3 @@ async function recognize(imageUrl: string): Promise<string | null> {
 export const googleVisionService: IOcrService = {
     recognize
 }
-
