@@ -842,6 +842,7 @@ export const Utils = {
             waitTime: number | [number, number]
             errorMatches?: string[]
             lastAttemptCb?: () => ErrorReturn
+            errorIdentifier?: ErrorReturn
         }
     ) {
         for (let i = 1; i <= options.attempts; i++) {
@@ -877,7 +878,7 @@ export const Utils = {
                         if (options.lastAttemptCb) {
                             return options.lastAttemptCb()
                         }
-                        return null as ErrorReturn
+                        return (options?.errorIdentifier ?? null) as ErrorReturn
                     }
                 } else {
                     throw error
@@ -885,7 +886,7 @@ export const Utils = {
             }
         }
 
-        return null as ErrorReturn
+        return (options?.errorIdentifier ?? null) as ErrorReturn
     },
     normalizeAddress(address: string) {
         const shortnames = {

@@ -85,25 +85,42 @@ async function recognize(imageUrl: string): Promise<string | null> {
         }
     }
 
-    const result = await Utils.retry(ocrTask, {
-        attempts: 3,
-        logger,
-        logPrefix: 'GoogleVision OCR',
-        waitTime: [2000, 5000], // Wait between 2 and 5 seconds
-        errorMatches: [
-            'RESOURCE_EXHAUSTED', // Code 429
-            'INTERNAL', // Code 500
-            'UNAVAILABLE', // Code 503
-            'DEADLINE_EXCEEDED' // Code 504
-        ]
-    })
+    try {
+        const result = await Utils.retry(ocrTask, {
+            attempts: 3,
+            logger,
+            logPrefix: 'GoogleVision OCR',
+            waitTime: [2000, 5000], // Wait between 2 and 5 seconds
+            errorMatches: [
+                'RESOURCE_EXHAUSTED', // Code 429
+                'INTERNAL', // Code 500
+                'UNAVAILABLE', // Code 503
+                'DEADLINE_EXCEEDED' // Code 504
+            ],
+            errorIdentifier: undefined
+        })
 
-    if (result === null) {
-        // This means all retries failed
+        if (result === null) {
+            // This is a valid case where no text is found, not an error.
+            logger.info(`GoogleVision: OCR finished, no text found.`)
+            return null
+        }
+
+        if (result) {
+            logger.info(`GoogleVision: OCR finished for image via API.`)
+            return result
+        }
+
+        throw new Error('GoogleVision: OCR failed with unknown error.')
+    } catch (error) {
+        // This block now only catches actual retry failures.
         consecutiveFailures++
-        logger.error(
-            `GoogleVision: All attempts failed. Consecutive failures: ${consecutiveFailures}`
-        )
+        if (consecutiveFailures > 1) {
+            logger.error(
+                `GoogleVision: All attempts failed. Consecutive failures: ${consecutiveFailures}`,
+                error
+            )
+        }
 
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
             logger.error(
@@ -111,13 +128,10 @@ async function recognize(imageUrl: string): Promise<string | null> {
             )
             imageOcrService.stop()
         }
-        throw new Error(
-            'Failed to process image with Google Cloud Vision API after multiple retries.'
-        )
-    }
 
-    logger.info(`GoogleVision: OCR finished for image via API.`)
-    return result
+        // Re-throw the error to ensure the caller knows the operation failed.
+        throw error
+    }
 }
 
 export const googleVisionService: IOcrService = {
