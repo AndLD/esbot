@@ -675,3 +675,5 @@ if (!WEBHOOK_BASE_URL) {
         'WEBHOOK_BASE_URL is not set. Sending events to Telegram for VALIDATION will not relevant.'
     )
 }
+
+export const USE_OCR_WORKER = true
