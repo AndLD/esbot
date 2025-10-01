@@ -6,6 +6,7 @@ import { getLogger } from '../../utils/logger'
 import { IOcrService } from './interface'
 import { imageOcrService } from '../imageOcr'
 import { Utils } from '../../utils/utils'
+import { GCP_SA_KEY_JSON_NAME } from '../../utils/constants'
 
 const logger = getLogger('services/ocr/googleVision')
 
@@ -13,7 +14,7 @@ const MAX_CONSECUTIVE_FAILURES = 3
 let consecutiveFailures = 0
 
 function initializeVisionClient(): ImageAnnotatorClient {
-    const keyFilename = path.resolve(process.cwd(), 'service-account.json')
+    const keyFilename = path.resolve(process.cwd(), GCP_SA_KEY_JSON_NAME)
 
     if (fs.existsSync(keyFilename)) {
         try {
