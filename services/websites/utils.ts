@@ -1,5 +1,6 @@
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
@@ -1076,7 +1077,7 @@ function incrementSpamCounter(context: Pick<QueryContext, 'counters' | 'websiteL
     }
 }
 
-function isCategorySubcategoryPairPresentInTags(tags: string[]): boolean {
+function isCategorySubcategoryPairPresentInTags(tags: string[] | null): boolean {
     if (!tags || !tags.length) {
         return false
     }
@@ -1105,6 +1106,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
                 validationReasons: [VALIDATION_REASON.ALL_TAGS_NOT_USED_FOR_SEARCH]
             }
         }
@@ -1116,17 +1118,22 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
                 validationReasons: [VALIDATION_REASON.QUESTIONABLE_TAG]
             }
         }
 
-        if (!event.tags?.length || !isCategorySubcategoryPairPresentInTags(event.tags)) {
+        if (
+            !event.tags?.length ||
+            !websiteServiceUtils.isCategorySubcategoryPairPresentInTags(event.tags)
+        ) {
             return {
                 _id: id,
                 event,
                 status: EVENT_STATUS.PROCESSING,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
-                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.PENDING
             }
         }
 
@@ -1137,6 +1144,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
                 validationReasons: [VALIDATION_REASON.MISSING_TITLE]
             }
         }
@@ -1148,6 +1156,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
                 status: EVENT_STATUS.VALIDATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
                 validationReasons: [VALIDATION_REASON.NEED_FINAL_REVIEW]
             }
         }
@@ -1157,7 +1166,8 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             event,
             status: EVENT_STATUS.READY,
             duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
-            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
+            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED
         }
     })
 }

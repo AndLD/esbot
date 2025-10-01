@@ -13,6 +13,7 @@ import { eventsService } from './services/events'
 import packageJson from './package.json'
 import { imageService } from './services/image'
 import { imageValidationService } from './services/imageValidation'
+import { imageOcrService } from './services/imageOcr'
 
 const logger = getLogger('index')
 

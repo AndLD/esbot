@@ -15,12 +15,14 @@ import {
 } from './constants'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
     IMappedEventRecord,
     IMappedEventRecordBody,
-    VALIDATION_REASON
+    VALIDATION_REASON,
+    EVENT_IMAGE_OCR_STATUS
 } from './interfaces/events'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { getLogger } from './logger'
@@ -178,6 +180,9 @@ export const Utils = {
     escapeRegex(str: string) {
         return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     },
+    escapeAllNonAllowedChars(str: string) {
+        return str.replace(/[^a-zA-Z0-9]/g, '') // Relies OCR service escapes \n on its own
+    },
     escapeTags(tags: string[]) {
         if (!tags || !tags.length) {
             return []
@@ -187,21 +192,26 @@ export const Utils = {
             new Set(
                 tags
                     .map((item) => {
-                        const unified = Utils.escapeSpecialChars(
-                            item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
+                        let unified = Utils.escapeSpecialChars(
+                            Utils.escapeAllNonAllowedChars(item)
+                            // TODO: Remove. Or revert on any tags normalization issue.
+                            // item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
                         ).toLowerCase()
 
                         if (unified.length === 3) {
-                            return unified.replace('&', '')
+                            unified = unified.replace('&', '')
+                        } else {
+                            unified = unified.replace('&', 'n')
                         }
 
-                        return unified.replace('&', 'n')
+                        return unified
                     })
                     .flat()
                     .filter((item) => item)
                     .map((item) => item.split('/'))
                     .flat()
                     .map((item) => (item.startsWith('#') ? item : `#${item}`))
+                    .filter((item) => item.length > 2)
             )
         )
 
@@ -235,7 +245,7 @@ export const Utils = {
 
         return escapedTags
     },
-    refineTags(tags: string[] | null, eventTextToParseTags?: string) {
+    refineTags(tags: string[] | null, eventTextToParseTags?: string | string[]) {
         const escapedTags = Utils.escapeTags(tags || [])
 
         const processTags = (tagsToProcess: string[], currentTags: string[]) => {
@@ -271,7 +281,11 @@ export const Utils = {
         }
 
         if (eventTextToParseTags) {
-            const eventTextTags = Utils.escapeTags(eventTextToParseTags.split(' '))
+            const eventTextTags = Utils.escapeTags(
+                Array.isArray(eventTextToParseTags)
+                    ? eventTextToParseTags
+                    : eventTextToParseTags.split(' ')
+            )
             processTags(eventTextTags, escapedTags)
         }
 
@@ -314,6 +328,9 @@ export const Utils = {
             }
         }
         return escapedCategories
+    },
+    filterOutUnrecognizedTags(tags: string[]) {
+        return tags.filter((tag) => ALL_AVAILABLE_TAGS.includes(tag))
     },
     formatting: {
         bold: (text: string, format: MESSAGE_FORMAT) => {
@@ -665,6 +682,9 @@ export const Utils = {
                 `AI tags: ${aiResult}${event.aiTags?.length ? event.aiTags.join(', ') : ''}`
             )
         }
+        if (event.imageOcrTags) {
+            technicalInfo.push(`OCR tags: ${getTagsStr(event.imageOcrTags)}`)
+        }
         if (validationReasons) {
             technicalInfo.push(
                 `Validation reasons:\n${validationReasons.map((reason) => `- ${reason}`).join(',\n')}`
@@ -929,7 +949,11 @@ export const Utils = {
             eventRecord: IMappedEventRecord | IMappedEventRecordBody
         ) =>
             eventRecord.status === EVENT_STATUS.PROCESSING &&
-            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY,
+            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
+            ((eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY &&
+                eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) ||
+                eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.SKIPPED ||
+                eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.ERROR),
         filterTelegramQueueCandidates: (eventRecord: IMappedEventRecord | IMappedEventRecordBody) =>
             ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && eventRecord.status === EVENT_STATUS.READY) ||
                 (SEND_PARSED_EVENTS_TO_TELEGRAM &&

@@ -1,7 +1,8 @@
-import { ObjectId, UpdateFilter } from 'mongodb'
+import { ObjectId, UpdateFilter, AnyBulkWriteOperation, Condition } from 'mongodb'
 import { COLLECTION, DEFAULT_RATING, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     IMappedEvent,
@@ -36,7 +37,7 @@ function _stopBuildStatusEventsProcessing() {
 
 async function processBuildStatusEvents(
     eventRecords?: IMappedEventRecord[],
-    resultStatus: EVENT_STATUS = EVENT_STATUS.READY,
+    resultStatus: EVENT_STATUS | EVENT_STATUS[] = EVENT_STATUS.READY,
     validationReason?: VALIDATION_REASON | VALIDATION_REASON[]
 ) {
     if (!eventRecords) {
@@ -66,6 +67,7 @@ async function processBuildStatusEvents(
         const bulkOps = eventRecords.map((eventRecord, i) => {
             const eventId = eventRecord._id.toString()
             const messageBuild = messageByEventIds[eventId]
+            const status = Array.isArray(resultStatus) ? resultStatus[i] : resultStatus
             const reason = Array.isArray(validationReason) ? validationReason[i] : validationReason
 
             return {
@@ -74,7 +76,7 @@ async function processBuildStatusEvents(
                     update: {
                         $set: {
                             'event.messageBuild': messageBuild,
-                            status: resultStatus,
+                            status,
                             'event.tags': eventRecord.event.tags || []
                         },
                         ...(reason
@@ -118,9 +120,7 @@ async function addEventsBatch(eventRecordBodies: IMappedEventRecordBody[]) {
             eventRecordBodies.map((eventRecordBody) => ({
                 ...eventRecordBody,
                 createdAt: Date.now(),
-                rating: DEFAULT_RATING,
-                duplicationStatus: eventRecordBody.duplicationStatus,
-                imageValidationStatus: eventRecordBody.imageValidationStatus
+                rating: DEFAULT_RATING
             }))
         )
     } catch (error: any) {
@@ -305,7 +305,8 @@ async function getNotPostedEvents() {
                 error: { $exists: false },
                 status: { $in: [EVENT_STATUS.READY, EVENT_STATUS.VALIDATION] },
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
-                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
+                imageOcrStatus: { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }
             },
             {
                 sort: { createdAt: 1 }
@@ -319,21 +320,26 @@ async function getNotPostedEvents() {
 }
 
 async function getEventsByStatus(
-    status: EVENT_STATUS,
-    duplicationStatus?: EVENT_DUPLICATION_STATUS,
-    imageValidationStatus?: EVENT_IMAGE_VALIDATION_STATUS
+    status: Condition<EVENT_STATUS>,
+    duplicationStatus?: Condition<EVENT_DUPLICATION_STATUS>,
+    imageValidationStatus?: Condition<EVENT_IMAGE_VALIDATION_STATUS>,
+    imageOcrStatus?: Condition<EVENT_IMAGE_OCR_STATUS>
 ) {
     try {
         const filter = { status } as {
-            status: EVENT_STATUS
-            duplicationStatus?: EVENT_DUPLICATION_STATUS
-            imageValidationStatus?: EVENT_IMAGE_VALIDATION_STATUS
+            status: Condition<EVENT_STATUS>
+            duplicationStatus?: Condition<EVENT_DUPLICATION_STATUS>
+            imageValidationStatus?: Condition<EVENT_IMAGE_VALIDATION_STATUS>
+            imageOcrStatus?: Condition<EVENT_IMAGE_OCR_STATUS>
         }
         if (duplicationStatus) {
             filter.duplicationStatus = duplicationStatus
         }
         if (imageValidationStatus) {
             filter.imageValidationStatus = imageValidationStatus
+        }
+        if (imageOcrStatus) {
+            filter.imageOcrStatus = imageOcrStatus
         }
 
         const events = await dbService.getDocsByFilter<IMappedEventRecord>(
@@ -761,6 +767,7 @@ async function getAllShortEvents() {
                         status: 1,
                         duplicationStatus: 1,
                         imageValidationStatus: 1,
+                        imageOcrStatus: 1,
                         postedAt: 1,
                         error: 1,
                         'event.sourceEventId': 1,
@@ -773,6 +780,42 @@ async function getAllShortEvents() {
     } catch (error: any) {
         logger.error(`Failed to get all short events: ${error.message}`)
         return []
+    }
+}
+
+async function getEventsForOcr(limit: number): Promise<IMappedEventRecord[]> {
+    try {
+        return await dbService.getDocsByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                status: EVENT_STATUS.PROCESSING,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.PENDING
+            },
+            {
+                sort: { createdAt: 1 },
+                limit
+            }
+        )
+    } catch (error: any) {
+        logger.error(`Failed to get events for OCR: ${error.message}`)
+        return []
+    }
+}
+
+async function bulkUpdateOcrResults(updates: AnyBulkWriteOperation<IMappedEventRecord>[]) {
+    try {
+        if (!updates.length) {
+            return 0
+        }
+
+        const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, updates)
+
+        logger.info(`Updated OCR results for ${result.modifiedCount} events.`)
+        return result.modifiedCount
+    } catch (error: any) {
+        throw new Error(`Failed to bulk update OCR results: ${error.message}`)
     }
 }
 
@@ -804,5 +847,7 @@ export const eventsService = {
     getCountOfEventsWithEmptyTags,
     processBuildStatusEvents,
     getAllShortEvents,
-    updateEventById
+    updateEventById,
+    getEventsForOcr,
+    bulkUpdateOcrResults
 }

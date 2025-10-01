@@ -1,7 +1,9 @@
 import { getLogger } from '../utils/logger'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_IMAGE_VALIDATION_STATUS,
+    EVENT_STATUS,
     IMappedEventRecord,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
@@ -101,10 +103,24 @@ async function processEventValidation(event: IMappedEventRecord): Promise<IMappe
             ? EVENT_IMAGE_VALIDATION_STATUS.INVALID
             : EVENT_IMAGE_VALIDATION_STATUS.READY
 
+    const set: {
+        imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
+        imageOcrStatus?: EVENT_IMAGE_OCR_STATUS
+    } = {
+        imageValidationStatus
+    }
+
+    if (imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.INVALID) {
+        set.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.SKIPPED
+    } else if (
+        event.status === EVENT_STATUS.PROCESSING &&
+        imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY
+    ) {
+        set.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.PENDING
+    }
+
     await eventsService.updateEventById(event._id, {
-        $set: {
-            imageValidationStatus
-        },
+        $set: set,
         $addToSet: { validationReasons: { $each: validationReasons } }
     })
     return event
@@ -125,8 +141,8 @@ async function validateImages(options?: {
         const eventsToValidate = await dbService.getDocsByFilter<IMappedEventRecord>(
             COLLECTION.EVENTS,
             {
-                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
-                duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+                duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
             },
             { limit: LIMIT_PER_RUN, sort: { createdAt: 1 } }
         )

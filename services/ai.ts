@@ -2,6 +2,7 @@ import OpenAI from 'openai'
 import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
 import {
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_STATUS,
     IMappedEventRecord,
     IMappedEventRecordBody,
@@ -9,9 +10,9 @@ import {
 } from '../utils/interfaces/events'
 import { Utils } from '../utils/utils'
 import { OPENAI_MODEL } from '../utils/constants'
-import { CATEGORIES_SUBCATEGORIES, ALL_AVAILABLE_TAGS } from '../utils/utils'
+import { CATEGORIES_SUBCATEGORIES } from '../utils/utils'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
-import { telegramService } from './telegram'
+import { websiteServiceUtils } from './websites/utils'
 
 const logger = getLogger('services/ai')
 
@@ -23,7 +24,7 @@ const BULK_SIZE = 20
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
 // Array of event ids where tags are needed to be generated
-let generateTagsQueue: IGenerateTagsQueueRecord[] = []
+let generateTagsQueue: Map<string, IGenerateTagsQueueRecord> = new Map()
 let queueTimeout: NodeJS.Timeout | null = null
 let isProcessing = false
 
@@ -78,15 +79,15 @@ async function processQueue(force = false) {
 
     isProcessing = true
     try {
-        logger.info(`Processing generate tags queue. ${generateTagsQueue.length} items on queue`)
+        logger.info(`Processing generate tags queue. ${generateTagsQueue.size} items on queue`)
 
-        if (generateTagsQueue.length === 0) {
+        if (generateTagsQueue.size === 0) {
             return
         }
 
         if (
             !force &&
-            generateTagsQueue.length < BULK_SIZE &&
+            generateTagsQueue.size < BULK_SIZE &&
             lastRequestTime &&
             Date.now() - lastRequestTime < FORCE_QUEUE_PROCESSING_TIMEOUT
         ) {
@@ -96,16 +97,82 @@ async function processQueue(force = false) {
             return
         }
 
-        const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
+        const queueRecords = Array.from(generateTagsQueue.values()).slice(0, BULK_SIZE)
+        for (const record of queueRecords) {
+            generateTagsQueue.delete(record.eventId)
+        }
+        const eventIds = queueRecords.map((record) => record.eventId)
+        const eventRecords = await eventsService.getEventsByIds(eventIds)
+
+        const queueRecordsByEventId = queueRecords.reduce(
+            (acc, record) => {
+                acc[record.eventId] = record
+                return acc
+            },
+            {} as Record<string, IGenerateTagsQueueRecord>
+        )
+
+        const eventsForAi: IGenerateTagsQueueRecord[] = []
+        const eventsToSkipAi: IMappedEventRecord[] = []
+        const eventsToSkipAi_statuses: EVENT_STATUS[] = []
+        const eventsToSkipAi_validationReasons: VALIDATION_REASON[] = []
+
+        for (const eventRecord of eventRecords) {
+            if (
+                websiteServiceUtils.isCategorySubcategoryPairPresentInTags(eventRecord.event.tags)
+            ) {
+                eventsToSkipAi.push(eventRecord)
+                if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
+                    eventsToSkipAi_statuses.push(EVENT_STATUS.VALIDATION)
+                    eventsToSkipAi_validationReasons.push(
+                        VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION
+                    )
+                } else {
+                    eventsToSkipAi_statuses.push(EVENT_STATUS.VALIDATION)
+                    eventsToSkipAi_validationReasons.push(
+                        VALIDATION_REASON.AI_TAGS_GENERATION_SKIPPED_FOR_UNEXPECTED_REASON
+                    )
+                }
+            } else {
+                const queueRecord = queueRecordsByEventId[eventRecord._id.toString()]
+                if (queueRecord) {
+                    eventsForAi.push(queueRecord)
+                }
+            }
+        }
+
+        if (eventsToSkipAi.length) {
+            await eventsService.processBuildStatusEvents(
+                eventsToSkipAi,
+                eventsToSkipAi_statuses,
+                eventsToSkipAi_validationReasons
+            )
+
+            const eventsToSkipAiIds = eventsToSkipAi.map((e) => e._id.toString())
+            const updatedEventsToSkipAi = await eventsService.getEventsByIds(eventsToSkipAiIds)
+
+            websiteServiceUtils.addEventsToAllQueues(updatedEventsToSkipAi)
+        }
+
+        if (eventsForAi.length === 0) {
+            return
+        }
 
         let aiTagsByIds: Record<string, string[]> = {}
         // AI tags response
         try {
-            aiTagsByIds = await _generateTags(queueRecords)
+            aiTagsByIds = await _generateTags(eventsForAi)
         } catch (error) {
             logger.error(error)
             if ((error as any).toString().includes('429 You exceeded your current quota')) {
-                generateTagsQueue.unshift(...queueRecords)
+                const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+                for (const record of eventsForAi) {
+                    newQueue.set(record.eventId, record)
+                }
+                for (const [eventId, record] of generateTagsQueue) {
+                    newQueue.set(eventId, record)
+                }
+                generateTagsQueue = newQueue
                 aiService.stopQueue()
             }
             return
@@ -113,7 +180,7 @@ async function processQueue(force = false) {
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
-        const processedTagsByIds = queueRecords.reduce(
+        const processedTagsByIds = eventsForAi.reduce(
             (acc, record) => {
                 acc[record.eventId] = record.tags || null
                 return acc
@@ -121,14 +188,12 @@ async function processQueue(force = false) {
             {} as Record<string, string[] | null>
         )
 
-        const eventIds = Object.keys(aiTagsByIds)
+        const aiEventIds = Object.keys(aiTagsByIds)
         const mergedTagsByIds: Record<string, string[]> = {}
-        for (const eventId of eventIds) {
+        for (const eventId of aiEventIds) {
             const processedTags = processedTagsByIds[eventId] || []
             const aiTags = aiTagsByIds[eventId] || []
-            const filteredProcessedTags = processedTags.filter((tag) =>
-                ALL_AVAILABLE_TAGS.includes(tag)
-            )
+            const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
             const mergedTags = [...new Set([...aiTags, ...filteredProcessedTags])]
 
             const category = mergedTags.find((tag) =>
@@ -150,7 +215,7 @@ async function processQueue(force = false) {
 
         try {
             // Add messages to queue
-            let eventRecords = await eventsService.getEventsByIds(eventIds)
+            let eventRecords = await eventsService.getEventsByIds(aiEventIds)
 
             const validationReasons = eventRecords.map((eventRecord) => {
                 if (aiTagsByIds[eventRecord._id.toString()]?.length) {
@@ -166,12 +231,12 @@ async function processQueue(force = false) {
                 validationReasons
             )
 
-            eventRecords = await eventsService.getEventsByIds(eventIds)
+            eventRecords = await eventsService.getEventsByIds(aiEventIds)
 
-            telegramService.addEventsToQueue(eventRecords)
+            websiteServiceUtils.addEventsToAllQueues(eventRecords)
         } catch {
             // Set STATUS="BUILD" for processed event IDs
-            await eventsService.setEventsStatusBulk(eventIds, EVENT_STATUS.BUILD)
+            await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)
         }
     } finally {
         isProcessing = false
@@ -181,54 +246,63 @@ async function processQueue(force = false) {
 function addEventsToGenerateTagsQueue(
     eventRecords: (IMappedEventRecord | IMappedEventRecordBody)[]
 ) {
-    generateTagsQueue.push(
-        ...eventRecords
-            .filter(Utils.eventServiceFilters.filterAiTagsGenerationQueueCandidates)
-            .map((eventRecord) => {
-                let description = (
-                    eventRecord.event.description ||
-                    eventRecord.event.summary ||
-                    ''
-                ).slice(0, 200)
-                const queueRecord: IGenerateTagsQueueRecord = {
-                    eventId: eventRecord._id.toString(),
-                    title: eventRecord.event.title
-                }
+    const newQueueRecords = eventRecords
+        .filter(Utils.eventServiceFilters.filterAiTagsGenerationQueueCandidates)
+        .map((eventRecord) => {
+            let description = (
+                eventRecord.event.description ||
+                eventRecord.event.summary ||
+                ''
+            ).slice(0, 200)
+            const queueRecord: IGenerateTagsQueueRecord = {
+                eventId: eventRecord._id.toString(),
+                title: eventRecord.event.title
+            }
 
-                if (eventRecord.event.category) {
-                    if (Array.isArray(eventRecord.event.category)) {
-                        queueRecord.category = eventRecord.event.category.join(' - ')
-                    } else {
-                        queueRecord.category = eventRecord.event.category
+            if (eventRecord.event.category) {
+                if (Array.isArray(eventRecord.event.category)) {
+                    queueRecord.category = eventRecord.event.category.join(' - ')
+                } else {
+                    queueRecord.category = eventRecord.event.category
+                }
+            }
+
+            if (eventRecord.event.tags?.length) {
+                queueRecord.tags = eventRecord.event.tags
+            }
+
+            if (!description) {
+                if (Array.isArray(eventRecord.event.lineup)) {
+                    const performerCategories = eventRecord.event.lineup
+                        .map((artist) => artist.categories)
+                        .flat()
+                        .filter(Boolean)
+                        .join(', ')
+
+                    if (performerCategories) {
+                        description += `Performer categories: ${performerCategories}.`
                     }
                 }
+            }
 
-                if (eventRecord.event.tags?.length) {
-                    queueRecord.tags = eventRecord.event.tags
-                }
+            if (description) {
+                queueRecord.description = description
+            }
 
-                if (!description) {
-                    if (Array.isArray(eventRecord.event.lineup)) {
-                        const performerCategories = eventRecord.event.lineup
-                            .map((artist) => artist.categories)
-                            .flat()
-                            .filter(Boolean)
-                            .join(', ')
+            return queueRecord
+        })
 
-                        if (performerCategories) {
-                            description += `Performer categories: ${performerCategories}.`
-                        }
-                    }
-                }
+    let addedCount = 0
+    for (const record of newQueueRecords) {
+        if (!generateTagsQueue.has(record.eventId)) {
+            generateTagsQueue.set(record.eventId, record)
+            addedCount++
+        }
+    }
 
-                if (description) {
-                    queueRecord.description = description
-                }
-
-                return queueRecord
-            })
-    )
-    logger.info(`Added ${eventRecords.length} events to the generate tags queue`)
+    if (addedCount > 0) {
+        logger.info(`Added ${addedCount} new events to the generate tags queue.`)
+    }
 }
 
 async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
@@ -346,7 +420,14 @@ Follow these rules strictly:
             const recordsToRequeue = generateTagsQueueRecords.filter((event) =>
                 requestedButNotReturned.includes(event.eventId)
             )
-            generateTagsQueue.unshift(...recordsToRequeue)
+            const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+            for (const record of recordsToRequeue) {
+                newQueue.set(record.eventId, record)
+            }
+            for (const [eventId, record] of generateTagsQueue) {
+                newQueue.set(eventId, record)
+            }
+            generateTagsQueue = newQueue
             logger.warn(
                 `Re-queued ${recordsToRequeue.length} events that were not returned by AI: [${requestedButNotReturned.join(', ')}]`
             )
@@ -363,7 +444,7 @@ Follow these rules strictly:
 }
 
 function getGenerateTagsQueueItemsCount() {
-    return generateTagsQueue.length
+    return generateTagsQueue.size
 }
 
 export const aiService = {

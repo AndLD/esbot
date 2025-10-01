@@ -5,6 +5,7 @@ import { telegramService } from './telegram'
 import { Utils } from '../utils/utils'
 import {
     EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_OCR_STATUS,
     EVENT_IMAGE_VALIDATION_STATUS,
     EVENT_STATUS,
     ICSDuplicateGroup,
@@ -75,6 +76,10 @@ describe('csDuplicationCheckService', () => {
         status,
         duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
         imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
+        imageOcrStatus:
+            status === EVENT_STATUS.PROCESSING
+                ? EVENT_IMAGE_OCR_STATUS.PENDING
+                : EVENT_IMAGE_OCR_STATUS.SKIPPED,
         rating: 0
     })
 
