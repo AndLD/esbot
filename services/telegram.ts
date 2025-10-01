@@ -347,12 +347,12 @@ async function _setupBot(botId: string) {
             }
 
             let message = `Env: ${environment}.\n`
-            message += `\nWebsites parsing service (queue) ${cronService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nCS duplication check service ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nImage validation service ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nImage OCR service ${imageOcrService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nAI tags generation service (queue) ${aiService.isActive() ? 'active' : 'inactive'}.`
-            message += `\nCount of bots: ${Object.keys(botRecords).length}.\n`
+            message += `\n- Websites parsing service (queue) ${cronService.isActive() ? 'active' : 'inactive'}.`
+            message += `\n- CS duplication check service ${csDuplicationCheckService.isActive() ? 'active' : 'inactive'}.`
+            message += `\n- Image validation service ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
+            message += `\n- Image OCR service ${imageOcrService.isActive() ? 'active' : 'inactive'}.`
+            message += `\n- AI tags generation service (queue) ${aiService.isActive() ? 'active' : 'inactive'}.`
+            message += `\n- Count of bots: ${Object.keys(botRecords).length}.\n`
             message += `\nBots:\n${Object.values(botRecords)
                 .map(
                     (botRecord) =>
@@ -442,6 +442,7 @@ async function _setupBot(botId: string) {
             const messagesInQueue = _getTotalMessagesOnQueue()
             message += `\n\nMessages queue items: ${messagesInQueue}`
             message += `\nGenerate tags queue items: ${aiService.getGenerateTagsQueueItemsCount()}`
+            message += `\nImage OCR queue items: ${imageOcrService.getQueueItemsCount()}`
 
             await ctx.reply(message)
         } else if (message === 'ping') {

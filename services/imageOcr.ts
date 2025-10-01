@@ -1,12 +1,6 @@
 import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
-import {
-    EVENT_DUPLICATION_STATUS,
-    EVENT_IMAGE_OCR_STATUS,
-    EVENT_IMAGE_VALIDATION_STATUS,
-    EVENT_STATUS,
-    IMappedEventRecord
-} from '../utils/interfaces/events'
+import { EVENT_IMAGE_OCR_STATUS, IMappedEventRecord } from '../utils/interfaces/events'
 import { Utils } from '../utils/utils'
 import { websiteServiceUtils } from './websites/utils'
 import { Worker } from 'worker_threads'
@@ -22,6 +16,7 @@ let ocrInterval: NodeJS.Timeout | null = null
 let isRunning = false
 let isSchedulerEnabled = false
 
+let queueItemsCount = 0
 const MAX_QUEUE_SIZE = 100
 const BATCH_SIZE = 10
 
@@ -33,6 +28,20 @@ function init() {
     logger.info('Enabling Image OCR scheduler.')
     isSchedulerEnabled = true
     start()
+}
+
+function getQueueItemsCount() {
+    return queueItemsCount
+}
+function _increaseQueueCount(count: number) {
+    if (queueItemsCount + count >= 0) {
+        queueItemsCount += count
+    }
+}
+function _setQueueCount(count: number) {
+    if (count >= 0) {
+        queueItemsCount = count
+    }
 }
 
 function start() {
@@ -160,6 +169,8 @@ async function runImageOcr() {
     try {
         const eventsToProcess = await eventsService.getEventsForOcr(MAX_QUEUE_SIZE)
 
+        _setQueueCount(eventsToProcess.length)
+
         if (!eventsToProcess.length) {
             logger.info('No events to process for Image OCR.')
             return
@@ -181,6 +192,7 @@ async function runImageOcr() {
                     const eventIndex = batch.indexOf(eventRecord) + 1
                     logger.info(`Processing event ${eventIndex}/${batch.length}...`)
                     await _processSingleEvent(eventRecord, updates)
+                    _increaseQueueCount(-1)
                     // Add a delay between items in the batch
                     if (batch.indexOf(eventRecord) < batch.length - 1) {
                         await Utils.sleep(200)
@@ -196,6 +208,7 @@ async function runImageOcr() {
                     await Utils.sleep(200)
                 }
                 await Promise.all(promises)
+                _increaseQueueCount(-batch.length)
             }
 
             if (updates.length) {
@@ -227,6 +240,7 @@ function isActive() {
 
 export const imageOcrService = {
     init,
+    getQueueItemsCount,
     start,
     stop,
     isActive,
