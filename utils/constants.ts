@@ -676,4 +676,5 @@ if (!WEBHOOK_BASE_URL) {
     )
 }
 
-export const USE_OCR_WORKER = true
+export const USE_OCR_WORKER = false
+export const PROCESS_OCR_BATCH_SYNCHRONOUSLY = true

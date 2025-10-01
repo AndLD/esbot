@@ -13,7 +13,7 @@ import { Worker } from 'worker_threads'
 import path from 'path'
 import { AnyBulkWriteOperation } from 'mongodb'
 
-import { USE_OCR_WORKER } from '../utils/constants'
+import { USE_OCR_WORKER, PROCESS_OCR_BATCH_SYNCHRONOUSLY } from '../utils/constants'
 import { paddleocrService } from './ocr/paddleocr'
 
 const logger = getLogger('services/imageOcr')
@@ -63,23 +63,83 @@ async function _runOcrWithWorker(imageUrl: string): Promise<{ text?: string; err
             workerData: { imageUrl }
         })
 
-        worker.on('message', (result) => resolve(result));
-        worker.on('error', (error) => resolve({ error: error.message }));
+        worker.on('message', (result) => resolve(result))
+        worker.on('error', (error) => resolve({ error: error.message }))
         worker.on('exit', (code) => {
             if (code !== 0) {
-                resolve({ error: `Worker stopped with exit code ${code}` });
+                resolve({ error: `Worker stopped with exit code ${code}` })
             }
-        });
-    });
+        })
+    })
 }
 
 async function _runOcrDirectly(imageUrl: string): Promise<{ text?: string; error?: string }> {
     try {
-        const text = await paddleocrService.recognize(imageUrl);
-        return { text };
+        const text = await paddleocrService.recognize(imageUrl)
+        return { text }
     } catch (error: any) {
-        return { error: error.message };
+        return { error: error.message }
     }
+}
+
+async function _processSingleEvent(
+    eventRecord: IMappedEventRecord,
+    updates: AnyBulkWriteOperation<IMappedEventRecord>[]
+) {
+    if (!eventRecord.event.imageUrl) {
+        const update = {
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.ERROR,
+            imageOcrError: 'Image URL is missing'
+        }
+        Object.assign(eventRecord, update)
+        updates.push({
+            updateOne: {
+                filter: { _id: eventRecord._id },
+                update: { $set: update }
+            }
+        })
+        return
+    }
+
+    const result = USE_OCR_WORKER
+        ? await _runOcrWithWorker(eventRecord.event.imageUrl)
+        : await _runOcrDirectly(eventRecord.event.imageUrl)
+
+    let update: Partial<IMappedEventRecord> & {
+        'event.imageOcrText'?: string
+        'event.imageOcrTags'?: string[]
+        'event.tags'?: string[]
+    }
+    if (result.error) {
+        update = {
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.ERROR,
+            imageOcrError: result.error
+        }
+        Object.assign(eventRecord, update)
+    } else if (result.text) {
+        const imageOcrTags = Utils.filterOutUnrecognizedTags(
+            Utils.escapeTags(result.text.split(' '))
+        )
+        const refinedTags = Utils.refineTags(eventRecord.event.processedTags || [], imageOcrTags)
+        update = {
+            'event.imageOcrText': result.text,
+            'event.imageOcrTags': imageOcrTags,
+            'event.tags': refinedTags,
+            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.READY
+        }
+        eventRecord.event.imageOcrText = result.text
+        eventRecord.event.imageOcrTags = imageOcrTags
+        eventRecord.event.tags = refinedTags
+        eventRecord.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.READY
+    } else {
+        return
+    }
+    updates.push({
+        updateOne: {
+            filter: { _id: eventRecord._id },
+            update: { $set: update }
+        }
+    })
 }
 
 async function runImageOcr() {
@@ -110,67 +170,18 @@ async function runImageOcr() {
 
             const updates: AnyBulkWriteOperation<IMappedEventRecord>[] = []
 
-            const promises = batch.map(async (eventRecord) => {
-                if (!eventRecord.event.imageUrl) {
-                    const update = {
-                        imageOcrStatus: EVENT_IMAGE_OCR_STATUS.ERROR,
-                        imageOcrError: 'Image URL is missing'
-                    }
-                    Object.assign(eventRecord, update)
-                    updates.push({
-                        updateOne: {
-                            filter: { _id: eventRecord._id },
-                            update: { $set: update }
-                        }
-                    })
-                    return;
+            if (PROCESS_OCR_BATCH_SYNCHRONOUSLY) {
+                for (const eventRecord of batch) {
+                    const eventIndex = batch.indexOf(eventRecord) + 1
+                    logger.info(`Processing event ${eventIndex}/${batch.length}...`)
+                    await _processSingleEvent(eventRecord, updates)
                 }
-
-                const result = USE_OCR_WORKER
-                    ? await _runOcrWithWorker(eventRecord.event.imageUrl)
-                    : await _runOcrDirectly(eventRecord.event.imageUrl);
-
-                let update: Partial<IMappedEventRecord> & {
-                    'event.imageOcrText'?: string
-                    'event.imageOcrTags'?: string[]
-                    'event.tags'?: string[]
-                }
-                if (result.error) {
-                    update = {
-                        imageOcrStatus: EVENT_IMAGE_OCR_STATUS.ERROR,
-                        imageOcrError: result.error
-                    }
-                    Object.assign(eventRecord, update)
-                } else if (result.text) {
-                    const imageOcrTags = Utils.filterOutUnrecognizedTags(
-                        Utils.escapeTags(result.text.split(' '))
-                    )
-                    const refinedTags = Utils.refineTags(
-                        eventRecord.event.processedTags || [],
-                        imageOcrTags
-                    )
-                    update = {
-                        'event.imageOcrText': result.text,
-                        'event.imageOcrTags': imageOcrTags,
-                        'event.tags': refinedTags,
-                        imageOcrStatus: EVENT_IMAGE_OCR_STATUS.READY
-                    }
-                    eventRecord.event.imageOcrText = result.text
-                    eventRecord.event.imageOcrTags = imageOcrTags
-                    eventRecord.event.tags = refinedTags
-                    eventRecord.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.READY
-                } else {
-                    return;
-                }
-                updates.push({
-                    updateOne: {
-                        filter: { _id: eventRecord._id },
-                        update: { $set: update }
-                    }
-                })
-            })
-
-            await Promise.all(promises)
+            } else {
+                const promises = batch.map((eventRecord) =>
+                    _processSingleEvent(eventRecord, updates)
+                )
+                await Promise.all(promises)
+            }
 
             if (updates.length) {
                 await eventsService.bulkUpdateOcrResults(updates)
