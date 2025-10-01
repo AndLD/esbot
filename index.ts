@@ -12,8 +12,6 @@ import { aiService } from './services/ai'
 import { eventsService } from './services/events'
 import packageJson from './package.json'
 import { imageService } from './services/image'
-import { imageValidationService } from './services/imageValidation'
-import { imageOcrService } from './services/imageOcr'
 
 const logger = getLogger('index')
 
@@ -25,7 +23,6 @@ async function setupApp() {
     }
 
     imageService.init()
-    imageValidationService.init()
     await aiService.init()
     await dbService.init()
     jsonService.init()
