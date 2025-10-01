@@ -48,8 +48,8 @@ const createMockEvent = (
 
 jest.mock('../utils/constants', () => ({
     ...jest.requireActual('../utils/constants'),
-    USE_OCR_WORKER: true,
-}));
+    USE_OCR_WORKER: true
+}))
 
 jest.mock('worker_threads', () => ({
     ...jest.requireActual('worker_threads'),
@@ -57,7 +57,6 @@ jest.mock('worker_threads', () => ({
 }))
 
 describe('imageOcrService - Integration Tests', () => {
-
     let eventsCollection: Collection<IMappedEventRecord>
     let mongod: MongoMemoryServer
     let client: MongoClient
