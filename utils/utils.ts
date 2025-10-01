@@ -193,9 +193,9 @@ export const Utils = {
                 tags
                     .map((item) => {
                         let unified = Utils.escapeSpecialChars(
-                            // TODO: Remove. Or revert in case some bugs with tags normalization appear
-                            // item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
-                            Utils.escapeAllNonAllowedChars(item)
+                            item.replace(/([_`~\s.,!?’'+\-–—])/g, '')
+                            // TODO: Remove. Or revert in case all non allowed chars escape is needed instead of particular chars.
+                            // Utils.escapeAllNonAllowedChars(item)
                         ).toLowerCase()
 
                         if (unified.length === 3) {

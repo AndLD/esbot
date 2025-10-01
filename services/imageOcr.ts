@@ -14,7 +14,7 @@ import path from 'path'
 import { AnyBulkWriteOperation } from 'mongodb'
 
 import { USE_OCR_WORKER, PROCESS_OCR_BATCH_SYNCHRONOUSLY } from '../utils/constants'
-import { paddleocrService } from './ocr/paddleocr'
+import { googleVisionService } from './ocr/googleVision'
 
 const logger = getLogger('services/imageOcr')
 
@@ -75,7 +75,7 @@ async function _runOcrWithWorker(imageUrl: string): Promise<{ text?: string; err
 
 async function _runOcrDirectly(imageUrl: string): Promise<{ text?: string; error?: string }> {
     try {
-        const text = await paddleocrService.recognize(imageUrl)
+        const text = await googleVisionService.recognize(imageUrl)
         return { text }
     } catch (error: any) {
         return { error: error.message }
@@ -175,6 +175,7 @@ async function runImageOcr() {
                     const eventIndex = batch.indexOf(eventRecord) + 1
                     logger.info(`Processing event ${eventIndex}/${batch.length}...`)
                     await _processSingleEvent(eventRecord, updates)
+                    await Utils.sleep(2000)
                 }
             } else {
                 const promises = batch.map((eventRecord) =>

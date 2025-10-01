@@ -149,6 +149,6 @@ describe('imageOcrService - Real Image Integration Tests', () => {
                 expect.arrayContaining(expectedText.map((t) => t.toLowerCase()))
             )
         },
-        30000
+        testCases.length * 10000
     )
 })

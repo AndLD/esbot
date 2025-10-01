@@ -1,7 +1,7 @@
 import { parentPort, workerData } from 'worker_threads'
 import { getLogger } from '../utils/logger'
 import { IOcrService } from './ocr/interface'
-import { paddleocrService } from './ocr/paddleocr'
+import { googleVisionService } from './ocr/googleVision'
 
 const logger = getLogger('services/imageOcr.worker')
 
@@ -20,4 +20,4 @@ async function runOcr(imageUrl: string, ocrService: IOcrService) {
 }
 
 // Use Tesseract service
-runOcr(workerData.imageUrl, paddleocrService)
+runOcr(workerData.imageUrl, googleVisionService)
