@@ -5,8 +5,13 @@ import { websiteServiceUtils } from './websites/utils'
 import { Utils } from '../utils/utils'
 import { imageSize } from 'image-size'
 import { imageService } from './image'
-import { EVENT_IMAGE_VALIDATION_STATUS, VALIDATION_REASON } from '../utils/interfaces/events'
+import {
+    EVENT_IMAGE_OCR_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
+    VALIDATION_REASON
+} from '../utils/interfaces/events'
 import { ObjectId } from 'mongodb'
+import { imageOcrService } from './imageOcr'
 
 jest.mock('./db', () => ({
     dbService: {
@@ -66,7 +71,10 @@ describe('imageValidationService', () => {
         await (imageValidationService as any).validateImages()
 
         expect(mockedEventsService.updateEventById).toHaveBeenCalledWith(event._id, {
-            $set: { imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID },
+            $set: {
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED
+            },
             $addToSet: {
                 validationReasons: {
                     $each: [VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL]
@@ -80,7 +88,7 @@ describe('imageValidationService', () => {
         const event = {
             _id: new ObjectId(),
             event: { imageUrl: 'http://invalid.com/image.jpg' },
-            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
+            imageOcrStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING
         }
 
         mockedDbService.getDocsByFilter.mockResolvedValueOnce([event])
@@ -89,7 +97,10 @@ describe('imageValidationService', () => {
         await (imageValidationService as any).validateImages()
 
         expect(mockedEventsService.updateEventById).toHaveBeenCalledWith(event._id, {
-            $set: { imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID },
+            $set: {
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED
+            },
             $addToSet: {
                 validationReasons: {
                     $each: [VALIDATION_REASON.IMAGE_FAILED_TO_DOWNLOAD]
@@ -114,7 +125,10 @@ describe('imageValidationService', () => {
         await (imageValidationService as any).validateImages()
 
         expect(mockedEventsService.updateEventById).toHaveBeenCalledWith(event._id, {
-            $set: { imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID },
+            $set: {
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED
+            },
             $addToSet: {
                 validationReasons: {
                     $each: [VALIDATION_REASON.IMAGE_SIZE_TOO_BIG]
