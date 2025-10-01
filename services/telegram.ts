@@ -43,7 +43,8 @@ const RATE_LIMITS = {
 const botRecords: Record<string, ITelegramBotRecord> = {}
 
 let queueTimeout: NodeJS.Timeout | null = null
-const messagesQueue: IMessageQueueRecord[] = []
+// Use a Map for efficient lookups and deduplication. Key is event _id as a string.
+const messagesQueue: Map<string, IMessageQueueRecord> = new Map()
 
 async function init() {
     if (!process.env.TELEGRAM_BOT_TOKENS) {
@@ -952,18 +953,25 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
         return []
     }
 
-    const addedMessages = Utils.addEventsToQueue(
-        messagesQueue,
-        messagesQueueRecords,
-        '_id',
-        logger
-    )
-
-    if (addedMessages.length > 0) {
-        logger.debug(`Queued ${addedMessages.length} new messages.`)
+    let addedCount = 0
+    for (const record of messagesQueueRecords) {
+        const recordId = record._id.toString()
+        if (!messagesQueue.has(recordId)) {
+            messagesQueue.set(recordId, record)
+            addedCount++
+        }
     }
 
-    return addedMessages
+    if (addedCount > 0) {
+        logger.debug(`Queued ${addedCount} new messages.`)
+    }
+    if (messagesQueueRecords.length > addedCount) {
+        logger.info(
+            `Skipped ${messagesQueueRecords.length - addedCount} messages already in the queue.`
+        )
+    }
+
+    return messagesQueueRecords.filter((record) => messagesQueue.has(record._id.toString()))
 }
 
 function addEventsToQueue(
@@ -995,10 +1003,10 @@ async function _processQueue() {
 
     if (i % 30 === 0) {
         i = 0
-        logger.info(`Processing messages queue. ${messagesQueue.length} items on queue`)
+        logger.info(`Processing messages queue. ${messagesQueue.size} items on queue`)
     }
 
-    if (!botIds.length || !messagesQueue.length) {
+    if (!botIds.length || messagesQueue.size === 0) {
         return
     }
 
@@ -1006,10 +1014,16 @@ async function _processQueue() {
         const botRecord = botRecords[botId]
 
         if (botRecord.queuedMessages === 0 && !botRecord.locked) {
-            const messagesToSend = messagesQueue.splice(
+            const messagesToSend: IMessageQueueRecord[] = []
+            const keys = Array.from(messagesQueue.keys()).slice(
                 0,
                 RATE_LIMITS.BOT_SEND_MESSAGES_TO_CHANNEL_PER_MINUTE_LIMIT
             )
+            for (const key of keys) {
+                messagesToSend.push(messagesQueue.get(key)!)
+                messagesQueue.delete(key)
+            }
+
             if (messagesToSend.length > 0) {
                 botRecord.queuedMessages += messagesToSend.length
                 botRecord.locked = true
@@ -1033,7 +1047,7 @@ function stopQueue() {
 
 function _getTotalMessagesOnQueue() {
     return (
-        messagesQueue.length +
+        messagesQueue.size +
         Object.values(botRecords).reduce((acc, curr) => acc + curr.queuedMessages, 0)
     )
 }

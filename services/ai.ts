@@ -10,9 +10,8 @@ import {
 } from '../utils/interfaces/events'
 import { Utils } from '../utils/utils'
 import { OPENAI_MODEL } from '../utils/constants'
-import { CATEGORIES_SUBCATEGORIES, ALL_AVAILABLE_TAGS } from '../utils/utils'
+import { CATEGORIES_SUBCATEGORIES } from '../utils/utils'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
-import { telegramService } from './telegram'
 import { websiteServiceUtils } from './websites/utils'
 
 const logger = getLogger('services/ai')
@@ -25,7 +24,7 @@ const BULK_SIZE = 20
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
 // Array of event ids where tags are needed to be generated
-let generateTagsQueue: IGenerateTagsQueueRecord[] = []
+let generateTagsQueue: Map<string, IGenerateTagsQueueRecord> = new Map()
 let queueTimeout: NodeJS.Timeout | null = null
 let isProcessing = false
 
@@ -80,15 +79,15 @@ async function processQueue(force = false) {
 
     isProcessing = true
     try {
-        logger.info(`Processing generate tags queue. ${generateTagsQueue.length} items on queue`)
+        logger.info(`Processing generate tags queue. ${generateTagsQueue.size} items on queue`)
 
-        if (generateTagsQueue.length === 0) {
+        if (generateTagsQueue.size === 0) {
             return
         }
 
         if (
             !force &&
-            generateTagsQueue.length < BULK_SIZE &&
+            generateTagsQueue.size < BULK_SIZE &&
             lastRequestTime &&
             Date.now() - lastRequestTime < FORCE_QUEUE_PROCESSING_TIMEOUT
         ) {
@@ -98,7 +97,10 @@ async function processQueue(force = false) {
             return
         }
 
-        const queueRecords = generateTagsQueue.splice(0, BULK_SIZE)
+        const queueRecords = Array.from(generateTagsQueue.values()).slice(0, BULK_SIZE)
+        for (const record of queueRecords) {
+            generateTagsQueue.delete(record.eventId)
+        }
         const eventIds = queueRecords.map((record) => record.eventId)
         const eventRecords = await eventsService.getEventsByIds(eventIds)
 
@@ -163,7 +165,14 @@ async function processQueue(force = false) {
         } catch (error) {
             logger.error(error)
             if ((error as any).toString().includes('429 You exceeded your current quota')) {
-                generateTagsQueue.unshift(...eventsForAi)
+                const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+                for (const record of eventsForAi) {
+                    newQueue.set(record.eventId, record)
+                }
+                for (const [eventId, record] of generateTagsQueue) {
+                    newQueue.set(eventId, record)
+                }
+                generateTagsQueue = newQueue
                 aiService.stopQueue()
             }
             return
@@ -283,15 +292,16 @@ function addEventsToGenerateTagsQueue(
             return queueRecord
         })
 
-    const addedEvents = Utils.addEventsToQueue(
-        generateTagsQueue,
-        newQueueRecords,
-        'eventId',
-        logger
-    )
+    let addedCount = 0
+    for (const record of newQueueRecords) {
+        if (!generateTagsQueue.has(record.eventId)) {
+            generateTagsQueue.set(record.eventId, record)
+            addedCount++
+        }
+    }
 
-    if (addedEvents.length > 0) {
-        logger.info(`Added ${addedEvents.length} new events to the generate tags queue.`)
+    if (addedCount > 0) {
+        logger.info(`Added ${addedCount} new events to the generate tags queue.`)
     }
 }
 
@@ -410,7 +420,14 @@ Follow these rules strictly:
             const recordsToRequeue = generateTagsQueueRecords.filter((event) =>
                 requestedButNotReturned.includes(event.eventId)
             )
-            generateTagsQueue.unshift(...recordsToRequeue)
+            const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+            for (const record of recordsToRequeue) {
+                newQueue.set(record.eventId, record)
+            }
+            for (const [eventId, record] of generateTagsQueue) {
+                newQueue.set(eventId, record)
+            }
+            generateTagsQueue = newQueue
             logger.warn(
                 `Re-queued ${recordsToRequeue.length} events that were not returned by AI: [${requestedButNotReturned.join(', ')}]`
             )
@@ -427,7 +444,7 @@ Follow these rules strictly:
 }
 
 function getGenerateTagsQueueItemsCount() {
-    return generateTagsQueue.length
+    return generateTagsQueue.size
 }
 
 export const aiService = {

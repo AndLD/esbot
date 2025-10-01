@@ -931,23 +931,6 @@ export const Utils = {
             country: normalizedCountry
         }
     },
-    addEventsToQueue<T extends { _id: any } | { eventId: string }>(
-        queue: T[],
-        eventsToAdd: T[],
-        idKey: keyof T,
-        logger: Logger
-    ): T[] {
-        const queueIds = new Set(queue.map((item) => item[idKey].toString()))
-        const newEvents = eventsToAdd.filter((event) => !queueIds.has(event[idKey].toString()))
-
-        if (newEvents.length < eventsToAdd.length) {
-            const skippedCount = eventsToAdd.length - newEvents.length
-            logger.info(`Skipped ${skippedCount} events already present in the queue.`)
-        }
-
-        queue.push(...newEvents)
-        return newEvents
-    },
     groupBy<T>(array: T[], getKey: (item: T) => string): Record<string, T[]> {
         return array.reduce(
             (acc, item) => {
