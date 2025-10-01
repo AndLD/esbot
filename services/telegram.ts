@@ -830,10 +830,31 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                             Utils.convertMappedEventToTelegramMessage(messagesQueueRecord).text
                     }
 
-                    if (
-                        validationReason ||
-                        error?.toString().includes('message caption is too long')
-                    ) {
+                    if (error?.toString().includes('message caption is too long')) {
+                        const textMessageRecord: IMessageQueueRecord = {
+                            ...remainingMessagesQueueRecords[0],
+                            message: {
+                                ...remainingMessagesQueueRecords[0].message,
+                                imageUrl: null,
+                            },
+                        };
+                        remainingMessagesQueueRecords[0].message.text = '';
+                        remainingMessagesQueueRecords.splice(1, 0, textMessageRecord);
+
+                        const retryAfter =
+                            (secondsPerChunk / chunk.length) *
+                            (chunk.indexOf(messagesQueueRecord) + 1)
+
+                        showWarnLog(
+                            400,
+                            remainingMessagesQueueRecords.length,
+                            retryAfter,
+                            error as TelegramError
+                        )
+
+                        await retry(retryAfter, remainingMessagesQueueRecords)
+                    }
+                    else if (validationReason) {
                         remainingMessagesQueueRecords[0].message.imageUrl = null
                         const retryAfter =
                             (secondsPerChunk / chunk.length) *
