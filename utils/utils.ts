@@ -960,7 +960,8 @@ export const Utils = {
                 (SEND_PARSED_EVENTS_TO_TELEGRAM &&
                     eventRecord.status === EVENT_STATUS.VALIDATION)) &&
             (!('postedAt' in eventRecord) || !eventRecord.postedAt) &&
-            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY
+            eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
+            eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY
     },
     async downloadAsBuffer(
         url: string,
