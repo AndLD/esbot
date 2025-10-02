@@ -970,6 +970,7 @@ function addEventsToQueue(
             mappedEvent: eventRecordBody.event,
             status: eventRecordBody.status,
             duplicationStatus: eventRecordBody.duplicationStatus,
+            imageValidationStatus: eventRecordBody.imageValidationStatus,
             validationReasons: eventRecordBody.validationReasons
         }))
 

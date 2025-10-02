@@ -707,7 +707,7 @@ export const Utils = {
         }
 
         const queueRecord = {
-            imageUrl: event.imageUrl,
+            imageUrl: eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY ? event.imageUrl : null,
             text: Utils.fillMessageTemplate(
                 event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN],
                 eventRecord._id.toHexString()
@@ -961,7 +961,7 @@ export const Utils = {
                     eventRecord.status === EVENT_STATUS.VALIDATION)) &&
             (!('postedAt' in eventRecord) || !eventRecord.postedAt) &&
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
-            eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY
+            eventRecord.imageValidationStatus !== EVENT_IMAGE_VALIDATION_STATUS.PENDING
     },
     async downloadAsBuffer(
         url: string,

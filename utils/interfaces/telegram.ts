@@ -1,5 +1,5 @@
 import { Telegraf } from 'telegraf'
-import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent, VALIDATION_REASON } from './events'
+import { EVENT_DUPLICATION_STATUS, EVENT_IMAGE_VALIDATION_STATUS, EVENT_STATUS, IMappedEvent, VALIDATION_REASON } from './events'
 import { ObjectId } from 'mongodb'
 
 export interface ITelegramMessage {
@@ -20,5 +20,6 @@ export interface IMessageQueueRecord {
     mappedEvent: IMappedEvent
     status: EVENT_STATUS
     duplicationStatus: EVENT_DUPLICATION_STATUS
+    imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
     validationReasons?: VALIDATION_REASON[]
 }

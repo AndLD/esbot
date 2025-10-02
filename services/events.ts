@@ -305,7 +305,7 @@ async function getNotPostedEvents() {
                 error: { $exists: false },
                 status: { $in: [EVENT_STATUS.READY, EVENT_STATUS.VALIDATION] },
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
-                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
+                imageValidationStatus: { $ne: EVENT_IMAGE_VALIDATION_STATUS.PENDING },
                 imageOcrStatus: { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }
             },
             {
