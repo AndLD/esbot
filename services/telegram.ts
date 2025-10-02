@@ -447,19 +447,45 @@ async function _setupBot(botId: string) {
             await ctx.reply(message)
         } else if (message === 'ping') {
             await ctx.reply("I'm alive")
-        } else if (message === 'start_all') {
-            cronService.init()
-            aiService.startQueue()
-            imageOcrService.init()
-            imageValidationService.init()
-            csDuplicationCheckService.init()
+        } else if (message.startsWith('start_all_services')) {
+            const splitted = message.split(' ')
+            const exceptions = splitted.length > 2 && splitted[1] === 'except' ? splitted.slice(2) : []
+
+            if (!exceptions.includes('parsing_cron')) {
+                cronService.init()
+            }
+            if (!exceptions.includes('AI')) {
+                aiService.startQueue()
+            }
+            if (!exceptions.includes('OCR')) {
+                imageOcrService.init()
+            }
+            if (!exceptions.includes('image_validation')) {
+                imageValidationService.init()
+            }
+            if (!exceptions.includes('CSDC')) {
+                csDuplicationCheckService.init()
+            }
             await ctx.reply('All services started.')
-        } else if (message === 'stop_all') {
-            cronService.stopCron()
-            aiService.stopQueue()
-            imageOcrService.stop()
-            imageValidationService.stop()
-            csDuplicationCheckService.stop()
+        } else if (message.startsWith('stop_all_services')) {
+            const splitted = message.split(' ')
+            const exceptions = splitted.length > 2 && splitted[1] === 'except' ? splitted.slice(2) : []
+
+            if (!exceptions.includes('parsing_cron')) {
+                cronService.stopCron()
+            }
+            if (!exceptions.includes('AI')) {
+                aiService.stopQueue()
+            }
+            if (!exceptions.includes('OCR')) {
+                imageOcrService.stop()
+            }
+            if (!exceptions.includes('image_validation')) {
+                imageValidationService.stop()
+            }
+            if (!exceptions.includes('CSDC')) {
+                csDuplicationCheckService.stop()
+            }
             await ctx.reply('All services stopped.')
         } else if (message.startsWith('start_service ')) {
             const splitted = message.split(' ')
@@ -689,18 +715,6 @@ async function _setupBot(botId: string) {
         } else if (message === 'stop_ocr') {
             imageOcrService.stop()
             await ctx.reply('Image OCR service stopped')
-        } else if (message === 'start_all') {
-            cronService.init()
-            aiService.startQueue()
-            imageOcrService.init()
-            csDuplicationCheckService.init()
-            await ctx.reply('All services started.')
-        } else if (message === 'stop_all') {
-            cronService.stopCron()
-            aiService.stopQueue()
-            imageOcrService.stop()
-            csDuplicationCheckService.stop()
-            await ctx.reply('All services stopped.')
         }
     })
 
@@ -1028,14 +1042,12 @@ async function _processQueue() {
             if (messagesToSend.length > 0) {
                 botRecord.queuedMessages += messagesToSend.length
                 botRecord.locked = true
-                telegramService
-                    .postMessagesBulk(botId, messagesToSend)
-                    .finally(async () => {
-                        // Wait for a random time between 0 and 1 seconds before unlocking
-                        const jitter = Math.random() * 1000
-                        await Utils.sleep(jitter)
-                        botRecord.locked = false
-                    })
+                telegramService.postMessagesBulk(botId, messagesToSend).finally(async () => {
+                    // Wait for a random time between 0 and 1 seconds before unlocking
+                    const jitter = Math.random() * 1000
+                    await Utils.sleep(jitter)
+                    botRecord.locked = false
+                })
             }
         }
     }
