@@ -67,7 +67,7 @@ async function init() {
     Object.keys(botRecords).map(_setupBot)
 
     if (SEND_PARSED_EVENTS_TO_TELEGRAM) {
-        queueTimeout = setInterval(_processQueue, 1000)
+        queueTimeout = setInterval(telegramService.__private__._processQueue, 1000)
     }
 }
 
@@ -732,9 +732,11 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
 
     for (const chunk of messageChunks) {
         const startTime = Date.now()
+        let shouldBreakOuterLoop = false
 
         for (const messagesQueueRecord of chunk) {
             const message = messagesQueueRecord.message
+            let retried = false
 
             try {
                 await telegramService.postMediaGroup(
@@ -769,6 +771,8 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     retryAfter: number,
                     remainingMessagesQueueRecords: IMessageQueueRecord[]
                 ) => {
+                    retried = true
+                    shouldBreakOuterLoop = true
                     botRecords[botId].retryAfter = retryAfter
                     await Utils.sleep(retryAfter * 1000)
                     botRecords[botId].retryAfter = 0
@@ -802,6 +806,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     showWarnLog(429, remainingMessagesQueueRecords.length, retryAfter)
 
                     await retry(retryAfter, remainingMessagesQueueRecords)
+                    break
                 } else if ((error as TelegramError)?.response?.error_code === 400) {
                     const errorDesc = (error as TelegramError).description || ''
                     let validationReason: VALIDATION_REASON | undefined
@@ -831,15 +836,18 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     }
 
                     if (error?.toString().includes('message caption is too long')) {
+                        // Increment the queue counter because we are splitting one message into two
+                        telegramService.__private__._incrementBotQueuedMessages(botId)
+
                         const textMessageRecord: IMessageQueueRecord = {
                             ...remainingMessagesQueueRecords[0],
                             message: {
                                 ...remainingMessagesQueueRecords[0].message,
-                                imageUrl: null,
-                            },
-                        };
-                        remainingMessagesQueueRecords[0].message.text = '';
-                        remainingMessagesQueueRecords.splice(1, 0, textMessageRecord);
+                                imageUrl: null
+                            }
+                        }
+                        remainingMessagesQueueRecords[0].message.text = ''
+                        remainingMessagesQueueRecords.splice(1, 0, textMessageRecord)
 
                         const retryAfter =
                             (secondsPerChunk / chunk.length) *
@@ -853,8 +861,8 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                         )
 
                         await retry(retryAfter, remainingMessagesQueueRecords)
-                    }
-                    else if (validationReason) {
+                        break
+                    } else if (validationReason) {
                         remainingMessagesQueueRecords[0].message.imageUrl = null
                         const retryAfter =
                             (secondsPerChunk / chunk.length) *
@@ -868,6 +876,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                         )
 
                         await retry(retryAfter, remainingMessagesQueueRecords)
+                        break
                     } else {
                         logger.error(
                             `Telegram error for event ${messagesQueueRecord._id}: ${error}`
@@ -885,6 +894,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     )
 
                     await retry(retryAfter, remainingMessagesQueueRecords)
+                    break
                 } else if (error) {
                     logger.error(error)
 
@@ -897,8 +907,14 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     )
                 }
             } finally {
-                _decrementBotQueuedMessages(botId)
+                if (!retried) {
+                    telegramService.__private__._decrementBotQueuedMessages(botId)
+                }
             }
+        }
+
+        if (shouldBreakOuterLoop) {
+            break
         }
 
         const i = messageChunks.indexOf(chunk)
@@ -1012,7 +1028,14 @@ async function _processQueue() {
             if (messagesToSend.length > 0) {
                 botRecord.queuedMessages += messagesToSend.length
                 botRecord.locked = true
-                postMessagesBulk(botId, messagesToSend).finally(() => (botRecord.locked = false))
+                telegramService
+                    .postMessagesBulk(botId, messagesToSend)
+                    .finally(async () => {
+                        // Wait for a random time between 0 and 1 seconds before unlocking
+                        const jitter = Math.random() * 1000
+                        await Utils.sleep(jitter)
+                        botRecord.locked = false
+                    })
             }
         }
     }
@@ -1022,6 +1045,10 @@ function _decrementBotQueuedMessages(botId: string) {
     if (botRecords[botId].queuedMessages > 0) {
         botRecords[botId].queuedMessages--
     }
+}
+
+function _incrementBotQueuedMessages(botId: string) {
+    botRecords[botId].queuedMessages++
 }
 
 function stopQueue() {
@@ -1051,5 +1078,12 @@ export const telegramService = {
     postMessagesBulk,
     addMessagesToQueue,
     addEventsToQueue,
-    stopQueue
+    stopQueue,
+    __private__: {
+        _processQueue,
+        botRecords,
+        messagesQueue,
+        _decrementBotQueuedMessages,
+        _incrementBotQueuedMessages
+    }
 }
