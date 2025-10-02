@@ -106,12 +106,16 @@ async function processEventValidation(event: IMappedEventRecord): Promise<IMappe
     const set: {
         imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
         imageOcrStatus?: EVENT_IMAGE_OCR_STATUS
+        status?: EVENT_STATUS
     } = {
         imageValidationStatus
     }
 
     if (imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.INVALID) {
         set.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.SKIPPED
+        if (event.status === EVENT_STATUS.READY) {
+            set.status = EVENT_STATUS.VALIDATION
+        }
     } else if (
         event.status === EVENT_STATUS.PROCESSING &&
         imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY

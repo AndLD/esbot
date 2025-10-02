@@ -247,6 +247,32 @@ describe('Event Status Lifecycle Integration Test', () => {
         expect(isCandidate).toBe(true)
     })
 
+    it('should set status to VALIDATION if an event with READY status has an invalid image', async () => {
+        // 1. Initial State
+        const eventData = createMockEvent({ tags: ['#sport', '#basketball'] });
+        let eventRecord = await createInitialEventRecord(eventData);
+        await eventsService.bulkUpdateDuplicationStatus([
+            {
+                eventId: eventRecord._id.toHexString(),
+                duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+            }
+        ]);
+        eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
+        expect(eventRecord.status).toBe(EVENT_STATUS.READY);
+
+        // 2. Mock image download to fail
+        (Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(null);
+
+        // 3. Run Image Validation
+        await imageValidationService.validateImages();
+
+        // 4. Assert
+        eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0];
+        expect(eventRecord.status).toBe(EVENT_STATUS.VALIDATION);
+        expect(eventRecord.imageValidationStatus).toBe(EVENT_IMAGE_VALIDATION_STATUS.INVALID);
+        expect(eventRecord.validationReasons).toContain(VALIDATION_REASON.IMAGE_FAILED_TO_DOWNLOAD);
+    })
+
     it('should stop processing a duplicate event', async () => {
         // 1. Setup
         const originalEventData = createMockEvent({ title: 'Duplicate Event' })
