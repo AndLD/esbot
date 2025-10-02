@@ -67,8 +67,12 @@ async function processBuildStatusEvents(
         const bulkOps = eventRecords.map((eventRecord, i) => {
             const eventId = eventRecord._id.toString()
             const messageBuild = messageByEventIds[eventId]
-            const status = Array.isArray(resultStatus) ? resultStatus[i] : resultStatus
+            let status = Array.isArray(resultStatus) ? resultStatus[i] : resultStatus
             const reason = Array.isArray(validationReason) ? validationReason[i] : validationReason
+
+            if (status === EVENT_STATUS.READY && (reason || eventRecord.validationReasons?.length)) {
+                status = EVENT_STATUS.VALIDATION
+            }
 
             return {
                 updateOne: {
