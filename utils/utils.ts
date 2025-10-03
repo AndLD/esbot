@@ -676,14 +676,14 @@ export const Utils = {
         const technicalInfo = []
         technicalInfo.push(`Initial tags: ${getTagsStr(event.initialTags)}`)
         technicalInfo.push(`Processed tags: ${getTagsStr(event.processedTags)}`)
+        if (event.imageOcrTags) {
+            technicalInfo.push(`OCR tags: ${getTagsStr(event.imageOcrTags)}`)
+        }
         if (event.isTagsFromAi) {
             const aiResult = event.aiTags?.length ? '✅' : '❌'
             technicalInfo.push(
                 `AI tags: ${aiResult}${event.aiTags?.length ? event.aiTags.join(', ') : ''}`
             )
-        }
-        if (event.imageOcrTags) {
-            technicalInfo.push(`OCR tags: ${getTagsStr(event.imageOcrTags)}`)
         }
         if (validationReasons) {
             technicalInfo.push(
@@ -707,7 +707,10 @@ export const Utils = {
         }
 
         const queueRecord = {
-            imageUrl: eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY ? event.imageUrl : null,
+            imageUrl:
+                eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY
+                    ? event.imageUrl
+                    : null,
             text: Utils.fillMessageTemplate(
                 event.messageBuild[MESSAGE_FORMAT.TELEGRAM_MARKDOWN],
                 eventRecord._id.toHexString()
