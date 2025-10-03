@@ -19,10 +19,20 @@ async function closePage(page: Page): Promise<void> {
     if (pageUrl && allowedTargets.has(pageUrl)) {
         allowedTargets.delete(pageUrl)
     }
-    pageToUrlMap.delete(page)
-    page.removeAllListeners('framenavigated') // Remove listener to prevent memory leaks
+    if (pageToUrlMap.has(page)) {
+        pageToUrlMap.delete(page)
+    }
+
     try {
-        await page.close()
+        page.removeAllListeners('framenavigated') // Remove listener to prevent memory leaks
+    } catch (error) {
+        logger.warn(`Failed to remove listeners from page: ${pageUrl}. Error: ${error}`)
+    }
+
+    try {
+        if (_isPageClosed(page)) {
+            await page.close()
+        }
     } catch (error) {
         logger.warn(`Failed to close page: ${pageUrl}. Error: ${error}`)
     }

@@ -254,7 +254,12 @@ async function parseAdditionalInfoFromPage(
 
             try {
                 try {
-                    page = await puppeteerService.getPage(event.eventUrl! + '?quantity=2', {
+                    const url = new URL(event.eventUrl!)
+                    if (!url.searchParams.has('quantity')) {
+                        url.searchParams.set('quantity', '2')
+                    }
+
+                    page = await puppeteerService.getPage(url.toString(), {
                         waitUntil: 'domcontentloaded',
                         delay: 15_000
                     })
@@ -272,12 +277,30 @@ async function parseAdditionalInfoFromPage(
                 const lineupItem = await parseLineupItemFromPage(page, context)
 
                 if (lineupItem?.url && !event.tags?.length) {
-                    await puppeteerService.pageGoTo(page, lineupItem.url, {
-                        waitUntil: 'domcontentloaded',
-                        delay: 15_000
-                    })
+                    await puppeteerService.closePage(page)
+                    page = null
 
-                    lineupItem.categories = await parsePerformerCategoriesFromPage(page, context)
+                    let performerPage: Page | null = null
+                    try {
+                        performerPage = await puppeteerService.getPage(lineupItem.url, {
+                            waitUntil: 'domcontentloaded',
+                            delay: 15_000
+                        })
+                        lineupItem.categories = await parsePerformerCategoriesFromPage(
+                            performerPage,
+                            context
+                        )
+                    } finally {
+                        if (performerPage) {
+                            try {
+                                await puppeteerService.closePage(performerPage)
+                            } catch (error) {
+                                context.logger.error(
+                                    `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close performer page during cleanup. Event URL: ${event.eventUrl}. Error: ${error}`
+                                )
+                            }
+                        }
+                    }
                 }
 
                 return { cost, address, lineupItem }
