@@ -14,7 +14,8 @@ const allowedTargets = new Set<string>()
 const pageToUrlMap = new Map<Page, string>()
 
 async function closePage(page: Page): Promise<void> {
-    const pageUrl = pageToUrlMap.get(page) || page.url() // Get URL from map or fallback to current URL
+    const pageUrl =
+        pageToUrlMap.get(page) || puppeteerService.getPageUrl(page, 'puppeteerService.closePage') // Get URL from map or fallback to current URL
     if (pageUrl && allowedTargets.has(pageUrl)) {
         allowedTargets.delete(pageUrl)
     }
@@ -46,9 +47,14 @@ async function init() {
             const page = await target.page()
             if (!page) return
 
+            const pageUrl = puppeteerService.getPageUrl(
+                page,
+                "puppeteerService.init: browser.on('targetcreated')"
+            )
+
             // Check if this target is explicitly allowed by our code
-            if (!(page.url() == DEFAULT_PAGE || allowedTargets.has(page.url()))) {
-                logger.warn(`Closing unexpected page: ${page.url()}`)
+            if (!(pageUrl == DEFAULT_PAGE || (pageUrl && allowedTargets.has(pageUrl)))) {
+                logger.warn(`Closing unexpected page: ${pageUrl}`)
                 try {
                     await page.close()
                 } catch (error) {
@@ -59,6 +65,67 @@ async function init() {
     })
 
     logger.info('Puppeteer browser started.')
+}
+
+function getPageUrl(page: Page, source?: string): string | null {
+    try {
+        if (_isPageClosed(page)) return null
+        return page.url()
+    } catch (err) {
+        logger.error(`Failed to get page URL ${source ? `in "${source}"` : ''}:`, err)
+        return null
+    }
+}
+
+function _isPageClosed(page: Page): boolean {
+    try {
+        return page.isClosed()
+    } catch (err) {
+        logger.error('Failed to identify if page closed:', err)
+        return false
+    }
+}
+
+async function _getBrowserPages(browser: Browser): Promise<Page[]> {
+    try {
+        return (await browser?.pages()) || []
+    } catch (err) {
+        logger.error('Failed to get browser pages:', err)
+        return []
+    }
+}
+
+async function getStat() {
+    const allowedTargets = _getAllowedTargets()
+    const browser = puppeteerService.getBrowser()
+
+    let pagesCount = 0
+    let pagesInfo: string[] = []
+
+    const pages = await _getBrowserPages(browser)
+    pagesCount = pages.length
+
+    pagesInfo = pages.map((page) => {
+        if (_isPageClosed(page)) return `{ isClosed: true }`
+        return `{ url: "${puppeteerService.getPageUrl(page, 'puppeteerService.getStat')}" }`
+    })
+
+    const allowedTargetsList = [DEFAULT_PAGE, ...Array.from(allowedTargets)]
+
+    return {
+        puppeteerPages: `${pagesCount}${
+            pagesCount > 1
+                ? `,\npuppeteer_pages_list (${pagesInfo.length}): [\n${pagesInfo.join(',\n')}\n]`
+                : ''
+        }`,
+        allowedTargetsList: `${allowedTargets.size + 1}${
+            allowedTargets.size + 1 > 1
+                ? `,\nallowed_targets_list (${allowedTargetsList.length}): [\n${allowedTargetsList
+                      .map((url) => `{ url: "${url}" }`)
+                      .join(',\n')}\n]`
+                : ''
+        }`
+    }
 }
 
 async function getPage(
@@ -75,7 +142,13 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
     let page: Page | undefined
     try {
         page = await browser.newPage()
-        const initialUrl = page.url()
+        const initialUrl = puppeteerService.getPageUrl(page, 'puppeteerService._newPage')
+
+        if (!initialUrl) {
+            logger.error(`_newPage: Failed to get initial URL of the new page. `)
+            return page
+        }
+
         allowedTargets.add(initialUrl)
         pageToUrlMap.set(page, initialUrl)
 
@@ -123,7 +196,9 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
     } catch (error: any) {
         if (page) {
             // If page creation failed, ensure it's removed from allowedTargets if it was added
-            const pageUrl = pageToUrlMap.get(page) || page.url() // Fallback to page.url() if not in map
+            const pageUrl =
+                pageToUrlMap.get(page) ||
+                puppeteerService.getPageUrl(page, 'puppeteerService._newPage')
             if (pageUrl) {
                 allowedTargets.delete(pageUrl)
             }
@@ -268,7 +343,7 @@ async function _sendRequestFromPage<T>(
 
         if (response.error) {
             throw new Error(
-                `Failed sending http request via Puppeteer browser. Page URL: "${page.url()}", request: ${method} ${url}, ${
+                `Failed sending http request via Puppeteer browser. Page URL: "${puppeteerService.getPageUrl(page, 'puppeteerService._sendRequestFromPage')}", request: ${method} ${url}, ${
                     data.params ? `params: ${JSON.stringify(data.params)},` : ''
                 } error: ${response.error}`
             )
@@ -316,7 +391,7 @@ function getBrowser() {
     return browser
 }
 
-function getAllowedTargets() {
+function _getAllowedTargets() {
     return allowedTargets
 }
 
@@ -328,5 +403,6 @@ export const puppeteerService = {
     sendRequestFromPage,
     getPageHtml,
     closePage,
-    getAllowedTargets
+    getStat,
+    getPageUrl
 }

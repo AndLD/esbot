@@ -34,13 +34,15 @@ async function parseCostFromPage(
 ): Promise<IMappedCost | string | null> {
     const currencySymbol = getSymbolFromCurrency(context.defaultCurrency)!
 
+    const pageUrl = puppeteerService.getPageUrl(page, 'STUBHUB: parseCostFromPage')
+
     // Locate the container by ID
     const priceFilterContainer = await page.$(
         '#event-detail-filter-container-mobile > div:nth-child(3) > div > div > div'
     )
     if (!priceFilterContainer) {
         context.logger.debug(
-            `Parsing ${context.websiteLabel}. Price filter container not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Price filter container not found. Event URL: ${pageUrl}`
         )
         return null
     }
@@ -84,7 +86,7 @@ async function parseCostFromPage(
         context.logger.warn(
             `Parsing ${
                 context.websiteLabel
-            }. cost.min or cost.max is NaN. Trying to get price in another way... Event URL: ${page.url()}`
+            }. cost.min or cost.max is NaN. Trying to get price in another way... Event URL: ${pageUrl}`
         )
 
         const firstTicketPriceElement = await page.$(
@@ -93,7 +95,7 @@ async function parseCostFromPage(
 
         if (!firstTicketPriceElement) {
             context.logger.debug(
-                `Parsing ${context.websiteLabel}. Price container not found. Event URL: ${page.url()}`
+                `Parsing ${context.websiteLabel}. Price container not found. Event URL: ${pageUrl}`
             )
             return null
         }
@@ -101,7 +103,7 @@ async function parseCostFromPage(
         const priceValue = await firstTicketPriceElement.evaluate((el) => el.textContent)
         if (!priceValue) {
             context.logger.debug(
-                `Parsing ${context.websiteLabel}. Price value not found. Event URL: ${page.url()}`
+                `Parsing ${context.websiteLabel}. Price value not found. Event URL: ${pageUrl}`
             )
             return null
         }
@@ -115,11 +117,11 @@ async function parseCostFromPage(
             cost.fixed = price
 
             context.logger.debug(
-                `Parsing ${context.websiteLabel}. Parsed cost: ${currencySymbol}${price}. Event URL: ${page.url()}`
+                `Parsing ${context.websiteLabel}. Parsed cost: ${currencySymbol}${price}. Event URL: ${pageUrl}`
             )
         } else {
             context.logger.debug(
-                `Parsing ${context.websiteLabel}. No cost parsed. Event URL: ${page.url()}`
+                `Parsing ${context.websiteLabel}. No cost parsed. Event URL: ${pageUrl}`
             )
             return null
         }
@@ -127,7 +129,7 @@ async function parseCostFromPage(
         context.logger.debug(
             `Parsing ${
                 context.websiteLabel
-            }. Parsed cost: ${currencySymbol}${minPrice}-${currencySymbol}${maxPrice}. Event URL: ${page.url()}`
+            }. Parsed cost: ${currencySymbol}${minPrice}-${currencySymbol}${maxPrice}. Event URL: ${pageUrl}`
         )
     }
 
@@ -135,9 +137,12 @@ async function parseCostFromPage(
 }
 async function parseAddressFromPage(page: Page, context: QueryContext): Promise<string | null> {
     const element = await page.$('#event-detail-header button')
+
+    const pageUrl = puppeteerService.getPageUrl(page, 'STUBHUB: parseAddressFromPage')
+
     if (!element) {
         context.logger.debug(
-            `Parsing ${context.websiteLabel}. Venue link not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Venue link not found. Event URL: ${pageUrl}`
         )
         return null
     }
@@ -148,7 +153,7 @@ async function parseAddressFromPage(page: Page, context: QueryContext): Promise<
     const addressElement = await page.$('#event-detail-header p')
     if (!addressElement) {
         context.logger.debug(
-            `Parsing ${context.websiteLabel}. Address not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Address not found. Event URL: ${pageUrl}`
         )
         return null
     }
@@ -157,7 +162,7 @@ async function parseAddressFromPage(page: Page, context: QueryContext): Promise<
 
     if (!address) {
         context.logger.debug(
-            `Parsing ${context.websiteLabel}. Address text not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Address text not found. Event URL: ${pageUrl}`
         )
         return null
     }
@@ -165,7 +170,7 @@ async function parseAddressFromPage(page: Page, context: QueryContext): Promise<
     address = Utils.normalizeAddress(address)
 
     context.logger.debug(
-        `Parsing ${context.websiteLabel}. Parsed address: "${address}". Event URL: ${page.url()}`
+        `Parsing ${context.websiteLabel}. Parsed address: "${address}". Event URL: ${pageUrl}`
     )
 
     return address
@@ -176,9 +181,11 @@ async function parseLineupItemFromPage(
 ): Promise<IMappedLineupItem | null> {
     const performerElement = await page.$('#event-detail-header a')
 
+    const pageUrl = puppeteerService.getPageUrl(page, 'STUBHUB: parseLineupItemFromPage')
+
     if (!performerElement) {
         context.logger.debug(
-            `Parsing ${context.websiteLabel}. Performer link not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Performer link not found. Event URL: ${pageUrl}`
         )
         return null
     }
@@ -188,7 +195,7 @@ async function parseLineupItemFromPage(
 
     if (!performerName || !performerUrl) {
         context.logger.debug(
-            `Parsing ${context.websiteLabel}. Performer name or URL not found. Event URL: ${page.url()}`
+            `Parsing ${context.websiteLabel}. Performer name or URL not found. Event URL: ${pageUrl}`
         )
         return null
     }
@@ -200,7 +207,7 @@ async function parseLineupItemFromPage(
     context.logger.debug(
         `Parsing ${
             context.websiteLabel
-        }. Parsed performer: "${performerName}" with URL: "${performerUrl}". Event URL: ${page.url()}`
+        }. Parsed performer: "${performerName}" with URL: "${performerUrl}". Event URL: ${pageUrl}`
     )
 
     return {
@@ -228,7 +235,7 @@ async function parsePerformerCategoriesFromPage(
     context.logger.debug(
         `Parsing ${context.websiteLabel}. ${
             categories.length ? `Parsed categories: ${log}` : 'No categories parsed'
-        }. Performer URL: ${page.url()}`
+        }. Performer URL: ${puppeteerService.getPageUrl(page, 'STUBHUB: parsePerformerCategoriesFromPage')}`
     )
 
     return categories
