@@ -123,13 +123,14 @@ async function checkCrossSiteDuplications(options?: {
     )
 
     try {
-        const idsToProcess = await eventsService.getIdsForCSCheck()
+        const eventsToProcess = await eventsService.getIdsForCSCheck()
 
-        if (!idsToProcess.length) {
+        if (!eventsToProcess.length) {
             logger.info('No events to check for cross-site duplication.')
             return
         }
 
+        const idsToProcess = eventsToProcess.map((e) => e._id)
         const duplicateGroups: ICSDuplicateGroup[] =
             await eventsService.getCSDuplicateGroups(idsToProcess)
         const processedIds = new Set<string>()
@@ -211,21 +212,27 @@ async function checkCrossSiteDuplications(options?: {
 
         if (!shouldCancelTask) {
             logger.debug(`Processed IDs count: ${processedIds.size}`)
-            const nonDuplicateIds = idsToProcess
-                .map((id) => id.toString())
-                .filter((id) => !processedIds.has(id))
-            logger.debug(`Non-duplicate IDs count: ${nonDuplicateIds.length}`)
-            if (nonDuplicateIds.length > 0) {
-                logger.info(`Marking ${nonDuplicateIds.length} non-duplicate events as READY.`)
-                const nonDuplicateUpdates = nonDuplicateIds.map((id) => ({
-                    eventId: id,
-                    duplicationStatus: EVENT_DUPLICATION_STATUS.READY
-                }))
-                await eventsService.bulkUpdateDuplicationStatus(nonDuplicateUpdates)
+            const nonDuplicateEvents = eventsToProcess.filter(
+                (event) => !processedIds.has(event._id.toString())
+            )
+            logger.debug(`Non-duplicate events count: ${nonDuplicateEvents.length}`)
+            if (nonDuplicateEvents.length > 0) {
+                const eventsToUpdate = nonDuplicateEvents.filter(
+                    (event) => event.duplicationStatus !== EVENT_DUPLICATION_STATUS.READY
+                )
+                logger.info(`Marking ${eventsToUpdate.length} non-duplicate events as READY.`)
+                if (eventsToUpdate.length > 0) {
+                    const nonDuplicateUpdates = eventsToUpdate.map((event) => ({
+                        eventId: event._id.toString(),
+                        duplicationStatus: EVENT_DUPLICATION_STATUS.READY
+                    }))
+                    await eventsService.bulkUpdateDuplicationStatus(nonDuplicateUpdates)
+                }
 
-                if (!options?.skipQueuing) {
-                    const newOriginals = await eventsService.getEventsByIds(nonDuplicateIds)
-
+                if (!options?.skipQueuing && eventsToUpdate.length > 0) {
+                    const newOriginals = await eventsService.getEventsByIds(
+                        eventsToUpdate.map((e) => e._id.toString())
+                    )
                     websiteServiceUtils.addEventsToAllQueues(newOriginals)
                 }
             }

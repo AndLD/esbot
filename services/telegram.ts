@@ -667,10 +667,8 @@ async function _setupBot(botId: string) {
                 { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }
             )
             if (processingEventRecords.length > 0) {
-                aiService.addEventsToGenerateTagsQueue(processingEventRecords)
-                await ctx.reply(
-                    `Added ${processingEventRecords.length} events to the AI generate tags queue.`
-                )
+                const addedCount = aiService.addEventsToGenerateTagsQueue(processingEventRecords)
+                await ctx.reply(`Added ${addedCount} events to the AI generate tags queue.`)
             } else {
                 await ctx.reply('No events with "PROCESSING" status found.')
             }

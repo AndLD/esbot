@@ -373,6 +373,8 @@ function addEventsToGenerateTagsQueue(
     if (addedCount > 0) {
         logger.info(`Added ${addedCount} new events to the generate tags queue.`)
     }
+
+    return addedCount
 }
 
 async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
