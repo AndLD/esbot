@@ -194,7 +194,10 @@ describe('telegramService', () => {
             ]
 
             // Mock bot records and decrement function
-            const decrementSpy = jest.spyOn(telegramService.__private__, '_decrementBotQueuedMessages')
+            const decrementSpy = jest.spyOn(
+                telegramService.__private__,
+                '_decrementBotQueuedMessages'
+            )
             telegramService.__private__.botRecords[botId] = {
                 bot: bot,
                 queuedMessages: messages.length,
@@ -284,9 +287,15 @@ describe('telegramService', () => {
                 } as any
             ]
 
-            const decrementSpy = jest.spyOn(telegramService.__private__, '_decrementBotQueuedMessages')
+            const decrementSpy = jest.spyOn(
+                telegramService.__private__,
+                '_decrementBotQueuedMessages'
+            )
             // Spy on the increment function to ensure it's called
-            const incrementSpy = jest.spyOn(telegramService.__private__, '_incrementBotQueuedMessages')
+            const incrementSpy = jest.spyOn(
+                telegramService.__private__,
+                '_incrementBotQueuedMessages'
+            )
 
             telegramService.__private__.botRecords[botId] = {
                 bot: bot,
@@ -326,13 +335,19 @@ describe('telegramService', () => {
             // 1. Setup
             const botId = 'test-bot'
             const messageCount = 25 // This will create two chunks (20 and 5)
-            const messages: IMessageQueueRecord[] = Array.from({ length: messageCount }, (_, i) => ({
-                _id: `${i + 1}`,
-                message: { text: `msg${i + 1}`, imageUrl: `url${i + 1}` },
-                mappedEvent: { websiteBaseUrl: 'test.com', sourceEventId: `${i + 1}` }
-            })) as any[]
+            const messages: IMessageQueueRecord[] = Array.from(
+                { length: messageCount },
+                (_, i) => ({
+                    _id: `${i + 1}`,
+                    message: { text: `msg${i + 1}`, imageUrl: `url${i + 1}` },
+                    mappedEvent: { websiteBaseUrl: 'test.com', sourceEventId: `${i + 1}` }
+                })
+            ) as any[]
 
-            const decrementSpy = jest.spyOn(telegramService.__private__, '_decrementBotQueuedMessages')
+            const decrementSpy = jest.spyOn(
+                telegramService.__private__,
+                '_decrementBotQueuedMessages'
+            )
 
             telegramService.__private__.botRecords[botId] = {
                 bot: bot,
@@ -362,14 +377,23 @@ describe('telegramService', () => {
             // 1. Setup
             const botId = 'test-bot'
             const messageCount = 22 // Creates two chunks (20 and 2)
-            const messages: IMessageQueueRecord[] = Array.from({ length: messageCount }, (_, i) => ({
-                _id: `${i + 1}`,
-                message: { text: `msg${i + 1}`, imageUrl: `url${i + 1}` },
-                mappedEvent: { websiteBaseUrl: 'test.com', sourceEventId: `${i + 1}` }
-            })) as any[]
+            const messages: IMessageQueueRecord[] = Array.from(
+                { length: messageCount },
+                (_, i) => ({
+                    _id: `${i + 1}`,
+                    message: { text: `msg${i + 1}`, imageUrl: `url${i + 1}` },
+                    mappedEvent: { websiteBaseUrl: 'test.com', sourceEventId: `${i + 1}` }
+                })
+            ) as any[]
 
-            const decrementSpy = jest.spyOn(telegramService.__private__, '_decrementBotQueuedMessages')
-            const incrementSpy = jest.spyOn(telegramService.__private__, '_incrementBotQueuedMessages')
+            const decrementSpy = jest.spyOn(
+                telegramService.__private__,
+                '_decrementBotQueuedMessages'
+            )
+            const incrementSpy = jest.spyOn(
+                telegramService.__private__,
+                '_incrementBotQueuedMessages'
+            )
 
             telegramService.__private__.botRecords[botId] = {
                 bot: bot,

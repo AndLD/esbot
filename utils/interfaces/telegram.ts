@@ -1,5 +1,11 @@
 import { Telegraf } from 'telegraf'
-import { EVENT_DUPLICATION_STATUS, EVENT_IMAGE_VALIDATION_STATUS, EVENT_STATUS, IMappedEvent, VALIDATION_REASON } from './events'
+import {
+    EVENT_DUPLICATION_STATUS,
+    EVENT_IMAGE_VALIDATION_STATUS,
+    EVENT_STATUS,
+    IMappedEvent,
+    VALIDATION_REASON
+} from './events'
 import { ObjectId } from 'mongodb'
 
 export interface ITelegramMessage {

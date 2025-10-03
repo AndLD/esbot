@@ -70,7 +70,10 @@ async function processBuildStatusEvents(
             let status = Array.isArray(resultStatus) ? resultStatus[i] : resultStatus
             const reason = Array.isArray(validationReason) ? validationReason[i] : validationReason
 
-            if (status === EVENT_STATUS.READY && (reason || eventRecord.validationReasons?.length)) {
+            if (
+                status === EVENT_STATUS.READY &&
+                (reason || eventRecord.validationReasons?.length)
+            ) {
                 status = EVENT_STATUS.VALIDATION
             }
 
