@@ -79,14 +79,31 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
         allowedTargets.add(initialUrl)
         pageToUrlMap.set(page, initialUrl)
 
+        const navigationHistory: string[] = [] // New: history of URLs
+
         page.on('framenavigated', async (frame) => {
             if (frame === page?.mainFrame()) {
-                const oldUrl = pageToUrlMap.get(page)
-                const newUrl = page.url()
+                const oldUrl = pageToUrlMap.get(page!)
+                const newUrl = page!.url()
+
+                // New: Loop detection
+                navigationHistory.push(newUrl)
+                if (navigationHistory.length > 10) {
+                    // Keep the last 10 URLs
+                    navigationHistory.shift()
+                }
+                const recentNavigations = navigationHistory.slice(-4) // Check the last 4 navigations
+                const uniqueUrls = new Set(recentNavigations)
+                if (recentNavigations.length === 4 && uniqueUrls.size <= 2) {
+                    logger.warn(`Redirect loop detected on page: ${newUrl}. Closing page.`)
+                    await closePage(page!)
+                    return
+                }
+
                 if (oldUrl && oldUrl !== newUrl) {
                     allowedTargets.delete(oldUrl)
                     allowedTargets.add(newUrl)
-                    pageToUrlMap.set(page, newUrl)
+                    pageToUrlMap.set(page!, newUrl)
                     logger.debug(`Page navigated: ${oldUrl} -> ${newUrl}`)
                 }
             }

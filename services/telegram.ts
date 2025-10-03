@@ -924,7 +924,10 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                             `Telegram error for event ${messagesQueueRecord._id}: ${error}`
                         )
                     }
-                } else if ((error as any).toString().includes('/sendMediaGroup failed')) {
+                } else if (
+                    (error as any).toString().match(/(\/sendMediaGroup|\/sendMessage) failed/) ||
+                    (error as any).code === 'ETIMEDOUT'
+                ) {
                     const retryAfter =
                         (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
 
