@@ -42,31 +42,14 @@ function init() {
         const usedMemory = process.memoryUsage.rss() / (1024 * 1024)
         const cpuPercent = getCpuUsagePercent()
 
-        const allowedTargets = puppeteerService.getAllowedTargets()
-
-        const pages = (await puppeteerService.getBrowser()?.pages()) || []
-        const pagesCount = pages.length
+        const puppeteerStat = await puppeteerService.getStat()
 
         logger.info(
             `Stat: { cpu: ${cpuPercent}%, avai_memory: ${availableMemory.toFixed(
                 2
             )}, memory_used: ${usedMemory.toFixed(2)}, total_memory: ${totalMem.toFixed(
                 2
-            )}, puppeteer_pages: ${pagesCount}${
-                pagesCount > 1
-                    ? `,\npuppeteer_pages_list: [\n${pages
-                          .map((page) =>
-                              page.isClosed() ? `{ isClosed: true }` : `{ url: "${page.url()}" }`
-                          )
-                          .join(',\n')}\n]`
-                    : ''
-            }, allowed_targets: ${allowedTargets.size + 1}${
-                allowedTargets.size + 1 > 1
-                    ? `,\nallowed_targets_list: [\n${[DEFAULT_PAGE, ...Array.from(allowedTargets)]
-                          .map((url) => `{ url: "${url}" }`)
-                          .join(',\n')}\n]`
-                    : ''
-            } }`
+            )}, puppeteer_pages: ${puppeteerStat.puppeteerPages}, allowed_targets: ${puppeteerStat.allowedTargetsList}`
         )
     }, 30_000)
 }
