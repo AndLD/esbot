@@ -43,8 +43,13 @@ const RATE_LIMITS = {
 const botRecords: Record<string, ITelegramBotRecord> = {}
 
 let queueTimeout: NodeJS.Timeout | null = null
+let cleanupInterval: NodeJS.Timeout | null = null
 // Use a Map for efficient lookups and deduplication. Key is event _id as a string.
 const messagesQueue: Map<string, IMessageQueueRecord> = new Map()
+const recentlyPostedMessages: Map<string, number> = new Map()
+
+const MESSAGE_TTL = 3 * 60 * 60 * 1000 // 3 hours
+const CLEANUP_INTERVAL = 0.5 * 60 * 60 * 1000 // 30 minutes
 
 async function init() {
     if (!process.env.TELEGRAM_BOT_TOKENS) {
@@ -68,6 +73,21 @@ async function init() {
 
     if (SEND_PARSED_EVENTS_TO_TELEGRAM) {
         queueTimeout = setInterval(telegramService.__private__._processQueue, 1000)
+        cleanupInterval = setInterval(_cleanupRecentlyPostedMessages, CLEANUP_INTERVAL)
+    }
+}
+
+function _cleanupRecentlyPostedMessages() {
+    const now = Date.now()
+    let deletedCount = 0
+    for (const [messageId, timestamp] of recentlyPostedMessages.entries()) {
+        if (now - timestamp > MESSAGE_TTL) {
+            recentlyPostedMessages.delete(messageId)
+            deletedCount++
+        }
+    }
+    if (deletedCount > 0) {
+        logger.info(`Cleaned up ${deletedCount} old messages from recentlyPostedMessages.`)
     }
 }
 
@@ -449,7 +469,8 @@ async function _setupBot(botId: string) {
             await ctx.reply("I'm alive")
         } else if (message.startsWith('start_all_services')) {
             const splitted = message.split(' ')
-            const exceptions = splitted.length > 2 && splitted[1] === 'except' ? splitted.slice(2) : []
+            const exceptions =
+                splitted.length > 2 && splitted[1] === 'except' ? splitted.slice(2) : []
 
             if (!exceptions.includes('parsing_cron')) {
                 cronService.init()
@@ -469,7 +490,8 @@ async function _setupBot(botId: string) {
             await ctx.reply('All services started.')
         } else if (message.startsWith('stop_all_services')) {
             const splitted = message.split(' ')
-            const exceptions = splitted.length > 2 && splitted[1] === 'except' ? splitted.slice(2) : []
+            const exceptions =
+                splitted.length > 2 && splitted[1] === 'except' ? splitted.slice(2) : []
 
             if (!exceptions.includes('parsing_cron')) {
                 cronService.stopCron()
@@ -753,6 +775,12 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
             let retried = false
 
             try {
+                if (recentlyPostedMessages.has(messagesQueueRecord._id.toString())) {
+                    logger.info(
+                        `Message ${messagesQueueRecord._id} has been already posted recently. Skipping.`
+                    )
+                    continue
+                }
                 await telegramService.postMediaGroup(
                     bot,
                     message.imageUrl ? [message.imageUrl] : [],
@@ -767,6 +795,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     messagesQueueRecord.mappedEvent.sourceEventId,
                     Date.now()
                 )
+                recentlyPostedMessages.set(messagesQueueRecord._id.toString(), Date.now())
 
                 await Utils.sleep(2500)
             } catch (error) {
@@ -970,7 +999,7 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
     let addedCount = 0
     for (const record of messagesQueueRecords) {
         const recordId = record._id.toString()
-        if (!messagesQueue.has(recordId)) {
+        if (!messagesQueue.has(recordId) && !recentlyPostedMessages.has(recordId)) {
             messagesQueue.set(recordId, record)
             addedCount++
         }
@@ -981,7 +1010,9 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
     }
     if (messagesQueueRecords.length > addedCount) {
         logger.info(
-            `Skipped ${messagesQueueRecords.length - addedCount} messages already in the queue.`
+            `Skipped ${
+                messagesQueueRecords.length - addedCount
+            } messages already in the queue or recently posted.`
         )
     }
 
@@ -1066,6 +1097,9 @@ function _incrementBotQueuedMessages(botId: string) {
 function stopQueue() {
     if (queueTimeout) {
         clearInterval(queueTimeout)
+    }
+    if (cleanupInterval) {
+        clearInterval(cleanupInterval)
     }
 }
 
