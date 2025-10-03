@@ -75,6 +75,12 @@ function getStopParsingRequests() {
 function addStopParsingRequest(websiteBaseUrl: WEBSITES) {
     stopParsingRequests.push(websiteBaseUrl)
 }
+function removeStopParsingRequest(websiteBaseUrl: WEBSITES) {
+    const index = stopParsingRequests.indexOf(websiteBaseUrl)
+    if (index > -1) {
+        stopParsingRequests.splice(index, 1)
+    }
+}
 
 function validateCookies<T extends Record<string, any>>(
     cookieKeys: (keyof T)[],
@@ -751,6 +757,7 @@ async function runParsingSession<ResponseType, EventType>(
             logger.info(
                 `Parsing ${context.websiteLabel}. Got stop parsing session request. Exiting loop...`
             )
+            websiteServiceUtils.removeStopParsingRequest(WEBSITES[context.websiteLabel])
             break
         }
         const delay = context.delayRange
@@ -965,6 +972,12 @@ async function parseAdditionalInfo<T = Record<string, any>>(
 
     let i = 0
     for (const event of filteredMappedEvents) {
+        if (websiteServiceUtils.getStopParsingRequests().includes(WEBSITES[context.websiteLabel])) {
+            context.logger.info(
+                `Parsing ${context.websiteLabel}. Got stop parsing session request during additional info parsing. Exiting loop...`
+            )
+            break
+        }
         if ((i + 1) % 10 === 0) {
             context.logger.info(
                 `Parsing ${context.websiteLabel}. Parsed ${
@@ -1180,6 +1193,7 @@ function addEventsToAllQueues(eventRecords: (IMappedEventRecord | IMappedEventRe
 export const websiteServiceUtils = {
     getStopParsingRequests,
     addStopParsingRequest,
+    removeStopParsingRequest,
 
     validateCookies,
     validateHeaders,
