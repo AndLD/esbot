@@ -148,6 +148,26 @@ export const Utils = {
     sleep(ms: number) {
         return new Promise((res) => setTimeout(res, ms))
     },
+    async interruptibleSleep(
+        duration: number,
+        interruptCallback: () => boolean,
+        logMessage: string,
+        logger: Logger,
+        checkInterval = 60_000
+    ) {
+        const startTime = Date.now()
+
+        while (Date.now() - startTime < duration) {
+            if (interruptCallback()) {
+                logger.info(logMessage)
+                return
+            }
+            const remainingTime = duration - (Date.now() - startTime)
+            await new Promise((resolve) =>
+                setTimeout(resolve, Math.min(checkInterval, remainingTime))
+            )
+        }
+    },
     getEnumKeyByValue(enumObj: any, value: string): string | undefined {
         return Object.keys(enumObj).find((key) => enumObj[key] === value)
     },

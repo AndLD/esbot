@@ -34,6 +34,7 @@ import { AxiosError, AxiosResponse } from 'axios'
 import { aiService } from '../ai'
 import { ObjectId } from 'mongodb'
 import { parsingSessionsService } from '../parsingSessions'
+import { Logger } from 'log4js'
 
 type WithId<T = unknown> = T & { id: string }
 const wrapGetEventId =
@@ -81,6 +82,12 @@ function removeStopParsingRequest(websiteBaseUrl: WEBSITES) {
         stopParsingRequests.splice(index, 1)
     }
 }
+
+function isStopRequested(context: { websiteLabel: keyof typeof WEBSITES }): boolean {
+    return stopParsingRequests.includes(WEBSITES[context.websiteLabel])
+}
+
+
 
 function validateCookies<T extends Record<string, any>>(
     cookieKeys: (keyof T)[],
@@ -474,7 +481,8 @@ async function sendQuery<ResponseType>(
                         waitTime / 1000
                     ).toFixed()}s before retry, attempt ${attempt + 1}...`
                 )
-                await Utils.sleep(waitTime)
+                await websiteServiceUtils.interruptibleParsingSleep(waitTime, context)
+                if (websiteServiceUtils.isStopRequested(context)) return false
                 return await sendQuery(query, context, attempt + 1)
             } else {
                 context.logger.error(
@@ -492,7 +500,8 @@ async function sendQuery<ResponseType>(
                         waitTime / 1000
                     ).toFixed()}s before retry, attempt ${attempt + 1}...`
                 )
-                await Utils.sleep(waitTime)
+                await websiteServiceUtils.interruptibleParsingSleep(waitTime, context)
+                if (websiteServiceUtils.isStopRequested(context)) return false
                 return await sendQuery(query, context, attempt + 1)
             } else {
                 context.logger.error(
@@ -753,7 +762,7 @@ async function runParsingSession<ResponseType, EventType>(
             logger.warn(`Parsing ${context.websiteLabel}: Unexpected loop break`)
             break
         }
-        if (websiteServiceUtils.getStopParsingRequests().includes(WEBSITES[context.websiteLabel])) {
+        if (websiteServiceUtils.isStopRequested(context)) {
             logger.info(
                 `Parsing ${context.websiteLabel}. Got stop parsing session request. Exiting loop...`
             )
@@ -772,7 +781,7 @@ async function runParsingSession<ResponseType, EventType>(
             logger.info(
                 `Parsing ${context.websiteLabel}. Waiting ${(waitTime / 1000).toFixed(2)}s before next request...`
             )
-            await Utils.sleep(waitTime)
+            await websiteServiceUtils.interruptibleParsingSleep(waitTime, context)
         }
         context.page++
         i++
@@ -929,7 +938,8 @@ async function parseCost(
                 )
             }
 
-            await Utils.sleep(waitTime)
+            await websiteServiceUtils.interruptibleParsingSleep(waitTime, context)
+            if (websiteServiceUtils.isStopRequested(context)) break
         }
         i++
     }
@@ -972,7 +982,7 @@ async function parseAdditionalInfo<T = Record<string, any>>(
 
     let i = 0
     for (const event of filteredMappedEvents) {
-        if (websiteServiceUtils.getStopParsingRequests().includes(WEBSITES[context.websiteLabel])) {
+        if (websiteServiceUtils.isStopRequested(context)) {
             context.logger.info(
                 `Parsing ${context.websiteLabel}. Got stop parsing session request during additional info parsing. Exiting loop...`
             )
@@ -992,7 +1002,9 @@ async function parseAdditionalInfo<T = Record<string, any>>(
             applyAdditionalInfoForEvent(event, result)
         }
         if (mappedEvents.indexOf(event) !== mappedEvents.length - 1) {
-            await Utils.sleep(Utils.getRandomIntInRange(...(options?.delayRange || [1000, 10_000])))
+            const waitTime = Utils.getRandomIntInRange(...(options?.delayRange || [1000, 10_000]))
+            await websiteServiceUtils.interruptibleParsingSleep(waitTime, context)
+            if (websiteServiceUtils.isStopRequested(context)) break
         }
         i++
     }
@@ -1108,6 +1120,18 @@ function isCategorySubcategoryPairPresentInTags(tags: string[] | null): boolean 
     return false
 }
 
+async function interruptibleParsingSleep(
+    duration: number,
+    context: { logger: Logger; websiteLabel: keyof typeof WEBSITES }
+) {
+    await Utils.interruptibleSleep(
+        duration,
+        () => isStopRequested(context),
+        `Parsing ${context.websiteLabel}. Sleep interrupted by stop parsing request.`,
+        context.logger
+    )
+}
+
 function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] {
     return events.map((event) => {
         const id = new ObjectId()
@@ -1194,6 +1218,8 @@ export const websiteServiceUtils = {
     getStopParsingRequests,
     addStopParsingRequest,
     removeStopParsingRequest,
+    isStopRequested,
+    interruptibleParsingSleep,
 
     validateCookies,
     validateHeaders,
