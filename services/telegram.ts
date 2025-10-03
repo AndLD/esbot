@@ -1128,6 +1128,7 @@ export const telegramService = {
         _processQueue,
         botRecords,
         messagesQueue,
+        recentlyPostedMessages,
         _decrementBotQueuedMessages,
         _incrementBotQueuedMessages
     }
