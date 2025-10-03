@@ -64,3 +64,5 @@ tsc
 pm2 start ecosystem.config.json
 # pm2 status ecosystem.config.json
 pm2 save
+
+chmod +x tail-log.sh

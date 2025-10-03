@@ -17,7 +17,8 @@
         "run:csdc-live-validation": "ts-node scripts/csdcLiveValidation.ts",
         "analyze:time-discrepancies": "ts-node scripts/analyzeTimeDiscrepancies.ts",
         "run:image-validation-live-test": "ts-node scripts/imageValidationLiveTest.ts",
-        "paddleocr-api": "ONEDNN_PRIMITIVE_CACHE_CAPACITY=0 python paddleocr-api/main.py"
+        "paddleocr-api": "ONEDNN_PRIMITIVE_CACHE_CAPACITY=0 python paddleocr-api/main.py",
+        "logs": "./tail-logs.sh"
     },
     "license": "ISC",
     "devDependencies": {
