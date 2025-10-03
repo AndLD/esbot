@@ -978,13 +978,18 @@ export const Utils = {
         } catch (error) {
             const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
             const isGetAddrInfoError = (error as AxiosError).toString().includes('getaddrinfo')
+            const isSocketHangUp = (error as AxiosError).toString().includes('socket hang up')
 
             if ((error as AxiosError).status === 404) {
                 logger.error(`404 for image URL: ${url}`)
                 return null
-            } else if (isAggregateError || isGetAddrInfoError) {
+            } else if (isAggregateError || isGetAddrInfoError || isSocketHangUp) {
                 const message = `${
-                    isAggregateError ? 'AggregateError' : 'getaddrinfo error'
+                    isAggregateError
+                        ? 'AggregateError'
+                        : isGetAddrInfoError
+                          ? 'getaddrinfo error'
+                          : 'Socket hang up'
                 } for image URL: ${url}`
 
                 if (attempt <= maxAttempt) {
