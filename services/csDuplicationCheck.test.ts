@@ -102,7 +102,9 @@ describe('csDuplicationCheckService', () => {
         const ids = [event1._id]
         const updates: any[] = []
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: event1._id, duplicationStatus: event1.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([]) // No groups with count > 1
         mockedEventsService.getEventsByIds.mockResolvedValue([event1]) // For the final cleanup step
         mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
@@ -148,7 +150,10 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: eventOriginal._id, duplicationStatus: eventOriginal.duplicationStatus },
+            { _id: eventDuplicate._id, duplicationStatus: eventDuplicate.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         // Return in reverse originality order to test the sort
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
@@ -198,7 +203,9 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: newChallenger._id, duplicationStatus: newChallenger.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         // The service will find both the new event and the existing original
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
@@ -253,7 +260,9 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: newChallenger._id, duplicationStatus: newChallenger.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
             existingOriginal,
@@ -325,7 +334,10 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: eventUpper._id, duplicationStatus: eventUpper.duplicationStatus },
+            { _id: eventLower._id, duplicationStatus: eventLower.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
             eventUpper,
@@ -374,7 +386,10 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: eventSpaced._id, duplicationStatus: eventSpaced.duplicationStatus },
+            { _id: eventTrimmed._id, duplicationStatus: eventTrimmed.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
             eventSpaced,
@@ -423,7 +438,10 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: event1._id, duplicationStatus: event1.duplicationStatus },
+            { _id: event2._id, duplicationStatus: event2.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([event1, event2])
         mockedEventsService.bulkUpdateDuplicationStatus.mockImplementation((upd) => {
@@ -470,7 +488,13 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            {
+                _id: eventProcessing._id,
+                duplicationStatus: eventProcessing.duplicationStatus
+            },
+            { _id: eventValidation._id, duplicationStatus: eventValidation.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
             eventValidation,
@@ -515,7 +539,16 @@ describe('csDuplicationCheckService', () => {
             count: 2
         }
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            {
+                _id: knownWebsiteEvent._id,
+                duplicationStatus: knownWebsiteEvent.duplicationStatus
+            },
+            {
+                _id: unknownWebsiteEvent._id,
+                duplicationStatus: unknownWebsiteEvent.duplicationStatus
+            }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([duplicateGroup])
         // Return the unknown one first to ensure sorting is effective
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValue([
@@ -562,7 +595,12 @@ describe('csDuplicationCheckService', () => {
         }))
         const ids = groups.map(() => new ObjectId())
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue(
+            ids.map((_id) => ({
+                _id,
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+            }))
+        )
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue(groups)
         // Return a group with 2 candidates to ensure the update logic is triggered
         mockedEventsService.getDuplicateCandidatesForGroups.mockResolvedValueOnce([event1, event2])
@@ -591,7 +629,9 @@ describe('csDuplicationCheckService', () => {
         )
         const ids = [event1._id]
 
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue(ids)
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            { _id: event1._id, duplicationStatus: event1.duplicationStatus }
+        ])
         mockedEventsService.getCSDuplicateGroups.mockResolvedValue([]) // No duplicate groups
         mockedEventsService.getEventsByIds.mockResolvedValue([event1]) // For the final cleanup step
 
@@ -608,7 +648,12 @@ describe('csDuplicationCheckService', () => {
     })
 
     it('should not run if a check is already in progress', async () => {
-        mockedEventsService.getIdsForCSCheck.mockResolvedValue([new ObjectId()])
+        mockedEventsService.getIdsForCSCheck.mockResolvedValue([
+            {
+                _id: new ObjectId(),
+                duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
+            }
+        ])
         // Make the first check hang by not resolving the promise
         mockedEventsService.getCSDuplicateGroups.mockReturnValue(new Promise(() => {}))
 
