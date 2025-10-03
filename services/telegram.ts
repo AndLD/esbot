@@ -371,8 +371,10 @@ async function _setupBot(botId: string) {
             message += `\n- Image validation service ${imageValidationService.isActive() ? 'active' : 'inactive'}.`
             message += `\n- Image OCR service ${imageOcrService.isActive() ? 'active' : 'inactive'}.`
             message += `\n- AI tags generation service (queue) ${aiService.isActive() ? 'active' : 'inactive'}.`
-            message += `\n- Count of bots: ${Object.keys(botRecords).length}.\n`
-            message += `\nBots:\n${Object.values(botRecords)
+
+            message += `\n\nBots (count of bots: ${Object.keys(botRecords).length}):\n${Object.values(
+                botRecords
+            )
                 .map(
                     (botRecord) =>
                         `${
