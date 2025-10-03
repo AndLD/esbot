@@ -101,43 +101,113 @@ async function processQueue(force = false) {
         for (const record of queueRecords) {
             generateTagsQueue.delete(record.eventId)
         }
-        const eventIds = queueRecords.map((record) => record.eventId)
-        const eventRecords = await eventsService.getEventsByIds(eventIds)
 
-        const queueRecordsByEventId = queueRecords.reduce(
-            (acc, record) => {
-                acc[record.eventId] = record
-                return acc
-            },
-            {} as Record<string, IGenerateTagsQueueRecord>
-        )
+        const splitRecords = async (
+            queueRecordsToSplit: IGenerateTagsQueueRecord[]
+        ): Promise<{
+            forAi: IGenerateTagsQueueRecord[]
+            toSkip: IMappedEventRecord[]
+            skipStatuses: EVENT_STATUS[]
+            skipReasons: VALIDATION_REASON[]
+        }> => {
+            const eventIds = queueRecordsToSplit.map((r) => r.eventId)
+            if (eventIds.length === 0) {
+                return { forAi: [], toSkip: [], skipStatuses: [], skipReasons: [] }
+            }
+            const eventRecords = await eventsService.getEventsByIds(eventIds)
 
-        const eventsForAi: IGenerateTagsQueueRecord[] = []
-        const eventsToSkipAi: IMappedEventRecord[] = []
-        const eventsToSkipAi_statuses: EVENT_STATUS[] = []
-        const eventsToSkipAi_validationReasons: VALIDATION_REASON[] = []
+            const forAi: IGenerateTagsQueueRecord[] = []
+            const toSkip: IMappedEventRecord[] = []
+            const skipStatuses: EVENT_STATUS[] = []
+            const skipReasons: VALIDATION_REASON[] = []
 
-        for (const eventRecord of eventRecords) {
-            if (
-                websiteServiceUtils.isCategorySubcategoryPairPresentInTags(eventRecord.event.tags)
-            ) {
-                eventsToSkipAi.push(eventRecord)
-                if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
-                    eventsToSkipAi_statuses.push(EVENT_STATUS.VALIDATION)
-                    eventsToSkipAi_validationReasons.push(
-                        VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION
+            const qRecordsByEventId = queueRecordsToSplit.reduce(
+                (acc, record) => {
+                    acc[record.eventId] = record
+                    return acc
+                },
+                {} as Record<string, IGenerateTagsQueueRecord>
+            )
+
+            for (const eventRecord of eventRecords) {
+                if (
+                    websiteServiceUtils.isCategorySubcategoryPairPresentInTags(
+                        eventRecord.event.tags
                     )
+                ) {
+                    toSkip.push(eventRecord)
+                    if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
+                        skipStatuses.push(EVENT_STATUS.VALIDATION)
+                        skipReasons.push(
+                            VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION
+                        )
+                    } else {
+                        skipStatuses.push(EVENT_STATUS.VALIDATION)
+                        skipReasons.push(
+                            VALIDATION_REASON.AI_TAGS_GENERATION_SKIPPED_FOR_UNEXPECTED_REASON
+                        )
+                    }
                 } else {
-                    eventsToSkipAi_statuses.push(EVENT_STATUS.VALIDATION)
-                    eventsToSkipAi_validationReasons.push(
-                        VALIDATION_REASON.AI_TAGS_GENERATION_SKIPPED_FOR_UNEXPECTED_REASON
-                    )
+                    const queueRecord = qRecordsByEventId[eventRecord._id.toString()]
+                    if (queueRecord) {
+                        forAi.push(queueRecord)
+                    }
                 }
-            } else {
-                const queueRecord = queueRecordsByEventId[eventRecord._id.toString()]
-                if (queueRecord) {
-                    eventsForAi.push(queueRecord)
+            }
+            return { forAi, toSkip, skipStatuses, skipReasons }
+        }
+
+        let {
+            forAi: eventsForAi,
+            toSkip: eventsToSkipAi,
+            skipStatuses: eventsToSkipAi_statuses,
+            skipReasons: eventsToSkipAi_validationReasons
+        } = await splitRecords(queueRecords)
+
+        while (eventsForAi.length < BULK_SIZE && generateTagsQueue.size > 0) {
+            logger.info(
+                `Batch not full (${eventsForAi.length}/${BULK_SIZE}). Need ${
+                    BULK_SIZE - eventsForAi.length
+                } more. Fetching another chunk.`
+            )
+
+            const additionalQueueRecords = Array.from(generateTagsQueue.values()).slice(
+                0,
+                BULK_SIZE
+            )
+            for (const record of additionalQueueRecords) {
+                generateTagsQueue.delete(record.eventId)
+            }
+
+            const {
+                forAi: newEventsForAi,
+                toSkip: newEventsToSkip,
+                skipStatuses: newSkipStatuses,
+                skipReasons: newSkipReasons
+            } = await splitRecords(additionalQueueRecords)
+
+            eventsToSkipAi.push(...newEventsToSkip)
+            eventsToSkipAi_statuses.push(...newSkipStatuses)
+            eventsToSkipAi_validationReasons.push(...newSkipReasons)
+
+            const needed = BULK_SIZE - eventsForAi.length
+            const toAdd = newEventsForAi.slice(0, needed)
+            const toRequeue = newEventsForAi.slice(needed)
+
+            eventsForAi.push(...toAdd)
+
+            if (toRequeue.length > 0) {
+                logger.info(
+                    `Re-queuing ${toRequeue.length} events that were not needed for this batch.`
+                )
+                const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+                for (const record of toRequeue) {
+                    newQueue.set(record.eventId, record)
                 }
+                for (const [eventId, record] of generateTagsQueue) {
+                    newQueue.set(eventId, record)
+                }
+                generateTagsQueue = newQueue
             }
         }
 

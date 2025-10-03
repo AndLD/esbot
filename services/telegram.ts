@@ -2,7 +2,6 @@ import { Telegraf, TelegramError } from 'telegraf'
 import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
 import {
     environment,
-    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
     TELEGRAM_CHANNEL_ID,
     WEBSITES,
@@ -1129,6 +1128,7 @@ export const telegramService = {
         _processQueue,
         botRecords,
         messagesQueue,
+        recentlyPostedMessages,
         _decrementBotQueuedMessages,
         _incrementBotQueuedMessages
     }

@@ -88,6 +88,7 @@ describe('telegramService', () => {
             delete telegramService.__private__.botRecords[key]
         }
         telegramService.__private__.messagesQueue.clear()
+        telegramService.__private__.recentlyPostedMessages.clear()
     })
 
     describe('_processQueue', () => {
