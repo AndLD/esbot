@@ -30,7 +30,7 @@ async function closePage(page: Page): Promise<void> {
     }
 
     try {
-        if (_isPageClosed(page)) {
+        if (!_isPageClosed(page)) {
             await page.close()
         }
     } catch (error) {
