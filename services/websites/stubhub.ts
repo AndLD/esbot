@@ -7,7 +7,7 @@ import { websiteServiceUtils } from './utils'
 import { IMappedCost, IMappedEvent, IMappedLineupItem } from '../../utils/interfaces/events'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import moment from 'moment'
-import { puppeteerService } from '../puppeteer'
+import { PUPPETEER_ERROR_MATCHES, puppeteerService } from '../puppeteer'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { Page } from 'puppeteer'
 
@@ -271,9 +271,9 @@ async function parseAdditionalInfoFromPage(
                 }
 
                 const cost = await parseCostFromPage(page, context)
-                await page.keyboard.press('Escape')
+                await puppeteerService.pressKey(page, 'Escape')
                 const address = await parseAddressFromPage(page, context)
-                await page.keyboard.press('Escape')
+                await puppeteerService.pressKey(page, 'Escape')
                 const lineupItem = await parseLineupItemFromPage(page, context)
 
                 if (lineupItem?.url && !event.tags?.length) {
@@ -321,7 +321,7 @@ async function parseAdditionalInfoFromPage(
             logger: context.logger,
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
-            errorMatches: ['ProtocolError', 'Execution context was destroyed', 'protocolTimeout'],
+            errorMatches: PUPPETEER_ERROR_MATCHES,
             lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null })
         }
     )
