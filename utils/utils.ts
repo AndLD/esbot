@@ -10,6 +10,7 @@ import {
     SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
     SPORT_GAME_NAMES,
+    TECHNICAL_INFO_SEPARATOR,
     WEBHOOK_BASE_URL,
     WEBSITES
 } from './constants'
@@ -712,7 +713,7 @@ export const Utils = {
         }
 
         if (technicalInfo.length) {
-            return `${message}\n\n---TECHNICAL-INFO---\n\n${technicalInfo.join('\n')}`
+            return `${message}${TECHNICAL_INFO_SEPARATOR}${technicalInfo.join('\n')}`
         }
 
         return message

@@ -2,7 +2,9 @@ import { Telegraf, TelegramError } from 'telegraf'
 import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
 import {
     environment,
+    MAX_MESSAGE_CAPTION_SIZE,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
+    TECHNICAL_INFO_SEPARATOR,
     TELEGRAM_CHANNEL_ID,
     WEBSITES,
     WEBSITES_API
@@ -15,7 +17,8 @@ import { jsonService } from './json'
 import {
     IMessageQueueRecord,
     ITelegramBotRecord,
-    ITelegramMessage
+    ITelegramMessage,
+    MESSAGE_PART_ID
 } from '../utils/interfaces/telegram'
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
@@ -38,6 +41,8 @@ const logger = getLogger('services/telegram')
 const RATE_LIMITS = {
     BOT_SEND_MESSAGES_TO_CHANNEL_PER_MINUTE_LIMIT: 20
 }
+const SECONDS_PER_CHUNK = 60
+const CHUNK_SIZE = 20
 
 const botRecords: Record<string, ITelegramBotRecord> = {}
 
@@ -79,9 +84,9 @@ async function init() {
 function _cleanupRecentlyPostedMessages() {
     const now = Date.now()
     let deletedCount = 0
-    for (const [messageId, timestamp] of recentlyPostedMessages.entries()) {
+    for (const [messageKey, timestamp] of recentlyPostedMessages.entries()) {
         if (now - timestamp > MESSAGE_TTL) {
-            recentlyPostedMessages.delete(messageId)
+            recentlyPostedMessages.delete(messageKey)
             deletedCount++
         }
     }
@@ -766,19 +771,148 @@ async function _setupBot(botId: string) {
         .catch((error) => logger.error('Error starting telegram bot:', error))
 }
 
+function _getMessageKey(messageRecord: IMessageQueueRecord): string {
+    return `${messageRecord._id.toString()}${messageRecord.messagePartId ? '_' + messageRecord.messagePartId : ''}`
+}
+
+function _splitMessage(messageRecord: IMessageQueueRecord, botId: string): IMessageQueueRecord[] {
+    const technicalInfoIndex = messageRecord.message.text?.indexOf(TECHNICAL_INFO_SEPARATOR) ?? -1
+
+    if (technicalInfoIndex !== -1) {
+        const mainText = messageRecord.message.text.substring(0, technicalInfoIndex).trim()
+        const technicalInfo = messageRecord.message.text.substring(technicalInfoIndex)
+        const eventTitle = messageRecord.mappedEvent.title
+        const technicalInfoWithHeader = `Event ID: ${messageRecord._id}\nTitle: ${eventTitle}\n\n${technicalInfo}`
+
+        const technicalInfoMessage: IMessageQueueRecord = {
+            ...messageRecord,
+            message: {
+                text: technicalInfoWithHeader,
+                imageUrl: null
+            },
+            messagePartId: MESSAGE_PART_ID.TECH_INFO
+        }
+
+        if (mainText.length > MAX_MESSAGE_CAPTION_SIZE) {
+            logger.warn(
+                `Message caption with technical info is too long for event ${messageRecord._id}. Splitting into three messages.`
+            )
+            // Increment for two additional messages (main text, tech info)
+            telegramService.__private__._incrementBotQueuedMessages(botId, 2)
+
+            const imageMessage: IMessageQueueRecord = {
+                ...messageRecord,
+                message: {
+                    ...messageRecord.message,
+                    text: '' // Image only
+                },
+                messagePartId: MESSAGE_PART_ID.IMAGE
+            }
+
+            const mainTextMessage: IMessageQueueRecord = {
+                ...messageRecord,
+                message: {
+                    text: mainText,
+                    imageUrl: null
+                },
+                messagePartId: MESSAGE_PART_ID.TEXT
+            }
+
+            return [imageMessage, mainTextMessage, technicalInfoMessage]
+        } else {
+            logger.warn(
+                `Message caption with technical info is too long for event ${messageRecord._id}. Splitting into two messages.`
+            )
+            // Increment for one additional message
+            telegramService.__private__._incrementBotQueuedMessages(botId)
+
+            const imageAndMainTextMessage: IMessageQueueRecord = {
+                ...messageRecord,
+                message: {
+                    ...messageRecord.message,
+                    text: mainText
+                },
+                messagePartId: MESSAGE_PART_ID.MAIN
+            }
+            return [imageAndMainTextMessage, technicalInfoMessage]
+        }
+    } else {
+        logger.warn(
+            `Message caption is too long for event ${messageRecord._id}. Splitting into image and text messages.`
+        )
+        // Increment for one additional message
+        telegramService.__private__._incrementBotQueuedMessages(botId)
+
+        const imageMessageRecord: IMessageQueueRecord = {
+            ...messageRecord,
+            message: {
+                ...messageRecord.message,
+                text: '' // Only image, no caption
+            },
+            messagePartId: MESSAGE_PART_ID.IMAGE
+        }
+
+        const textMessageRecord: IMessageQueueRecord = {
+            ...messageRecord,
+            message: {
+                ...messageRecord.message,
+                imageUrl: null // Only text, no image
+            },
+            messagePartId: MESSAGE_PART_ID.TEXT
+        }
+
+        return [imageMessageRecord, textMessageRecord]
+    }
+}
+
+function _chunkMessages(
+    messages: IMessageQueueRecord[],
+    botId: string,
+    chunkSize: number
+): IMessageQueueRecord[][] {
+    const messageChunks: IMessageQueueRecord[][] = []
+    let currentChunk: IMessageQueueRecord[] = []
+
+    for (const messageRecord of messages) {
+        // Determine the parts for the current message
+        const messageParts =
+            messageRecord.message.text &&
+            messageRecord.message.imageUrl &&
+            messageRecord.message.text.length > MAX_MESSAGE_CAPTION_SIZE
+                ? _splitMessage(messageRecord, botId)
+                : [messageRecord]
+
+        // Check if adding these parts would overflow the current chunk
+        if (currentChunk.length + messageParts.length > chunkSize && currentChunk.length > 0) {
+            messageChunks.push(currentChunk)
+            currentChunk = messageParts
+        } else {
+            currentChunk.push(...messageParts)
+        }
+    }
+
+    // Add the last chunk if it's not empty
+    if (currentChunk.length > 0) {
+        messageChunks.push(currentChunk)
+    }
+
+    return messageChunks
+}
+
 async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) {
     const bot = botRecords[botId].bot
 
-    const secondsPerChunk = 60
-    const chunkSize = 20
+    const messageChunks = _chunkMessages(messages, botId, CHUNK_SIZE)
 
-    const messageChunks = Utils.chunkArray(messages, chunkSize)
+    const processedMessagesCount = messageChunks.reduce((acc, chunk) => acc + chunk.length, 0)
 
     logger.info(
         `Sending Telegram messages in a bulk. Prepared ${messageChunks.length} chunk${
             messageChunks.length !== 1 ? 's' : ''
-        } from ${messages.length} messages, bot id=${botId}`
+        } from ${processedMessagesCount} messages, bot id=${botId}`
     )
+
+    const postedEventIds = new Set<string>()
 
     for (const chunk of messageChunks) {
         const startTime = Date.now()
@@ -789,10 +923,9 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
             let retried = false
 
             try {
-                if (recentlyPostedMessages.has(messagesQueueRecord._id.toString())) {
-                    logger.info(
-                        `Message ${messagesQueueRecord._id} has been already posted recently. Skipping.`
-                    )
+                const messageKey = _getMessageKey(messagesQueueRecord)
+                if (recentlyPostedMessages.has(messageKey)) {
+                    logger.info(`Message ${messageKey} has been already posted recently. Skipping.`)
                     continue
                 }
                 await telegramService.postMediaGroup(
@@ -804,12 +937,15 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                         throwError: true
                     }
                 )
-                await eventsService.setEventPostedAt(
-                    messagesQueueRecord.mappedEvent.websiteBaseUrl,
-                    messagesQueueRecord.mappedEvent.sourceEventId,
-                    Date.now()
-                )
-                recentlyPostedMessages.set(messagesQueueRecord._id.toString(), Date.now())
+                if (!postedEventIds.has(messagesQueueRecord._id.toString())) {
+                    await eventsService.setEventPostedAt(
+                        messagesQueueRecord.mappedEvent.websiteBaseUrl,
+                        messagesQueueRecord.mappedEvent.sourceEventId,
+                        Date.now()
+                    )
+                    postedEventIds.add(messagesQueueRecord._id.toString())
+                }
+                recentlyPostedMessages.set(messageKey, Date.now())
 
                 await Utils.sleep(2500)
             } catch (error) {
@@ -821,7 +957,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                 const endTime = Date.now()
                 const elapsedSeconds = (endTime - startTime) / 1000
                 const remainingSeconds =
-                    (secondsPerChunk / chunkSize) * (chunk.indexOf(messagesQueueRecord) + 1) -
+                    (SECONDS_PER_CHUNK / CHUNK_SIZE) * (chunk.indexOf(messagesQueueRecord) + 1) -
                     elapsedSeconds
 
                 const retry = async (
@@ -893,21 +1029,36 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     }
 
                     if (error?.toString().includes('message caption is too long')) {
-                        // Increment the queue counter because we are splitting one message into two
-                        telegramService.__private__._incrementBotQueuedMessages(botId)
+                        logger.warn('Handling "message caption is too long" error reactively.')
 
-                        const textMessageRecord: IMessageQueueRecord = {
-                            ...remainingMessagesQueueRecords[0],
-                            message: {
-                                ...remainingMessagesQueueRecords[0].message,
-                                imageUrl: null
-                            }
+                        const originalFailedRecord = remainingMessagesQueueRecords[0]
+
+                        if (originalFailedRecord.messagePartId) {
+                            logger.error(
+                                `Message part ${originalFailedRecord.messagePartId} for event ${originalFailedRecord._id} is still too long. Setting event to error status.`
+                            )
+                            await eventsService.setEventError(
+                                originalFailedRecord.mappedEvent.websiteBaseUrl,
+                                originalFailedRecord.mappedEvent.sourceEventId,
+                                'Split message part caption is too long',
+                                EVENT_STATUS.VALIDATION,
+                                VALIDATION_REASON.POSTING_EVENTS_FOR_VALIDATION_ERROR
+                            )
+                            // Continue to the next message in the chunk, do not retry this one.
+                            continue
                         }
-                        remainingMessagesQueueRecords[0].message.text = ''
-                        remainingMessagesQueueRecords.splice(1, 0, textMessageRecord)
+
+                        // Call the new unified function
+                        const splitRecords = _splitMessage(originalFailedRecord, botId)
+
+                        if (splitRecords.length > 1) {
+                            // A split actually happened
+                            // Replace the single failed message with the new split messages
+                            remainingMessagesQueueRecords.splice(0, 1, ...splitRecords)
+                        }
 
                         const retryAfter =
-                            (secondsPerChunk / chunk.length) *
+                            (SECONDS_PER_CHUNK / chunk.length) *
                             (chunk.indexOf(messagesQueueRecord) + 1)
 
                         showWarnLog(
@@ -922,7 +1073,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     } else if (validationReason) {
                         remainingMessagesQueueRecords[0].message.imageUrl = null
                         const retryAfter =
-                            (secondsPerChunk / chunk.length) *
+                            (SECONDS_PER_CHUNK / chunk.length) *
                             (chunk.indexOf(messagesQueueRecord) + 1)
 
                         showWarnLog(
@@ -944,7 +1095,8 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                     (error as any).code === 'ETIMEDOUT'
                 ) {
                     const retryAfter =
-                        (secondsPerChunk / chunk.length) * (chunk.indexOf(messagesQueueRecord) + 1)
+                        (SECONDS_PER_CHUNK / chunk.length) *
+                        (chunk.indexOf(messagesQueueRecord) + 1)
 
                     showWarnLog(
                         'TIMEOUT',
@@ -981,7 +1133,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
 
         const endTime = Date.now()
         const elapsedSeconds = (endTime - startTime) / 1000
-        let remainingSeconds = (secondsPerChunk / chunkSize) * (i + 1) - elapsedSeconds
+        let remainingSeconds = (SECONDS_PER_CHUNK / CHUNK_SIZE) * (i + 1) - elapsedSeconds
 
         logger.info(
             `Chunk ${i + 1}/${messageChunks.length} processed. ${elapsedSeconds.toFixed(2)} s elapsed`
@@ -1016,7 +1168,8 @@ function addMessagesToQueue(messagesQueueRecords: IMessageQueueRecord[]) {
     let addedCount = 0
     for (const record of messagesQueueRecords) {
         const recordId = record._id.toString()
-        if (!messagesQueue.has(recordId) && !recentlyPostedMessages.has(recordId)) {
+        const messageKey = _getMessageKey(record)
+        if (!messagesQueue.has(recordId) && !recentlyPostedMessages.has(messageKey)) {
             messagesQueue.set(recordId, record)
             addedCount++
         }
@@ -1107,8 +1260,8 @@ function _decrementBotQueuedMessages(botId: string) {
     }
 }
 
-function _incrementBotQueuedMessages(botId: string) {
-    botRecords[botId].queuedMessages++
+function _incrementBotQueuedMessages(botId: string, value = 1) {
+    botRecords[botId].queuedMessages += value
 }
 
 function stopQueue() {
