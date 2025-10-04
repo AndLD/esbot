@@ -8,6 +8,13 @@ import {
 } from './events'
 import { ObjectId } from 'mongodb'
 
+export enum MESSAGE_PART_ID {
+    MAIN = 'main',
+    TECH_INFO = 'tech_info',
+    IMAGE = 'image',
+    TEXT = 'text'
+}
+
 export interface ITelegramMessage {
     imageUrl: string | null
     text: string
@@ -28,4 +35,5 @@ export interface IMessageQueueRecord {
     duplicationStatus: EVENT_DUPLICATION_STATUS
     imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
     validationReasons?: VALIDATION_REASON[]
+    messagePartId?: MESSAGE_PART_ID
 }
