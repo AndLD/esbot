@@ -679,6 +679,20 @@ async function _setupBot(botId: string) {
         } else if (message === 'process_build') {
             ctx.reply('Processing "BUILD" status events...')
             eventsService.processBuildStatusEvents()
+        } else if (message.startsWith('stop_parsing_all')) {
+            const splitted = message.split(' ')
+            const exceptions =
+                splitted.length > 2 && splitted[1] === 'except'
+                    ? splitted[2]
+                          .split(',')
+                          .map((label) => WEBSITES[label.trim() as keyof typeof WEBSITES])
+                    : []
+            websiteServiceUtils.addStopAllParsingRequests(exceptions)
+            await ctx.reply(
+                `Added stop parsing request for all websites${
+                    exceptions.length ? ` except ${splitted[2]}` : ''
+                }.`
+            )
         } else if (message.startsWith('stop_parsing')) {
             const splitted = message.split(' ')
             const websiteLabel = splitted[1] as keyof typeof WEBSITES

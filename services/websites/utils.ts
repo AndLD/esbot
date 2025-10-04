@@ -74,7 +74,16 @@ function getStopParsingRequests() {
     return stopParsingRequests
 }
 function addStopParsingRequest(websiteBaseUrl: WEBSITES) {
-    stopParsingRequests.push(websiteBaseUrl)
+    if (!stopParsingRequests.includes(websiteBaseUrl)) {
+        stopParsingRequests.push(websiteBaseUrl)
+    }
+}
+function addStopAllParsingRequests(exceptions: WEBSITES[] = []) {
+    for (const website of Object.values(WEBSITES)) {
+        if (!exceptions.includes(website) && !stopParsingRequests.includes(website)) {
+            stopParsingRequests.push(website)
+        }
+    }
 }
 function removeStopParsingRequest(websiteBaseUrl: WEBSITES) {
     const index = stopParsingRequests.indexOf(websiteBaseUrl)
@@ -1215,6 +1224,7 @@ function addEventsToAllQueues(eventRecords: (IMappedEventRecord | IMappedEventRe
 export const websiteServiceUtils = {
     getStopParsingRequests,
     addStopParsingRequest,
+    addStopAllParsingRequests,
     removeStopParsingRequest,
     isStopRequested,
     interruptibleParsingSleep,
