@@ -614,7 +614,9 @@ async function getCountEventsByStatus(status: EVENT_STATUS) {
     }
 }
 
-async function getIdsForCSCheck(): Promise<{ _id: ObjectId; duplicationStatus: EVENT_DUPLICATION_STATUS }[]> {
+async function getIdsForCSCheck(): Promise<
+    { _id: ObjectId; duplicationStatus: EVENT_DUPLICATION_STATUS }[]
+> {
     try {
         const events = await db
             .collection<IMappedEventRecord>(COLLECTION.EVENTS)
@@ -634,7 +636,10 @@ async function getIdsForCSCheck(): Promise<{ _id: ObjectId; duplicationStatus: E
                 }
             )
             .toArray()
-        return events.map((event) => ({ _id: event._id, duplicationStatus: event.duplicationStatus }))
+        return events.map((event) => ({
+            _id: event._id,
+            duplicationStatus: event.duplicationStatus
+        }))
     } catch (error: any) {
         logger.error(`Failed to get IDs for CS check: ${error.message}`)
         return []

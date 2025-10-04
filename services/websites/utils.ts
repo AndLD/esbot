@@ -87,8 +87,6 @@ function isStopRequested(context: { websiteLabel: keyof typeof WEBSITES }): bool
     return stopParsingRequests.includes(WEBSITES[context.websiteLabel])
 }
 
-
-
 function validateCookies<T extends Record<string, any>>(
     cookieKeys: (keyof T)[],
     context: Pick<QueryContext, 'websiteLabel' | 'logger' | 'websiteDetails'>
