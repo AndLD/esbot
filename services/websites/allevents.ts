@@ -5,7 +5,7 @@ import { IApiResponse, IEvent } from '../../utils/interfaces/websites/allevents'
 import { Utils } from '../../utils/utils'
 import { websiteServiceUtils } from './utils'
 import { IMappedCost, IMappedEvent, IMappedLineupItem } from '../../utils/interfaces/events'
-import { puppeteerService } from '../puppeteer'
+import { PUPPETEER_ERROR_MATCHES, puppeteerService } from '../puppeteer'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { HTMLElement } from 'node-html-parser'
 import getSymbolFromCurrency from 'currency-symbol-map'
@@ -149,7 +149,7 @@ async function parseAdditionalInfoForEvent(
             logger: context.logger,
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
-            errorMatches: ['ProtocolError', 'protocolTimeout'],
+            errorMatches: PUPPETEER_ERROR_MATCHES,
             lastAttemptCb: () => ({ cost: null, tags: null, lineup: null })
         }
     )

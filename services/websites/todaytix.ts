@@ -90,7 +90,12 @@ async function parseAdditionalInfoForEvent(
             logger: context.logger,
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
             waitTime: [1000, 3000],
-            errorMatches: ['ProtocolError', 'Execution context was destroyed', 'protocolTimeout'],
+            errorMatches: [
+                'ProtocolError',
+                'Execution context was destroyed',
+                'protocolTimeout',
+                'Attempted to use detached Frame'
+            ],
             lastAttemptCb: () => ({ address: null, minAge: null })
         }
     )

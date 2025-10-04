@@ -1,4 +1,4 @@
-import { Browser, Page, PuppeteerLifeCycleEvent } from 'puppeteer'
+import { Browser, KeyInput, Page, PuppeteerLifeCycleEvent } from 'puppeteer'
 import puppeteer from 'puppeteer-real-browser'
 import { getLogger } from '../utils/logger'
 import { AxiosResponse } from 'axios'
@@ -12,6 +12,13 @@ export const DEFAULT_PAGE = 'about:blank'
 let browser: Browser
 const allowedTargets = new Set<string>()
 const pageToUrlMap = new Map<Page, string>()
+
+export const PUPPETEER_ERROR_MATCHES = [
+    'ProtocolError',
+    'Execution context was destroyed',
+    'protocolTimeout',
+    'Attempted to use detached Frame'
+]
 
 async function closePage(page: Page): Promise<void> {
     const pageUrl =
@@ -405,6 +412,15 @@ function _getAllowedTargets() {
     return allowedTargets
 }
 
+async function pressKey(page: Page, key: KeyInput) {
+    try {
+        await page.keyboard.press(key)
+    } catch (error) {
+        logger.error(`Failed to press ${key} key. Error: ${error}`)
+        throw error
+    }
+}
+
 export const puppeteerService = {
     init,
     getBrowser,
@@ -414,5 +430,6 @@ export const puppeteerService = {
     getPageHtml,
     closePage,
     getStat,
-    getPageUrl
+    getPageUrl,
+    pressKey
 }
