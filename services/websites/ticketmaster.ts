@@ -161,7 +161,7 @@ async function parseCost(mappedEvents: IMappedEvent[], headers?: Record<string, 
             event.cost = cost
         }
         if (mappedEvents.indexOf(event) !== mappedEvents.length - 1) {
-            const waitTime = Utils.getRandomIntInRange(60_000, 120_000)
+            const waitTime = Utils.getRandomIntInRange(240_000, 360_000)
             logger.debug(
                 `Parsing TICKETMASTER. Waiting ${(waitTime / 1000).toFixed(2)}s before next request...`
             )
