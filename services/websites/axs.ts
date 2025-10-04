@@ -125,7 +125,7 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
 
     const context: QueryContext = websiteServiceUtils.getInitialQueryContext(WEBSITE_LABEL, {
         FIRST_PAGE_NUMBER: 1,
-        delay: 5000,
+        delayRange: [2000, 10_000],
         defaultCurrency: 'USD',
         MAX_PAGING_DEPTH: 3000,
         MAX_ITERATION: 1000
