@@ -77,8 +77,7 @@ async function init() {
     Object.keys(botRecords).map(_setupBot)
 
     if (SEND_PARSED_EVENTS_TO_TELEGRAM) {
-        queueTimeout = setInterval(telegramService.__private__._processQueue, 1000)
-        cleanupInterval = setInterval(_cleanupRecentlyPostedMessages, CLEANUP_INTERVAL)
+        startQueue()
     }
 }
 
@@ -373,6 +372,7 @@ async function _setupBot(botId: string) {
 
             let message = `Env: ${environment}.\n`
             message += `\nServices:`
+            message += `\n${telegramService.isActive() ? '✅' : '❌'} Telegram posting service (queue)`
             message += `\n${cronService.isActive() ? '✅' : '❌'} Websites parsing service (queue)`
             message += `\n${csDuplicationCheckService.isActive() ? '✅' : '❌'} CS duplication check service`
             message += `\n${imageValidationService.isActive() ? '✅' : '❌'} Image validation service`
@@ -480,6 +480,9 @@ async function _setupBot(botId: string) {
             const exceptions =
                 splitted.length > 2 && splitted[1] === 'except' ? splitted.slice(2) : []
 
+            if (!exceptions.includes('telegram_queue')) {
+                telegramService.startQueue()
+            }
             if (!exceptions.includes('parsing_cron')) {
                 cronService.init()
             }
@@ -516,6 +519,9 @@ async function _setupBot(botId: string) {
             if (!exceptions.includes('CSDC')) {
                 csDuplicationCheckService.stop()
             }
+            if (!exceptions.includes('telegram_queue')) {
+                telegramService.stopQueue()
+            }
             await ctx.reply('All services stopped.')
         } else if (message.startsWith('start_service ')) {
             const splitted = message.split(' ')
@@ -523,6 +529,10 @@ async function _setupBot(botId: string) {
             let reply = 'Unknown service'
 
             switch (serviceName) {
+                case 'telegram_queue':
+                    telegramService.startQueue()
+                    reply = 'Telegram queue started'
+                    break
                 case 'parsing_cron':
                     cronService.init()
                     reply = 'Cron service started'
@@ -551,6 +561,10 @@ async function _setupBot(botId: string) {
             let reply = 'Unknown service'
 
             switch (serviceName) {
+                case 'telegram_queue':
+                    telegramService.stopQueue()
+                    reply = 'Telegram queue stopped'
+                    break
                 case 'parsing_cron':
                     cronService.stopCron()
                     reply = 'Cron service stopped'
@@ -1268,9 +1282,18 @@ function _incrementBotQueuedMessages(botId: string, value = 1) {
 function stopQueue() {
     if (queueTimeout) {
         clearInterval(queueTimeout)
+        queueTimeout = null
     }
     if (cleanupInterval) {
         clearInterval(cleanupInterval)
+        cleanupInterval = null
+    }
+}
+
+function startQueue() {
+    if (SEND_PARSED_EVENTS_TO_TELEGRAM && !queueTimeout) {
+        queueTimeout = setInterval(telegramService.__private__._processQueue, 1000)
+        cleanupInterval = setInterval(_cleanupRecentlyPostedMessages, CLEANUP_INTERVAL)
     }
 }
 
@@ -1289,6 +1312,10 @@ async function _pushNotPostedEventsToQueue() {
     return messagesQueueRecords
 }
 
+function isActive() {
+    return !!queueTimeout
+}
+
 export const telegramService = {
     init,
     postMediaGroup,
@@ -1296,6 +1323,8 @@ export const telegramService = {
     addMessagesToQueue,
     addEventsToQueue,
     stopQueue,
+    startQueue,
+    isActive,
     __private__: {
         _processQueue,
         botRecords,
