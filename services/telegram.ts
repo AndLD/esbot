@@ -6,6 +6,7 @@ import {
     SEND_PARSED_EVENTS_TO_TELEGRAM,
     TECHNICAL_INFO_SEPARATOR,
     TELEGRAM_CHANNEL_ID,
+    TELEGRAM_DELAY_BETWEEN_MESSAGES_IN_CHUNK,
     WEBSITES,
     WEBSITES_API
 } from '../utils/constants'
@@ -947,7 +948,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
                 }
                 recentlyPostedMessages.set(messageKey, Date.now())
 
-                await Utils.sleep(2500)
+                await Utils.sleep(TELEGRAM_DELAY_BETWEEN_MESSAGES_IN_CHUNK)
             } catch (error) {
                 // Combine the left part of the current chunk and all next chunks into one array
                 const remainingMessagesQueueRecords = chunk
