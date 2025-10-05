@@ -5,7 +5,7 @@ import {
     COUNTRIES,
     COUNTRIES_BY_CODES,
     EVENT_STATUSES_TO_SKIP,
-    MAX_MESSAGE_CAPTION_SIZE,
+    MAX_MESSAGE_TEXT_SIZE,
     MESSAGE_FORMAT,
     SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
@@ -610,10 +610,10 @@ export const Utils = {
 
         let result = getResult()
 
-        if (lineup && result.length >= MAX_MESSAGE_CAPTION_SIZE) {
+        if (lineup && result.length >= MAX_MESSAGE_TEXT_SIZE) {
             const ending = '\n... And others'
             const lineupAvailableSpace =
-                MAX_MESSAGE_CAPTION_SIZE - (result.length - lineup.length) - ending.length
+                MAX_MESSAGE_TEXT_SIZE - (result.length - lineup.length) - ending.length
 
             logger.warn(
                 `Message is too long, cutting the Lineup part... Event id=${event.sourceEventId}`
@@ -622,10 +622,10 @@ export const Utils = {
             lineup = lineup.slice(0, lineupAvailableSpace)
             lineup = lineup.slice(0, lineup.lastIndexOf('\n')) + ending
             result = getResult()
-        } else if (summary && result.length >= MAX_MESSAGE_CAPTION_SIZE) {
+        } else if (summary && result.length >= MAX_MESSAGE_TEXT_SIZE) {
             const ending = '\n... And other'
             const summaryAvailableSpace =
-                MAX_MESSAGE_CAPTION_SIZE - (result.length - summary.length) - ending.length
+                MAX_MESSAGE_TEXT_SIZE - (result.length - summary.length) - ending.length
 
             logger.warn(
                 `Message is too long, cutting the Summary part... Event id=${event.sourceEventId}`

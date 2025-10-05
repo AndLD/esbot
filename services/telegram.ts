@@ -2,7 +2,7 @@ import { Telegraf, TelegramError } from 'telegraf'
 import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram'
 import {
     environment,
-    MAX_MESSAGE_CAPTION_SIZE,
+    MAX_MESSAGE_IMAGE_CAPTION_SIZE,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
     TECHNICAL_INFO_SEPARATOR,
     TELEGRAM_CHANNEL_ID,
@@ -793,7 +793,7 @@ function _splitMessage(messageRecord: IMessageQueueRecord, botId: string): IMess
             messagePartId: MESSAGE_PART_ID.TECH_INFO
         }
 
-        if (mainText.length > MAX_MESSAGE_CAPTION_SIZE) {
+        if (mainText.length > MAX_MESSAGE_IMAGE_CAPTION_SIZE) {
             logger.warn(
                 `Message caption with technical info is too long for event ${messageRecord._id}. Splitting into three messages.`
             )
@@ -878,7 +878,7 @@ function _chunkMessages(
         const messageParts =
             messageRecord.message.text &&
             messageRecord.message.imageUrl &&
-            messageRecord.message.text.length > MAX_MESSAGE_CAPTION_SIZE
+            messageRecord.message.text.length > MAX_MESSAGE_IMAGE_CAPTION_SIZE
                 ? _splitMessage(messageRecord, botId)
                 : [messageRecord]
 

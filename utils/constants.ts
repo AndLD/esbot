@@ -162,7 +162,8 @@ export enum COLLECTION {
 
 export const DEFAULT_MAX_EVENTS_PER_SESSION = 0
 
-export const MAX_MESSAGE_CAPTION_SIZE = 2000
+export const MAX_MESSAGE_IMAGE_CAPTION_SIZE = 1024
+export const MAX_MESSAGE_TEXT_SIZE = 2000
 export const TECHNICAL_INFO_SEPARATOR = '\n\n---TECHNICAL-INFO---\n\n'
 
 export const EVENT_STATUSES_TO_SKIP = ['postponed', 'cancelled', 'canceled']
