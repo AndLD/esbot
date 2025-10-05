@@ -261,7 +261,7 @@ async function parseAdditionalInfoFromPage(
 
                     page = await puppeteerService.getPage(url.toString(), {
                         waitUntil: 'domcontentloaded',
-                        delay: 15_000
+                        delay: 20_000
                     })
                 } catch (error) {
                     context.logger.error(
@@ -290,7 +290,7 @@ async function parseAdditionalInfoFromPage(
                     try {
                         performerPage = await puppeteerService.getPage(lineupItem.url, {
                             waitUntil: 'domcontentloaded',
-                            delay: 15_000
+                            delay: 20_000
                         })
                         lineupItem.categories = await parsePerformerCategoriesFromPage(
                             performerPage,
