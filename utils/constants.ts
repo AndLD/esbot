@@ -154,6 +154,9 @@ export const ALLOW_ORIGINAL_EVENT_REDEFINITION = true
 export const IS_MOCK = false
 
 export const TELEGRAM_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID
+export const TELEGRAM_DELAY_BETWEEN_MESSAGES_IN_CHUNK = Number(
+    process.env.TELEGRAM_DELAY_BETWEEN_MESSAGES_IN_CHUNK || 1000
+)
 
 export enum COLLECTION {
     EVENTS = 'events',

@@ -782,7 +782,7 @@ function _splitMessage(messageRecord: IMessageQueueRecord, botId: string): IMess
         const mainText = messageRecord.message.text.substring(0, technicalInfoIndex).trim()
         const technicalInfo = messageRecord.message.text.substring(technicalInfoIndex)
         const eventTitle = messageRecord.mappedEvent.title
-        const technicalInfoWithHeader = `Event ID: ${messageRecord._id}\nTitle: ${eventTitle}\n\n${technicalInfo}`
+        const technicalInfoWithHeader = `Event ID: ${messageRecord._id}\nTitle: ${eventTitle}${technicalInfo}`
 
         const technicalInfoMessage: IMessageQueueRecord = {
             ...messageRecord,
