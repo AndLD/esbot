@@ -17,7 +17,8 @@ export const PUPPETEER_ERROR_MATCHES = [
     'ProtocolError',
     'Execution context was destroyed',
     'protocolTimeout',
-    'Attempted to use detached Frame'
+    'Attempted to use detached Frame',
+    'Target closed'
 ]
 
 async function closePage(page: Page): Promise<void> {
