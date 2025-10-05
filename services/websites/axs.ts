@@ -256,7 +256,13 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
         })
     } finally {
         if (puppeteerPage) {
-            await puppeteerService.closePage(puppeteerPage)
+            try {
+                await puppeteerService.closePage(puppeteerPage)
+            } catch (error) {
+                context.logger.error(
+                    `Parsing ${context.websiteLabel}. parseAXS: Failed to close initial page during cleanup. Error: ${error}`
+                )
+            }
         } else if (headers['x-puppeteer-page-id'] && proxyClient) {
             try {
                 await proxyClient.delete(`/puppeteer-page/${headers['x-puppeteer-page-id']}`)

@@ -175,7 +175,14 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
         page.on('framenavigated', async (frame) => {
             if (frame === page?.mainFrame()) {
                 const oldUrl = pageToUrlMap.get(page!)
-                const newUrl = page!.url()
+                const newUrl = puppeteerService.getPageUrl(page, 'puppeteerService._newPage')
+
+                if (!newUrl) {
+                    logger.warn(
+                        'puppeteerService._newPage -> page.on("framenavigated"): newUrl is null unexpectedly.'
+                    )
+                    return
+                }
 
                 // New: Loop detection
                 navigationHistory.push(newUrl)
@@ -187,7 +194,13 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
                 const uniqueUrls = new Set(recentNavigations)
                 if (recentNavigations.length === 20 && uniqueUrls.size <= 10) {
                     logger.warn(`Redirect loop detected on page: ${newUrl}. Closing page.`)
-                    await closePage(page!)
+                    try {
+                        await closePage(page!)
+                    } catch (error) {
+                        logger.error(
+                            `puppeteerPage._newPage, page.on("framenavigated"): Failed to close page. Error: ${error}`
+                        )
+                    }
                     return
                 }
 
@@ -401,7 +414,13 @@ async function getPageHtml(url: string): Promise<HTMLElement> {
 
         return root
     } finally {
-        await puppeteerService.closePage(puppeteerPage)
+        try {
+            await puppeteerService.closePage(puppeteerPage)
+        } catch (error) {
+            logger.error(
+                `getPageHtml: Failed to close page during cleanup for url: ${url}. Error: ${error}`
+            )
+        }
     }
 }
 

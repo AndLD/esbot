@@ -379,6 +379,12 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
             }
         })
     } finally {
-        await puppeteerService.closePage(puppeteerPage)
+        try {
+            await puppeteerService.closePage(puppeteerPage)
+        } catch (error) {
+            context.logger.error(
+                `Parsing ${context.websiteLabel}. parseALLEVENTS: Failed to close initial page during cleanup. Error: ${error}`
+            )
+        }
     }
 }

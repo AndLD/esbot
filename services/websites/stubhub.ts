@@ -277,7 +277,13 @@ async function parseAdditionalInfoFromPage(
                 const lineupItem = await parseLineupItemFromPage(page, context)
 
                 if (lineupItem?.url && !event.tags?.length) {
-                    await puppeteerService.closePage(page)
+                    try {
+                        await puppeteerService.closePage(page)
+                    } catch (error) {
+                        context.logger.error(
+                            `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close page during cleanup (1). Event URL: ${event.eventUrl}. Error: ${error}`
+                        )
+                    }
                     page = null
 
                     let performerPage: Page | null = null
@@ -310,7 +316,7 @@ async function parseAdditionalInfoFromPage(
                         await puppeteerService.closePage(page)
                     } catch (error) {
                         context.logger.error(
-                            `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close page during cleanup. Event URL: ${event.eventUrl}. Error: ${error}`
+                            `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close page during cleanup (2). Event URL: ${event.eventUrl}. Error: ${error}`
                         )
                     }
                 }
