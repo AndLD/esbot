@@ -539,14 +539,11 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
 
                 const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 
-                // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
-                telegramService.addEventsToQueue(eventRecordBodies, callback)
-
                 // Save mapped events to DB
                 const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
                 counters.eventsTotal += chunk.length
 
-                aiService.addEventsToGenerateTagsQueue(mappedEventRecords)
+                websiteServiceUtils.addEventsToAllQueues(mappedEventRecords)
 
                 jsonService.setLastDatePickedForWebsite(
                     WEBSITES.TICKETMASTER,

@@ -439,14 +439,11 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
 
             const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(mappedItems)
 
-            // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
-            telegramService.addEventsToQueue(eventRecordBodies, callback)
-
             // Save mapped events to DB
             const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
             eventsTotal += mappedItems.length
 
-            aiService.addEventsToGenerateTagsQueue(mappedEventRecords)
+            websiteServiceUtils.addEventsToAllQueues(mappedEventRecords)
 
             jsonService.setLastDatePickedForWebsite(
                 WEBSITES.RA,

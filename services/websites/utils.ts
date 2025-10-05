@@ -380,14 +380,12 @@ async function processMappedEvents(
 
         const eventRecordBodies = websiteServiceUtils.getEventRecordBodies(chunk)
 
-        // It is required to call Utils.convertMappedEventToTelegramMessage over events before saving events to DB, because it attaches messageBuild for every item
-        telegramService.addEventsToQueue(eventRecordBodies, callback)
-
         // Save mapped events to DB
         const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
         counters.eventsTotal += chunk.length
 
-        aiService.addEventsToGenerateTagsQueue(mappedEventRecords)
+        // TODO: Need to pass "callback" argument?
+        websiteServiceUtils.addEventsToAllQueues(mappedEventRecords)
 
         jsonService.setLastDatePickedForWebsite(
             WEBSITES[websiteLabel],
@@ -1142,6 +1140,8 @@ async function interruptibleParsingSleep(
 function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] {
     return events.map((event) => {
         const id = new ObjectId()
+
+        event.messageBuild = Utils.buildMessage(event)
 
         if (event.tags?.length && event.tags?.every((tag) => ALL_NOT_USED_TAGS.includes(tag))) {
             return {
