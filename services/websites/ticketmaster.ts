@@ -2,28 +2,19 @@ import axios, { Axios, AxiosError, AxiosResponse } from 'axios'
 import {
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
-    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
-    SEND_PARSED_EVENTS_TO_TELEGRAM,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
+import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import { jsonService } from '../json'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
-import {
-    EVENT_DUPLICATION_STATUS,
-    EVENT_STATUS,
-    IMappedCost,
-    IMappedEvent
-} from '../../utils/interfaces/events'
+import { IMappedCost, IMappedEvent } from '../../utils/interfaces/events'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { IApiResponse, IEvent, IOfferResponse } from '../../utils/interfaces/websites/ticketmaster'
-import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
 import { Counters } from '../../utils/interfaces/websites/utils'
-import { aiService } from '../ai'
 import { parsingSessionsService } from '../parsingSessions'
 
 const logger = getLogger('services/websites/ticketmaster')
@@ -588,7 +579,13 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
         const waitTime = Math.max(200 - elapsedTime, 0)
         if ((totalPages === 0 || page <= totalPages) && !IS_MOCK && waitTime) {
             logger.info(`Parsing TICKETMASTER. Waiting ${waitTime} ms before next request...`)
-            await Utils.sleep(waitTime)
+            await websiteServiceUtils.interruptibleParsingSleep(waitTime, {
+                logger,
+                websiteLabel: 'TICKETMASTER'
+            })
+            if (websiteServiceUtils.isStopRequested({ websiteLabel: 'TICKETMASTER' })) {
+                break
+            }
         }
         page++
         i++

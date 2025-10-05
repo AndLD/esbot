@@ -1131,7 +1131,7 @@ async function interruptibleParsingSleep(
 ) {
     await Utils.interruptibleSleep(
         duration,
-        () => isStopRequested(context),
+        () => websiteServiceUtils.isStopRequested(context),
         `Parsing ${context.websiteLabel}. Sleep interrupted by stop parsing request.`,
         context.logger
     )
