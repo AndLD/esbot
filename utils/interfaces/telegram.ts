@@ -10,9 +10,10 @@ import { ObjectId } from 'mongodb'
 
 export enum MESSAGE_PART_ID {
     MAIN = 'main',
-    TECH_INFO = 'tech_info',
     IMAGE = 'image',
-    TEXT = 'text'
+    TEXT = 'text',
+    TEXT_AND_TECH_INFO = 'text_and_tech_info',
+    TECH_INFO = 'tech_info'
 }
 
 export interface ITelegramMessage {

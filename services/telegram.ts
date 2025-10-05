@@ -3,6 +3,7 @@ import { InputFile, InlineKeyboardButton } from 'telegraf/typings/core/types/typ
 import {
     environment,
     MAX_MESSAGE_IMAGE_CAPTION_SIZE,
+    MAX_MESSAGE_TEXT_SIZE,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
     TECHNICAL_INFO_SEPARATOR,
     TELEGRAM_CHANNEL_ID,
@@ -824,16 +825,29 @@ function _splitMessage(messageRecord: IMessageQueueRecord, botId: string): IMess
                 messagePartId: MESSAGE_PART_ID.IMAGE
             }
 
-            const mainTextMessage: IMessageQueueRecord = {
-                ...messageRecord,
-                message: {
-                    text: mainText,
-                    imageUrl: null
-                },
-                messagePartId: MESSAGE_PART_ID.TEXT
-            }
+            if (messageRecord.message.text.length > MAX_MESSAGE_TEXT_SIZE) {
+                const textAndTechInfoMessage: IMessageQueueRecord = {
+                    ...messageRecord,
+                    message: {
+                        text: messageRecord.message.text,
+                        imageUrl: null
+                    },
+                    messagePartId: MESSAGE_PART_ID.TEXT
+                }
 
-            return [imageMessage, mainTextMessage, technicalInfoMessage]
+                return [imageMessage, textAndTechInfoMessage]
+            } else {
+                const mainTextMessage: IMessageQueueRecord = {
+                    ...messageRecord,
+                    message: {
+                        text: mainText,
+                        imageUrl: null
+                    },
+                    messagePartId: MESSAGE_PART_ID.TEXT
+                }
+
+                return [imageMessage, mainTextMessage, technicalInfoMessage]
+            }
         } else {
             logger.warn(
                 `Message caption with technical info is too long for event ${messageRecord._id}. Splitting into two messages.`
