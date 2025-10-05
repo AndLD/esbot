@@ -179,13 +179,13 @@ async function _newPage(userAgent?: string, attempt = 1): Promise<Page> {
 
                 // New: Loop detection
                 navigationHistory.push(newUrl)
-                if (navigationHistory.length > 10) {
-                    // Keep the last 10 URLs
+                if (navigationHistory.length > 40) {
+                    // Keep the last 40 URLs
                     navigationHistory.shift()
                 }
-                const recentNavigations = navigationHistory.slice(-4) // Check the last 4 navigations
+                const recentNavigations = navigationHistory.slice(-20) // Check the last 20 navigations
                 const uniqueUrls = new Set(recentNavigations)
-                if (recentNavigations.length === 4 && uniqueUrls.size <= 2) {
+                if (recentNavigations.length === 20 && uniqueUrls.size <= 10) {
                     logger.warn(`Redirect loop detected on page: ${newUrl}. Closing page.`)
                     await closePage(page!)
                     return
