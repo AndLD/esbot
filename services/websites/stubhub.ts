@@ -290,7 +290,7 @@ async function parseAdditionalInfoFromPage(
                     try {
                         performerPage = await puppeteerService.getPage(lineupItem.url, {
                             waitUntil: 'domcontentloaded',
-                            delay: 20_000
+                            delay: 15_000
                         })
                         lineupItem.categories = await parsePerformerCategoriesFromPage(
                             performerPage,
