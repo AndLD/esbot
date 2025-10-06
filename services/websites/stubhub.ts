@@ -35,8 +35,12 @@ async function parseCostFromPage(
     const currencySymbol = getSymbolFromCurrency(context.defaultCurrency)!
 
     const pageUrl = puppeteerService.getPageUrl(page, 'STUBHUB: parseCostFromPage')
+    context.logger.debug(
+        `Parsing ${context.websiteLabel}. Starting to parse cost from page. Event URL: ${pageUrl}`
+    )
 
     // Locate the container by ID
+    context.logger.debug(`Parsing ${context.websiteLabel}. Finding price filter container.`)
     const priceFilterContainer = await page.$(
         '#event-detail-filter-container-mobile > div:nth-child(3) > div > div > div'
     )
@@ -46,25 +50,39 @@ async function parseCostFromPage(
         )
         return null
     }
+    context.logger.debug(`Parsing ${context.websiteLabel}. Price filter container found.`)
 
+    context.logger.debug(`Parsing ${context.websiteLabel}. Clicking price filter container.`)
     await priceFilterContainer.click()
+    context.logger.debug(`Parsing ${context.websiteLabel}. Price filter container clicked.`)
 
+    context.logger.debug(`Parsing ${context.websiteLabel}. Finding modal prices.`)
     const modalPrices = await page.$$('#modal-root [role="slider"]')
+    context.logger.debug(
+        `Parsing ${context.websiteLabel}. Found ${modalPrices.length} modal prices.`
+    )
     let minPrice: string | null = null
     let maxPrice: string | null = null
 
     if (modalPrices[0]) {
+        context.logger.debug(`Parsing ${context.websiteLabel}. Evaluating min price.`)
         minPrice = (await modalPrices[0].evaluate((el) =>
             el.getAttribute('aria-valuenow')
         )) as string
+        context.logger.debug(`Parsing ${context.websiteLabel}. Min price evaluated: ${minPrice}`)
     }
     if (modalPrices[1]) {
+        context.logger.debug(`Parsing ${context.websiteLabel}. Evaluating max price.`)
         maxPrice = (await modalPrices[1].evaluate((el) =>
             el.getAttribute('aria-valuenow')
         )) as string
+        context.logger.debug(`Parsing ${context.websiteLabel}. Max price evaluated: ${maxPrice}`)
     }
 
     if (typeof minPrice !== 'string' && typeof maxPrice !== 'string') {
+        context.logger.debug(
+            `Parsing ${context.websiteLabel}. minPrice and maxPrice are not strings. Returning null.`
+        )
         return null
     }
 
@@ -136,9 +154,13 @@ async function parseCostFromPage(
     return cost
 }
 async function parseAddressFromPage(page: Page, context: QueryContext): Promise<string | null> {
-    const element = await page.$('#event-detail-header button')
-
     const pageUrl = puppeteerService.getPageUrl(page, 'STUBHUB: parseAddressFromPage')
+    context.logger.debug(
+        `Parsing ${context.websiteLabel}. Starting to parse address from page. Event URL: ${pageUrl}`
+    )
+
+    context.logger.debug(`Parsing ${context.websiteLabel}. Finding venue link.`)
+    const element = await page.$('#event-detail-header button')
 
     if (!element) {
         context.logger.debug(
@@ -146,10 +168,17 @@ async function parseAddressFromPage(page: Page, context: QueryContext): Promise<
         )
         return null
     }
+    context.logger.debug(`Parsing ${context.websiteLabel}. Venue link found.`)
 
+    context.logger.debug(`Parsing ${context.websiteLabel}. Clicking venue link.`)
     await element.click()
-    await page.waitForNetworkIdle({ timeout: 2000 }).catch(() => {})
+    context.logger.debug(`Parsing ${context.websiteLabel}. Venue link clicked.`)
 
+    context.logger.debug(`Parsing ${context.websiteLabel}. Waiting for network idle.`)
+    await page.waitForNetworkIdle({ timeout: 2000 }).catch(() => {})
+    context.logger.debug(`Parsing ${context.websiteLabel}. Network is idle.`)
+
+    context.logger.debug(`Parsing ${context.websiteLabel}. Finding address element.`)
     const addressElement = await page.$('#event-detail-header p')
     if (!addressElement) {
         context.logger.debug(
@@ -157,8 +186,11 @@ async function parseAddressFromPage(page: Page, context: QueryContext): Promise<
         )
         return null
     }
+    context.logger.debug(`Parsing ${context.websiteLabel}. Address element found.`)
 
+    context.logger.debug(`Parsing ${context.websiteLabel}. Evaluating address.`)
     let address = await addressElement.evaluate((el) => el.textContent)
+    context.logger.debug(`Parsing ${context.websiteLabel}. Address evaluated: ${address}`)
 
     if (!address) {
         context.logger.debug(
@@ -179,9 +211,13 @@ async function parseLineupItemFromPage(
     page: Page,
     context: QueryContext
 ): Promise<IMappedLineupItem | null> {
-    const performerElement = await page.$('#event-detail-header a')
-
     const pageUrl = puppeteerService.getPageUrl(page, 'STUBHUB: parseLineupItemFromPage')
+    context.logger.debug(
+        `Parsing ${context.websiteLabel}. Starting to parse lineup item from page. Event URL: ${pageUrl}`
+    )
+
+    context.logger.debug(`Parsing ${context.websiteLabel}. Finding performer link.`)
+    const performerElement = await page.$('#event-detail-header a')
 
     if (!performerElement) {
         context.logger.debug(
@@ -189,9 +225,19 @@ async function parseLineupItemFromPage(
         )
         return null
     }
+    context.logger.debug(`Parsing ${context.websiteLabel}. Performer link found.`)
 
+    context.logger.debug(`Parsing ${context.websiteLabel}. Evaluating performer name.`)
     const performerName = await performerElement.evaluate((el) => el.textContent?.trim())
+    context.logger.debug(
+        `Parsing ${context.websiteLabel}. Performer name evaluated: ${performerName}`
+    )
+
+    context.logger.debug(`Parsing ${context.websiteLabel}. Evaluating performer URL.`)
     let performerUrl = await performerElement.evaluate((el) => el.getAttribute('href'))
+    context.logger.debug(
+        `Parsing ${context.websiteLabel}. Performer URL evaluated: ${performerUrl}`
+    )
 
     if (!performerName || !performerUrl) {
         context.logger.debug(
@@ -259,10 +305,16 @@ async function parseAdditionalInfoFromPage(
                         url.searchParams.set('quantity', '2')
                     }
 
+                    context.logger.debug(
+                        `Parsing ${context.websiteLabel}. Getting page for URL: ${url.toString()}`
+                    )
                     page = await puppeteerService.getPage(url.toString(), {
                         waitUntil: 'domcontentloaded',
                         delay: 20_000
                     })
+                    context.logger.debug(
+                        `Parsing ${context.websiteLabel}. Page retrieved for URL: ${url.toString()}`
+                    )
                 } catch (error) {
                     context.logger.error(
                         `Parsing ${context.websiteLabel}. Parsing additional info failed with error. Skipping parsing additional info for the event. Event URL: ${event.eventUrl}. Error: ${error}`
@@ -271,14 +323,27 @@ async function parseAdditionalInfoFromPage(
                 }
 
                 const cost = await parseCostFromPage(page, context)
+                context.logger.debug(`Parsing ${context.websiteLabel}. Pressing Escape key.`)
                 await puppeteerService.pressKey(page, 'Escape')
+                context.logger.debug(`Parsing ${context.websiteLabel}. Escape key pressed.`)
+
                 const address = await parseAddressFromPage(page, context)
+                context.logger.debug(`Parsing ${context.websiteLabel}. Pressing Escape key.`)
                 await puppeteerService.pressKey(page, 'Escape')
+                context.logger.debug(`Parsing ${context.websiteLabel}. Escape key pressed.`)
+
                 const lineupItem = await parseLineupItemFromPage(page, context)
 
                 if (lineupItem?.url && !event.tags?.length) {
+                    context.logger.debug(
+                        `Parsing ${context.websiteLabel}. Closing page before parsing performer categories. Event URL: ${event.eventUrl}`
+                    )
                     try {
                         await puppeteerService.closePage(page)
+
+                        context.logger.debug(
+                            `Parsing ${context.websiteLabel}. Page closed before parsing performer categories.`
+                        )
                     } catch (error) {
                         context.logger.error(
                             `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close page during cleanup (1). Event URL: ${event.eventUrl}. Error: ${error}`
@@ -288,18 +353,31 @@ async function parseAdditionalInfoFromPage(
 
                     let performerPage: Page | null = null
                     try {
+                        context.logger.debug(
+                            `Parsing ${context.websiteLabel}. Getting performer page for URL: ${lineupItem.url}`
+                        )
                         performerPage = await puppeteerService.getPage(lineupItem.url, {
                             waitUntil: 'domcontentloaded',
                             delay: 15_000
                         })
+                        context.logger.debug(
+                            `Parsing ${context.websiteLabel}. Performer page retrieved for URL: ${lineupItem.url}`
+                        )
                         lineupItem.categories = await parsePerformerCategoriesFromPage(
                             performerPage,
                             context
                         )
                     } finally {
                         if (performerPage) {
+                            context.logger.debug(
+                                `Parsing ${context.websiteLabel}. Closing performer page. Event URL: ${event.eventUrl}`
+                            )
                             try {
                                 await puppeteerService.closePage(performerPage)
+
+                                context.logger.debug(
+                                    `Parsing ${context.websiteLabel}. Performer page closed.`
+                                )
                             } catch (error) {
                                 context.logger.error(
                                     `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close performer page during cleanup. Event URL: ${event.eventUrl}. Error: ${error}`
@@ -312,6 +390,9 @@ async function parseAdditionalInfoFromPage(
                 return { cost, address, lineupItem }
             } finally {
                 if (page) {
+                    context.logger.debug(
+                        `Parsing ${context.websiteLabel}. Closing page in finally block. Event URL: ${event.eventUrl}`
+                    )
                     try {
                         await puppeteerService.closePage(page)
                     } catch (error) {
@@ -319,6 +400,9 @@ async function parseAdditionalInfoFromPage(
                             `Parsing ${context.websiteLabel}. parseAdditionalInfoFromPage: Failed to close page during cleanup (2). Event URL: ${event.eventUrl}. Error: ${error}`
                         )
                     }
+                    context.logger.debug(
+                        `Parsing ${context.websiteLabel}. Page closed in finally block.`
+                    )
                 }
             }
         },
@@ -326,7 +410,7 @@ async function parseAdditionalInfoFromPage(
             attempts: 3,
             logger: context.logger,
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
-            waitTime: [1000, 3000],
+            waitTime: [10_000, 30_000],
             errorMatches: PUPPETEER_ERROR_MATCHES,
             lastAttemptCb: () => ({ cost: null, address: null, lineupItem: null })
         }
