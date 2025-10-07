@@ -11,9 +11,9 @@ import { Utils } from '../utils/utils'
 import { websiteServiceUtils } from './websites/utils'
 import { imageSize } from 'image-size'
 import { dbService } from './db'
-import { eventsService } from './events'
 import { imageService } from './image'
 import { COLLECTION } from '../utils/constants'
+import { AnyBulkWriteOperation } from 'mongodb'
 
 const logger = getLogger('services/imageValidation')
 
@@ -52,7 +52,10 @@ function stop() {
     logger.info('Stopped')
 }
 
-async function processEventValidation(event: IMappedEventRecord): Promise<IMappedEventRecord> {
+async function processEventValidation(event: IMappedEventRecord): Promise<{
+    event: IMappedEventRecord
+    dbOp: AnyBulkWriteOperation<IMappedEventRecord>
+}> {
     const validationReasons: VALIDATION_REASON[] = []
 
     if (!event.event.imageUrl) {
@@ -123,11 +126,26 @@ async function processEventValidation(event: IMappedEventRecord): Promise<IMappe
         set.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.PENDING
     }
 
-    await eventsService.updateEventById(event._id, {
-        $set: set,
-        $addToSet: { validationReasons: { $each: validationReasons } }
-    })
-    return event
+    const dbOp: AnyBulkWriteOperation<IMappedEventRecord> = {
+        updateOne: {
+            filter: { _id: event._id },
+            update: {
+                $set: set,
+                $addToSet: { validationReasons: { $each: validationReasons } }
+            }
+        }
+    }
+
+    return {
+        event: {
+            ...event,
+            ...set,
+            validationReasons: Array.from(
+                new Set([...(event.validationReasons || []), ...validationReasons])
+            )
+        },
+        dbOp
+    }
 }
 
 async function validateImages(options?: {
@@ -158,13 +176,27 @@ async function validateImages(options?: {
 
         logger.info(`Found ${eventsToValidate.length} events to validate`)
 
-        const validatedEvents: IMappedEventRecord[] = []
-
         for (let i = 0; i < eventsToValidate.length; i += CONCURRENCY_LIMIT) {
             const chunk = eventsToValidate.slice(i, i + CONCURRENCY_LIMIT)
             const promises = chunk.map(processEventValidation)
             const results = await Promise.all(promises)
-            validatedEvents.push(...results)
+
+            const { dbOps, updatedEvents } = results.reduce<{
+                dbOps: AnyBulkWriteOperation<IMappedEventRecord>[]
+                updatedEvents: IMappedEventRecord[]
+            }>(
+                (acc, result) => {
+                    acc.dbOps.push(result.dbOp)
+                    acc.updatedEvents.push(result.event)
+                    return acc
+                },
+                { dbOps: [], updatedEvents: [] }
+            )
+
+            await dbService.bulkWrite(COLLECTION.EVENTS, dbOps)
+
+            websiteServiceUtils.addEventsToAllQueues(updatedEvents)
+
             if (options?.onChunkComplete) {
                 await options.onChunkComplete(
                     Math.floor(i / CONCURRENCY_LIMIT) + 1,
@@ -172,10 +204,6 @@ async function validateImages(options?: {
                 )
             }
             await Utils.sleep(DELAY_BETWEEN_CHUNKS)
-        }
-
-        if (validatedEvents.length) {
-            websiteServiceUtils.addEventsToAllQueues(validatedEvents)
         }
     } catch (error) {
         logger.error('An error occurred during image validation:', error)
