@@ -304,7 +304,7 @@ async function _setupBot(botId: string) {
                 }
 
                 // getCountOfErroredEvents
-                if (!shortEvent.postedAt && shortEvent.error) {
+                if (shortEvent.error) {
                     counters.eventsWithErrorCount++
                 }
 
