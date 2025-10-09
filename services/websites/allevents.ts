@@ -367,7 +367,7 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
                         },
                         context,
                         {
-                            delayRange: [1000, 7000],
+                            delayRange: [10_000, 20_000],
                             itemsToParse: ['cost', 'tags', 'lineup']
                         }
                     )
