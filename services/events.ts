@@ -241,6 +241,9 @@ async function setEventError(
             error,
             status
         },
+        $unset: {
+            postedAt: 1
+        },
         ...(validationReason
             ? {
                   $push: {
