@@ -1274,7 +1274,7 @@ function addEventsToQueue(
 
 let i = 0
 async function _processQueue() {
-    const STALLED_TIMEOUT = 20 * 60 * 1000 // 20 minutes
+    const STALLED_TIMEOUT = 5 * 60 * 1000 // 5 minutes
 
     // Watchdog for stalled bots
     for (const botId in botRecords) {
