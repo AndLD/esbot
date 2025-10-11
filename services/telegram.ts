@@ -597,6 +597,8 @@ async function _setupBot(botId: string) {
             const messagesInQueue = _getTotalMessagesOnQueue()
             message += `\n\nMessages queue items: ${messagesInQueue}`
             message += `\nGenerate tags queue items: ${aiService.getGenerateTagsQueueItemsCount()}`
+
+            await ctx.reply(message)
         } else if (message === 'ping') {
             await ctx.reply("I'm alive")
         } else if (message.startsWith('start_all_services')) {
