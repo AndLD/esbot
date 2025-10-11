@@ -991,26 +991,35 @@ export const Utils = {
         url: string,
         maxAttempt = 5,
         waitTime = 2000,
-        attempt = 1
+        attempt = 1,
+        timeout = 120_000
     ): Promise<Buffer | null> {
         try {
-            const response = await axios.get(url, { responseType: 'arraybuffer' })
+            logger.debug(`Downloading image from URL: ${url}, attempt ${attempt}...`)
+            const response = await axios.get(url, {
+                responseType: 'arraybuffer',
+                timeout
+            })
+            logger.debug(`Image downloaded successfully from URL: ${url}`)
             return Buffer.from(response.data, 'binary')
         } catch (error) {
             const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
             const isGetAddrInfoError = (error as AxiosError).toString().includes('getaddrinfo')
             const isSocketHangUp = (error as AxiosError).toString().includes('socket hang up')
+            const isTimeoutError = (error as AxiosError).toString().includes('timeout')
 
             if ((error as AxiosError).status === 404) {
                 logger.error(`404 for image URL: ${url}`)
                 return null
-            } else if (isAggregateError || isGetAddrInfoError || isSocketHangUp) {
+            } else if (isAggregateError || isGetAddrInfoError || isSocketHangUp || isTimeoutError) {
                 const message = `${
                     isAggregateError
                         ? 'AggregateError'
                         : isGetAddrInfoError
                           ? 'getaddrinfo error'
-                          : 'Socket hang up'
+                          : isTimeoutError
+                            ? 'Timeout error'
+                            : 'Socket hang up'
                 } for image URL: ${url}`
 
                 if (attempt <= maxAttempt) {
