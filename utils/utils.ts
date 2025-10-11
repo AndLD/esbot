@@ -995,12 +995,10 @@ export const Utils = {
         timeout = 120_000
     ): Promise<Buffer | null> {
         try {
-            logger.debug(`Downloading image from URL: ${url}, attempt ${attempt}...`)
             const response = await axios.get(url, {
                 responseType: 'arraybuffer',
                 timeout
             })
-            logger.debug(`Image downloaded successfully from URL: ${url}`)
             return Buffer.from(response.data, 'binary')
         } catch (error) {
             const isAggregateError = (error as AxiosError).toString().includes('AggregateError')
