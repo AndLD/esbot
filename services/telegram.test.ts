@@ -154,7 +154,8 @@ describe('telegramService', () => {
                 bot: new (Telegraf as any)('token1'),
                 queuedMessages: 0,
                 locked: false,
-                retryAfter: 0
+                retryAfter: 0,
+                lastMessageProcessedAt: Date.now()
             } as any
             telegramService.__private__.messagesQueue.set('1', { _id: '1' } as any)
 
@@ -169,6 +170,94 @@ describe('telegramService', () => {
             // The jitter sleep should have been called inside the .finally() block.
             expect(sleepSpy).toHaveBeenCalled()
             expect(sleepSpy).toHaveBeenCalledWith(expect.any(Number))
+        })
+    })
+
+    describe('watchdog', () => {
+        it('should reset a stalled bot', async () => {
+            // 1. Setup
+            const STALLED_TIMEOUT = 20 * 60 * 1000 // 20 minutes
+            const botId = 'stalled-bot'
+            telegramService.__private__.botRecords[botId] = {
+                bot: new (Telegraf as any)('token'),
+                queuedMessages: 10,
+                locked: false,
+                retryAfter: 0,
+                lastMessageProcessedAt: Date.now() - STALLED_TIMEOUT - 1
+            } as any
+
+            // 2. Execute
+            await telegramService.__private__._processQueue()
+
+            // 3. Assert
+            expect(telegramService.__private__.botRecords[botId].queuedMessages).toBe(0)
+        })
+
+        it('should not reset a non-stalled bot', async () => {
+            // 1. Setup
+            const botId = 'non-stalled-bot'
+            telegramService.__private__.botRecords[botId] = {
+                bot: new (Telegraf as any)('token'),
+                queuedMessages: 10,
+                locked: false,
+                retryAfter: 0,
+                lastMessageProcessedAt: Date.now()
+            } as any
+
+            // 2. Execute
+            await telegramService.__private__._processQueue()
+
+            // 3. Assert
+            expect(telegramService.__private__.botRecords[botId].queuedMessages).toBe(10)
+        })
+
+        it('should not reset a locked bot', async () => {
+            // 1. Setup
+            const STALLED_TIMEOUT = 20 * 60 * 1000 // 20 minutes
+            const botId = 'locked-bot'
+            telegramService.__private__.botRecords[botId] = {
+                bot: new (Telegraf as any)('token'),
+                queuedMessages: 10,
+                locked: true,
+                retryAfter: 0,
+                lastMessageProcessedAt: Date.now() - STALLED_TIMEOUT - 1
+            } as any
+
+            // 2. Execute
+            await telegramService.__private__._processQueue()
+
+            // 3. Assert
+            expect(telegramService.__private__.botRecords[botId].queuedMessages).toBe(10)
+        })
+
+        it('should update lastMessageProcessedAt on unlock', async () => {
+            // 1. Setup
+            const postMessagesBulkSpy = jest
+                .spyOn(telegramService, 'postMessagesBulk')
+                .mockResolvedValue(undefined)
+            const botId = 'test-bot'
+            const initialTimestamp = Date.now() - 10000
+
+            telegramService.__private__.botRecords[botId] = {
+                bot: new (Telegraf as any)('token'),
+                queuedMessages: 0,
+                locked: false,
+                retryAfter: 0,
+                lastMessageProcessedAt: initialTimestamp
+            } as any
+            telegramService.__private__.messagesQueue.set('1', { _id: '1' } as any)
+
+            // 2. Execute
+            await telegramService.__private__._processQueue()
+
+            // The postMessagesBulk promise resolves instantly, and its .finally() is scheduled.
+            // We wait for the next tick in the event loop to allow the finally block to execute.
+            await new Promise((resolve) => setImmediate(resolve))
+
+            // 3. Assert
+            expect(telegramService.__private__.botRecords[botId].lastMessageProcessedAt).toBeGreaterThan(
+                initialTimestamp
+            )
         })
     })
 
