@@ -148,7 +148,7 @@ async function parseAdditionalInfoForEvent(
             attempts: 3,
             logger: context.logger,
             logPrefix: `Parsing ${context.websiteLabel}. Parsing additional info for event. Event URL: ${event.eventUrl}`,
-            waitTime: [1000, 3000],
+            waitTime: [120_000, 180_000],
             errorMatches: PUPPETEER_ERROR_MATCHES,
             lastAttemptCb: () => ({ cost: null, tags: null, lineup: null })
         }
@@ -238,6 +238,7 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
     const WEBSITE_URL = WEBSITES[WEBSITE_LABEL]
     const apiBaseUrl = WEBSITES_API[WEBSITE_URL].apiBaseUrl
     const context = websiteServiceUtils.getInitialQueryContext(WEBSITE_LABEL, {
+        delayRange: [2000, 5000],
         FIRST_PAGE_NUMBER: 0
     })
 
