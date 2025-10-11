@@ -525,6 +525,20 @@ async function _setupBot(botId: string) {
                     [WEBSITES.VIVIDSEATS]: 0,
                     OTHER: 0
                 } as Record<WEBSITES | 'OTHER', number>,
+                eventsCountByWebsites: {
+                    [WEBSITES.RA]: 0,
+                    [WEBSITES.DICE]: 0,
+                    [WEBSITES.TICKETMASTER]: 0,
+                    [WEBSITES.AXS]: 0,
+                    [WEBSITES.EVENTBRITE]: 0,
+                    [WEBSITES.ALLEVENTS]: 0,
+                    [WEBSITES.TODAYTIX]: 0,
+                    [WEBSITES.STUBHUB]: 0,
+                    [WEBSITES.LIVENATION]: 0,
+                    [WEBSITES.SEATGEEK]: 0,
+                    [WEBSITES.VIVIDSEATS]: 0,
+                    OTHER: 0
+                } as Record<WEBSITES | 'OTHER', number>,
                 eventsCountByWebsitesAndPostedAt: {
                     [WEBSITES.RA]: 0,
                     [WEBSITES.DICE]: 0,
@@ -572,11 +586,27 @@ async function _setupBot(botId: string) {
                         counters.eventsCountByWebsitesReadyDuplication.OTHER++
                     }
                 }
+
+                // Count events by websites
+                if (counters.eventsCountByWebsites) {
+                    if (shortEvent.event.websiteBaseUrl in counters.eventsCountByWebsites) {
+                        counters.eventsCountByWebsites[shortEvent.event.websiteBaseUrl]++
+                    } else {
+                        counters.eventsCountByWebsites.OTHER = 1
+                    }
+                }
             }
 
             let message = `Env: ${environment}.\n`
 
             message += `\nPosted events: ${counters.postedEventsCount}`
+
+            message += `\n\nEvents by WEBSITES:`
+            Object.keys(counters.eventsCountByWebsites).length
+                ? Object.entries(counters.eventsCountByWebsites).forEach((entry) => {
+                      message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
+                  })
+                : '\n-'
 
             message += `\n\nEvents by WEBSITES (duplication status is READY):`
             Object.keys(counters.eventsCountByWebsitesReadyDuplication).length
