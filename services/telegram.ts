@@ -504,6 +504,99 @@ async function _setupBot(botId: string) {
             message += `\nImage OCR queue items: ${imageOcrService.getQueueItemsCount()}`
 
             await ctx.reply(message)
+        } else if (message === 'getstat') {
+            const websites = jsonService.getData().websites
+
+            const shortEvents = await eventsService.getAllShortEvents()
+
+            const counters = {
+                postedEventsCount: 0,
+                eventsCountByWebsitesReadyDuplication: {
+                    [WEBSITES.RA]: 0,
+                    [WEBSITES.DICE]: 0,
+                    [WEBSITES.TICKETMASTER]: 0,
+                    [WEBSITES.AXS]: 0,
+                    [WEBSITES.EVENTBRITE]: 0,
+                    [WEBSITES.ALLEVENTS]: 0,
+                    [WEBSITES.TODAYTIX]: 0,
+                    [WEBSITES.STUBHUB]: 0,
+                    [WEBSITES.LIVENATION]: 0,
+                    [WEBSITES.SEATGEEK]: 0,
+                    [WEBSITES.VIVIDSEATS]: 0,
+                    OTHER: 0
+                } as Record<WEBSITES | 'OTHER', number>,
+                eventsCountByWebsitesAndPostedAt: {
+                    [WEBSITES.RA]: 0,
+                    [WEBSITES.DICE]: 0,
+                    [WEBSITES.TICKETMASTER]: 0,
+                    [WEBSITES.AXS]: 0,
+                    [WEBSITES.EVENTBRITE]: 0,
+                    [WEBSITES.ALLEVENTS]: 0,
+                    [WEBSITES.TODAYTIX]: 0,
+                    [WEBSITES.STUBHUB]: 0,
+                    [WEBSITES.LIVENATION]: 0,
+                    [WEBSITES.SEATGEEK]: 0,
+                    [WEBSITES.VIVIDSEATS]: 0,
+                    OTHER: 0
+                } as Record<WEBSITES | 'OTHER', number>
+            }
+
+            for (const shortEvent of shortEvents) {
+                // getCountOfEventsByPostedAtExist(true) and getCountOfEventsByPostedAtExist(false)
+                if (
+                    (shortEvent.status === EVENT_STATUS.READY ||
+                        shortEvent.status === EVENT_STATUS.VALIDATION) &&
+                    shortEvent.postedAt
+                ) {
+                    counters.postedEventsCount++
+
+                    if (
+                        shortEvent.event.websiteBaseUrl in counters.eventsCountByWebsitesAndPostedAt
+                    ) {
+                        counters.eventsCountByWebsitesAndPostedAt[shortEvent.event.websiteBaseUrl]++
+                    } else {
+                        counters.eventsCountByWebsitesAndPostedAt.OTHER = 1
+                    }
+                }
+
+                if (shortEvent.duplicationStatus === EVENT_DUPLICATION_STATUS.READY) {
+                    // Count events by websites (event duplication status is READY)
+                    if (
+                        shortEvent.event.websiteBaseUrl in
+                        counters.eventsCountByWebsitesReadyDuplication
+                    ) {
+                        counters.eventsCountByWebsitesReadyDuplication[
+                            shortEvent.event.websiteBaseUrl
+                        ]++
+                    } else {
+                        counters.eventsCountByWebsitesReadyDuplication.OTHER++
+                    }
+                }
+            }
+
+            let message = `Env: ${environment}.\n`
+
+            message += `\nPosted events: ${counters.postedEventsCount}`
+
+            message += `\n\nEvents by WEBSITES (duplication status is READY):`
+            Object.keys(counters.eventsCountByWebsitesReadyDuplication).length
+                ? Object.entries(counters.eventsCountByWebsitesReadyDuplication).forEach(
+                      (entry) => {
+                          message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
+                      }
+                  )
+                : '\n-'
+
+            message += `\n\nEvents by WEBSITES (posted):`
+            Object.keys(counters.eventsCountByWebsitesAndPostedAt).length
+                ? Object.entries(counters.eventsCountByWebsitesAndPostedAt).forEach((entry) => {
+                      message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
+                  })
+                : '\n-'
+
+            const messagesInQueue = _getTotalMessagesOnQueue()
+            message += `\n\nMessages queue items: ${messagesInQueue}`
+            message += `\nGenerate tags queue items: ${aiService.getGenerateTagsQueueItemsCount()}`
         } else if (message === 'ping') {
             await ctx.reply("I'm alive")
         } else if (message.startsWith('start_all_services')) {
