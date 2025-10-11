@@ -69,7 +69,8 @@ async function init() {
             bot: new Telegraf(token),
             queuedMessages: 0,
             locked: false,
-            retryAfter: 0
+            retryAfter: 0,
+            lastMessageProcessedAt: Date.now()
         }
         const botRecordId = crypto.randomUUID()
         botRecords[botRecordId] = botRecord
@@ -405,18 +406,18 @@ async function _setupBot(botId: string) {
             message += `\n\nBots (count of bots: ${Object.keys(botRecords).length}):\n${Object.values(
                 botRecords
             )
-                .map(
-                    (botRecord) =>
-                        `${
-                            botRecord.locked
-                                ? `❌ ${botRecord.bot.botInfo?.first_name}. ${
-                                      botRecord.retryAfter
-                                          ? `Retry After ${botRecord.retryAfter.toFixed(2)}s`
-                                          : ''
-                                  }`
-                                : `✅ ${botRecord.bot.botInfo?.first_name}`
-                        }`
-                )
+                .map((botRecord) => {
+                    const botName = `${botRecord.bot.botInfo?.first_name} (${botRecord.queuedMessages})`
+                    return `${
+                        botRecord.locked
+                            ? `❌ ${botName}. ${
+                                  botRecord.retryAfter
+                                      ? `Retry After ${botRecord.retryAfter.toFixed(2)}s`
+                                      : ''
+                              }`
+                            : `✅ ${botName}`
+                    }`
+                })
                 .join('\n')}`
 
             message += '\n\nWebsites:'
@@ -1179,6 +1180,7 @@ async function postMessagesBulk(botId: string, messages: IMessageQueueRecord[]) 
             } finally {
                 if (!retried) {
                     telegramService.__private__._decrementBotQueuedMessages(botId)
+                    botRecords[botId].lastMessageProcessedAt = Date.now()
                 }
             }
         }
@@ -1272,6 +1274,24 @@ function addEventsToQueue(
 
 let i = 0
 async function _processQueue() {
+    const STALLED_TIMEOUT = 20 * 60 * 1000 // 20 minutes
+
+    // Watchdog for stalled bots
+    for (const botId in botRecords) {
+        const botRecord = botRecords[botId]
+        if (
+            botRecord.queuedMessages > 0 &&
+            !botRecord.locked &&
+            Date.now() - botRecord.lastMessageProcessedAt > STALLED_TIMEOUT
+        ) {
+            logger.warn(
+                `Bot ${botId} appears to be stalled with ${botRecord.queuedMessages} queued messages. Resetting counter.`
+            )
+            botRecord.queuedMessages = 0
+            botRecord.lastMessageProcessedAt = Date.now() // Update timestamp to prevent immediate re-triggering
+        }
+    }
+
     i++
     const botIds = Object.keys(botRecords)
 
@@ -1306,6 +1326,7 @@ async function _processQueue() {
                     const jitter = Math.random() * 1000
                     await Utils.sleep(jitter)
                     botRecord.locked = false
+                    botRecord.lastMessageProcessedAt = Date.now()
                 })
             }
         }

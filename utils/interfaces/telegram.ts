@@ -26,6 +26,7 @@ export interface ITelegramBotRecord {
     queuedMessages: number
     locked: boolean
     retryAfter: number
+    lastMessageProcessedAt: number
 }
 
 export interface IMessageQueueRecord {
