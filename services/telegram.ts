@@ -284,6 +284,20 @@ async function _setupBot(botId: string) {
                     [WEBSITES.SEATGEEK]: 0,
                     [WEBSITES.VIVIDSEATS]: 0,
                     OTHER: 0
+                } as Record<WEBSITES | 'OTHER', number>,
+                eventsCountByWebsitesAndPostedAt: {
+                    [WEBSITES.RA]: 0,
+                    [WEBSITES.DICE]: 0,
+                    [WEBSITES.TICKETMASTER]: 0,
+                    [WEBSITES.AXS]: 0,
+                    [WEBSITES.EVENTBRITE]: 0,
+                    [WEBSITES.ALLEVENTS]: 0,
+                    [WEBSITES.TODAYTIX]: 0,
+                    [WEBSITES.STUBHUB]: 0,
+                    [WEBSITES.LIVENATION]: 0,
+                    [WEBSITES.SEATGEEK]: 0,
+                    [WEBSITES.VIVIDSEATS]: 0,
+                    OTHER: 0
                 } as Record<WEBSITES | 'OTHER', number>
             }
 
@@ -295,6 +309,14 @@ async function _setupBot(botId: string) {
                     shortEvent.postedAt
                 ) {
                     counters.postedEventsCount++
+
+                    if (
+                        shortEvent.event.websiteBaseUrl in counters.eventsCountByWebsitesAndPostedAt
+                    ) {
+                        counters.eventsCountByWebsitesAndPostedAt[shortEvent.event.websiteBaseUrl]++
+                    } else {
+                        counters.eventsCountByWebsitesAndPostedAt.OTHER = 1
+                    }
                 } else if (
                     (shortEvent.status === EVENT_STATUS.READY ||
                         shortEvent.status === EVENT_STATUS.VALIDATION) &&
@@ -466,6 +488,13 @@ async function _setupBot(botId: string) {
                           message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
                       }
                   )
+                : '\n-'
+
+            message += `\n\nEvents by WEBSITES (posted):`
+            Object.keys(counters.eventsCountByWebsitesAndPostedAt).length
+                ? Object.entries(counters.eventsCountByWebsitesAndPostedAt).forEach((entry) => {
+                      message += `\n- ${Utils.getEnumKeyByValue(WEBSITES, entry[0]) || 'OTHER'}: ${entry[1]}`
+                  })
                 : '\n-'
 
             const messagesInQueue = _getTotalMessagesOnQueue()
