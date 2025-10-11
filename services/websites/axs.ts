@@ -128,7 +128,7 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
         delayRange: [2000, 10_000],
         defaultCurrency: 'USD',
         MAX_PAGING_DEPTH: 3000,
-        MAX_ITERATION: 1000
+        MAX_ITERATION: 2000
     })
 
     const { from, to } = Utils.getDateRange()
