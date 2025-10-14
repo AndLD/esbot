@@ -114,6 +114,8 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             event.venue.countryCode
         )
 
+        const minAge = Utils.parseMinAge(event.name)
+
         return {
             websiteBaseUrl: WEBSITES.VIVIDSEATS,
             sourceEventId: event.id.toString(),
@@ -122,7 +124,7 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
             startDate: Utils.normalizeDate(event.utcDate),
             endDate: null,
             category: categories,
-            ...Utils.getAllTagFields(tags, event.name),
+            ...Utils.getAllTagFields(tags, { eventTextToParseTags: event.name, minAge }),
             venue: {
                 title: event.venue.name,
                 venueUrl: `${WEBSITES.VIVIDSEATS}${event.venue.webPath}`,
@@ -131,7 +133,7 @@ function getMapEventFn(context: QueryContext): (event: IEvent) => IMappedEvent {
                 address: `${event.venue.address1}, ${event.venue.city}, ${event.venue.state} ${event.venue.postalCode}, ${event.venue.countryCode}`,
                 id: event.venue.id.toString()
             },
-            minAge: Utils.parseMinAge(event.name),
+            minAge,
             lineup: event.performers.map((performer) => ({
                 name: performer.name,
                 url: `${WEBSITES.VIVIDSEATS}${performer.webPath}`

@@ -21,6 +21,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         event.venue.country
     )
 
+    const minAge = Utils.parseMinAge(event.title)
+
     return {
         websiteBaseUrl: WEBSITES.SEATGEEK,
         sourceEventId: event.id.toString(),
@@ -29,7 +31,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: Utils.normalizeDate(event.datetime_utc),
         endDate: event.enddatetime_utc || null,
         category: tags,
-        ...Utils.getAllTagFields(tags, event.title),
+        ...Utils.getAllTagFields(tags, { eventTextToParseTags: event.title, minAge }),
         venue: event.venue
             ? {
                   title: event.venue.name,
@@ -40,7 +42,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                   id: event.venue.id.toString()
               }
             : null,
-        minAge: Utils.parseMinAge(event.title),
+        minAge,
         lineup: event.performers.map((performer) => ({
             name: performer.name,
             url: performer.url

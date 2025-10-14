@@ -210,6 +210,8 @@ function mapEvent(event: IEvent): IMappedEvent {
           )
         : null
 
+    const minAge = event.ageRestrictions?.legalAgeEnforced ? 18 : null
+
     return {
         websiteBaseUrl: WEBSITES.TICKETMASTER,
         sourceEventId: event.id,
@@ -222,7 +224,10 @@ function mapEvent(event: IEvent): IMappedEvent {
                   types.length ? ` (${Array.from(new Set(types)).join(', ')})` : ''
               }`
             : null,
-        ...Utils.getAllTagFields([...categories, ...types], event.name),
+        ...Utils.getAllTagFields([...categories, ...types], {
+            eventTextToParseTags: event.name,
+            minAge
+        }),
         venue: event._embedded.venues
             ? {
                   title: event._embedded.venues[0].name,
@@ -235,7 +240,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                   id: event._embedded.venues[0].id || null
               }
             : null,
-        minAge: event.ageRestrictions?.legalAgeEnforced ? 18 : null,
+        minAge,
         lineup:
             event._embedded.attractions?.map((attraction) => ({
                 name: attraction.name,

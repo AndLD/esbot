@@ -324,6 +324,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         event.venue.location.country
     )
 
+    const minAge = Utils.parseMinAge(event.name)
+
     return {
         websiteBaseUrl: WEBSITES.LIVENATION,
         sourceEventId: getEventId(event),
@@ -340,7 +342,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                   )
                 : null),
         category: null,
-        ...Utils.getAllTagFields(null, event.name),
+        ...Utils.getAllTagFields(null, { eventTextToParseTags: event.name, minAge }),
         venue: {
             title: event.venue.name,
             venueUrl: event.venue.url || null,
@@ -351,7 +353,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                 : null,
             id: event.venue.tm_id
         },
-        minAge: Utils.parseMinAge(event.name),
+        minAge,
         lineup,
         artists,
         eventUrl: event.url,

@@ -43,6 +43,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         event.primary_venue.address.country
     )
 
+    const minAge = parseMinAge(event.name)
+
     return {
         websiteBaseUrl: WEBSITES.EVENTBRITE,
         sourceEventId: event.id,
@@ -62,7 +64,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                 .map((tag) => tag.display_name) || null,
         ...Utils.getAllTagFields(
             event.tags?.map((tag) => tag.display_name),
-            `${event.name} ${event.summary || ''}`
+            { eventTextToParseTags: `${event.name} ${event.summary || ''}`, minAge }
         ),
         venue: event.primary_venue
             ? {
@@ -74,7 +76,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                   id: event.primary_venue.id || null
               }
             : null,
-        minAge: parseMinAge(event.name),
+        minAge,
         lineup: null, // Eventbrite API does not provide lineup details
         artists: [], // Eventbrite API does not provide artist details
         summary: event.summary,

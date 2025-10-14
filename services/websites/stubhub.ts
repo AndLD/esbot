@@ -436,7 +436,7 @@ async function applyAdditionalInfoForEvent(
 
             const { initialTags, processedTags, tags } = Utils.getAllTagFields(
                 [...(event.initialTags || []), ...result.lineupItem.categories],
-                event.title
+                { eventTextToParseTags: event.title, minAge: event.minAge }
             )
             event.initialTags = initialTags
             event.processedTags = processedTags
@@ -455,6 +455,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         COUNTRIES.USA
     )
 
+    const minAge = Utils.parseMinAge(event.name)
+
     return {
         websiteBaseUrl: WEBSITES.STUBHUB,
         sourceEventId: event.eventId.toString(),
@@ -463,7 +465,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: getEventStartDate(event),
         endDate: null, // StubHub API does not provide end date
         category,
-        ...Utils.getAllTagFields(tags, event.name),
+        ...Utils.getAllTagFields(tags, { eventTextToParseTags: event.name, minAge }),
         venue: {
             title: event.venueName || null,
             venueUrl: null, // StubHub API does not provide venue URL
@@ -472,7 +474,7 @@ function mapEvent(event: IEvent): IMappedEvent {
             address: event.formattedVenueLocation || null,
             id: event.venueId ? event.venueId.toString() : null
         },
-        minAge: Utils.parseMinAge(event.name), // StubHub API does not provide minimum age
+        minAge, // StubHub API does not provide minimum age
         lineup: null, // StubHub API does not provide lineup
         artists: [], // StubHub API does not provide artist information
         eventUrl: event.url || null,
