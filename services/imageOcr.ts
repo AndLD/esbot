@@ -134,7 +134,10 @@ async function _processSingleEvent(
         const imageOcrTags = text
             ? Utils.filterOutUnrecognizedTags(Utils.escapeTags(text.split(' ')))
             : []
-        const refinedTags = Utils.refineTags(eventRecord.event.processedTags || [], imageOcrTags)
+        const refinedTags = Utils.refineTags(eventRecord.event.processedTags || [], {
+            eventTextToParseTags: imageOcrTags,
+            minAge: eventRecord.event.minAge
+        })
 
         update = {
             'event.imageOcrText': text,

@@ -32,9 +32,14 @@ import { Logger } from 'log4js'
 import axios, { AxiosError } from 'axios'
 import { IMessageQueueRecord } from './interfaces/telegram'
 
-function applyTagExclusionRules(finalTags: Set<string>, initialTagsSet: Set<string>): Set<string> {
-    for (const rule of TAG_EXCLUSION_RULES) {
-        const ruleIsActive = rule.ifPresent.some((tag) => finalTags.has(tag))
+function applyTagExclusionRules(
+    finalTags: Set<string>,
+    initialTagsSet: Set<string>,
+    additionalTagExclusionRules?: ITagExclusionRule[]
+): Set<string> {
+    const allRules = [...TAG_EXCLUSION_RULES, ...(additionalTagExclusionRules || [])]
+    for (const rule of allRules) {
+        const ruleIsActive = !rule.ifPresent || rule.ifPresent.some((tag) => finalTags.has(tag))
 
         if (ruleIsActive) {
             let tagsToRemove = [...rule.thenRemove]
@@ -266,7 +271,10 @@ export const Utils = {
 
         return escapedTags
     },
-    refineTags(tags: string[] | null, eventTextToParseTags?: string | string[]) {
+    refineTags(
+        tags: string[] | null,
+        options?: { eventTextToParseTags?: string | string[]; minAge: number | null }
+    ) {
         const escapedTags = Utils.escapeTags(tags || [])
 
         const processTags = (tagsToProcess: string[], currentTags: string[]) => {
@@ -301,11 +309,11 @@ export const Utils = {
             processTags(escapedTags, escapedTags)
         }
 
-        if (eventTextToParseTags) {
+        if (options?.eventTextToParseTags) {
             const eventTextTags = Utils.escapeTags(
-                Array.isArray(eventTextToParseTags)
-                    ? eventTextToParseTags
-                    : eventTextToParseTags.split(' ')
+                Array.isArray(options.eventTextToParseTags)
+                    ? options.eventTextToParseTags
+                    : options.eventTextToParseTags.split(' ')
             )
             processTags(eventTextTags, escapedTags)
         }
@@ -313,7 +321,17 @@ export const Utils = {
         let finalTags = new Set(escapedTags)
         const initialTagsSet = new Set(Utils.escapeTags(tags || []))
 
-        finalTags = applyTagExclusionRules(finalTags, initialTagsSet)
+        const additionalTagExclusionRules: ITagExclusionRule[] = []
+
+        if (options?.minAge && options.minAge >= 18) {
+            additionalTagExclusionRules.push({
+                thenRemove: ['#family'],
+                removeNestedTags: true,
+                forceInitialTagDelete: true
+            })
+        }
+
+        finalTags = applyTagExclusionRules(finalTags, initialTagsSet, additionalTagExclusionRules)
 
         TAGS_TO_BE_REMOVED.forEach((tagToRemove) => {
             finalTags.delete(tagToRemove)
@@ -321,9 +339,12 @@ export const Utils = {
 
         return Array.from(finalTags)
     },
-    getAllTagFields(tags: string[] | null | undefined, eventTextToParseTags: string) {
+    getAllTagFields(
+        tags: string[] | null | undefined,
+        options: { eventTextToParseTags: string; minAge: number | null }
+    ) {
         const initialTags = tags ? Utils.escapeTags(tags) : null
-        const processedTags = Utils.refineTags(initialTags, eventTextToParseTags)
+        const processedTags = Utils.refineTags(initialTags, options)
 
         const result = {
             initialTags,
@@ -332,7 +353,7 @@ export const Utils = {
         }
 
         logger.debug(
-            `getAllTagFields result: ${JSON.stringify(result)}; eventTextToParseTags="${eventTextToParseTags}"`
+            `getAllTagFields result: ${JSON.stringify(result)}; eventTextToParseTags="${options.eventTextToParseTags}"`
         )
 
         return result
@@ -1423,7 +1444,8 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
             'Holiday Specials': [
                 'holiday event',
                 'christmas',
-                'halloween',
+                // TODO: Move to category?
+                // 'halloween',
                 'easter',
                 'valentine',
                 'santa',
@@ -1465,7 +1487,7 @@ export const TAGS_TO_BE_REMOVED = []
 export const QUESTIONABLE_TAGS_TO_VALIDATE = ['#gig']
 
 interface ITagExclusionRule {
-    ifPresent: string[]
+    ifPresent?: string[]
     thenRemove: string[]
     removeNestedTags?: boolean
     forceInitialTagDelete?: boolean

@@ -216,6 +216,16 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                             ? event.tags_types.map((tags_type) => tags_type.value.split(':')).flat()
                             : null
 
+                    const minAge = event.about.highlights
+                        .find((highlight) => highlight.type === 'age_restriction')
+                        ?.title.match(/\d+(?=\+)/)?.[0]
+                        ? parseInt(
+                              event.about.highlights
+                                  .find((highlight) => highlight.type === 'age_restriction')
+                                  ?.title.match(/\d+(?=\+)/)?.[0]!
+                          )
+                        : null
+
                     const mappedEvent: IMappedEvent = {
                         websiteBaseUrl: WEBSITES.DICE,
                         sourceEventId: event.id,
@@ -236,7 +246,10 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                                       })
                                       .join(', ')
                                 : event.event_tag,
-                        ...Utils.getAllTagFields(tags, event.name),
+                        ...Utils.getAllTagFields(tags, {
+                            eventTextToParseTags: event.name,
+                            minAge
+                        }),
                         venue: {
                             title: event.venues[0].name,
                             venueUrl: `${WEBSITES.DICE}/venue/${event.venues[0].perm_name}`,
@@ -245,15 +258,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                             address: event.venues[0].address,
                             id: event.venues[0].id
                         },
-                        minAge: event.about.highlights
-                            .find((highlight) => highlight.type === 'age_restriction')
-                            ?.title.match(/\d+(?=\+)/)?.[0]
-                            ? parseInt(
-                                  event.about.highlights
-                                      .find((highlight) => highlight.type === 'age_restriction')
-                                      ?.title.match(/\d+(?=\+)/)?.[0]!
-                              )
-                            : null,
+                        minAge,
                         lineup: event.summary_lineup.top_artists?.length
                             ? event.summary_lineup.top_artists
                                   .map((artist) => artist.name)

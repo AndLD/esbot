@@ -51,7 +51,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: Utils.normalizeDate(event.eventStartDatetimeUtc),
         endDate: event.eventEndDatetimeUtc,
         category: categories,
-        ...Utils.getAllTagFields(categories, title),
+        ...Utils.getAllTagFields(categories, { eventTextToParseTags: title, minAge }),
         venue: event.venue
             ? {
                   title: event.venue.venueTitle,

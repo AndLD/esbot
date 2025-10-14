@@ -121,6 +121,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         COUNTRIES.USA
     )
 
+    const minAge = Utils.parseMinAge(event.description)
+
     return {
         websiteBaseUrl: WEBSITES.TODAYTIX,
         sourceEventId: event.id.toString(),
@@ -129,7 +131,10 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: Utils.formatDateShortToISOString(event.startDate),
         endDate: Utils.formatDateShortToISOString(event.endDate) || null,
         category: event.category?.name || null,
-        ...Utils.getAllTagFields(tags, event.name),
+        ...Utils.getAllTagFields(tags, {
+            eventTextToParseTags: event.name,
+            minAge
+        }),
         venue: {
             title: event.venue || null,
             venueUrl: event.venueUrl || null,
@@ -138,7 +143,7 @@ function mapEvent(event: IEvent): IMappedEvent {
             address: null,
             id: event.venueId ? event.venueId.toString() : null
         },
-        minAge: Utils.parseMinAge(event.description),
+        minAge,
         lineup: null, // TODAYTIX API does not provide lineup details
         artists: [], // TODAYTIX API does not provide artist details
         summary: null,

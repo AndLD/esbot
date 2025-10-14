@@ -382,6 +382,8 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                         COUNTRIES.USA
                     )
 
+                    const minAge = event.minimumAge
+
                     return {
                         websiteBaseUrl: WEBSITES.RA,
                         sourceEventId: event.id,
@@ -390,7 +392,10 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                         startDate: Utils.normalizeDate(event.startTime),
                         endDate: event.endTime,
                         category: tags.join(' - '),
-                        ...Utils.getAllTagFields(tags, event.title),
+                        ...Utils.getAllTagFields(tags, {
+                            eventTextToParseTags: event.title,
+                            minAge
+                        }),
                         venue: {
                             title: event.venue.name,
                             venueUrl: event.venue.contentUrl
@@ -401,7 +406,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                             address: event.venue.address,
                             id: event.venue.id
                         },
-                        minAge: event.minimumAge,
+                        minAge,
                         lineup: formatLineup(event.lineup, event.artists),
                         artists: event.artists.map((artist) => ({
                             id: artist.id,

@@ -196,6 +196,8 @@ function mapEvent(event: IEvent): IMappedEvent {
         address = Utils.normalizeAddress(address)
     }
 
+    const minAge = Utils.parseMinAge(event.label)
+
     return {
         websiteBaseUrl: WEBSITES.ALLEVENTS,
         sourceEventId: event.event_id,
@@ -204,7 +206,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         startDate: formatDate(event.start_time),
         endDate: event.end_time ? formatDate(event.end_time) : null,
         category: event.categories || null,
-        ...Utils.getAllTagFields(event.tags, event.eventname),
+        ...Utils.getAllTagFields(event.tags, { eventTextToParseTags: event.eventname, minAge }),
         venue: event.venue
             ? {
                   title: event.venue.full_address ? venueTitle : null,
@@ -218,7 +220,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                   id: null // ALLEVENTS API does not provide venue IDs
               }
             : null,
-        minAge: Utils.parseMinAge(event.label),
+        minAge,
         lineup: null, // ALLEVENTS API does not provide lineup details
         artists: [], // ALLEVENTS API does not provide artist details
         summary: null, // ALLEVENTS API does not provide a summary
@@ -353,10 +355,10 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
                                     initialTags,
                                     processedTags,
                                     tags: finalTags
-                                } = Utils.getAllTagFields(
-                                    [...(event.initialTags || []), ...tags],
-                                    event.title
-                                )
+                                } = Utils.getAllTagFields([...(event.initialTags || []), ...tags], {
+                                    eventTextToParseTags: event.title,
+                                    minAge: event.minAge
+                                })
 
                                 event.initialTags = initialTags
                                 event.processedTags = processedTags
