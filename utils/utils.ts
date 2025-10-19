@@ -1291,9 +1291,9 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
             DJ: []
         },
         Festivals: {
-            Dance: ['dance festival', 'edm festival', 'music fest', 'open air'],
-            Food: [
-                'food festival',
+            Festivals: ['Festival', 'Fest', 'Fête', 'Carnival', 'Fair', 'Bazaar', 'Parade'],
+            'dance festival': ['edm festival', 'music fest', 'open air'],
+            'food festival': [
                 'street food festival',
                 'bbq fest',
                 'brunch fest',
@@ -1301,7 +1301,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
                 'noodle fest'
             ],
             'film festival': ['movie festival', 'animation festival', 'short films festival'],
-            'art festival': ['art fair', 'live painting', 'mural festival'], // Subcategory name: "Art" -> "art festival"
+            'art festival': ['art fair', 'live painting', 'mural festival'],
             'Beer & Wine': ['beer fest', 'wine fest', 'craft beer fest'],
             Cars: ['car show', 'car festival', 'auto expo', 'drift event']
         },
