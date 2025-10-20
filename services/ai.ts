@@ -422,7 +422,13 @@ function addEventsToGenerateTagsQueue(
                 title: eventRecord.event.title
             }
 
-            if (eventRecord.event.category) {
+            const hasQuestionableTags =
+                eventRecord.event.processedTags?.length &&
+                !eventRecord.event.processedTags?.find((tag) =>
+                    QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag)
+                )
+
+            if (eventRecord.event.category && hasQuestionableTags) {
                 if (Array.isArray(eventRecord.event.category)) {
                     queueRecord.category = eventRecord.event.category.join(' - ')
                 } else {
@@ -430,13 +436,8 @@ function addEventsToGenerateTagsQueue(
                 }
             }
 
-            if (
-                eventRecord.event.processedTags?.length &&
-                !eventRecord.event.processedTags?.find((tag) =>
-                    QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag)
-                )
-            ) {
-                queueRecord.tags = eventRecord.event.processedTags
+            if (eventRecord.event.processedTags?.length && hasQuestionableTags) {
+                queueRecord.tags = eventRecord.event.processedTags as string[]
             }
 
             if (!description) {
