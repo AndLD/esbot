@@ -298,28 +298,7 @@ async function processQueue(force = false) {
             return
         }
 
-        let aiTagsByIds: Record<string, string[]> = {}
-        for (const eventForAi of eventsForAi) {
-            // AI tags response
-            try {
-                const aiTagsById = await _generateTagsWithWebSearch(eventForAi)
-                aiTagsByIds[eventForAi.eventId] = aiTagsById[eventForAi.eventId]
-            } catch (error) {
-                logger.error(error)
-                if ((error as any).toString().includes('429 You exceeded your current quota')) {
-                    const newQueue = new Map<string, IGenerateTagsQueueRecord>()
-                    for (const record of eventsForAi) {
-                        newQueue.set(record.eventId, record)
-                    }
-                    for (const [eventId, record] of generateTagsQueue) {
-                        newQueue.set(eventId, record)
-                    }
-                    generateTagsQueue = newQueue
-                    aiService.stopQueue()
-                }
-                return
-            }
-        }
+        const aiTagsByIds = await _generateTagsWithWebSearch(eventsForAi)
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
@@ -569,7 +548,35 @@ async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[
     }
 }
 
-async function _generateTagsWithWebSearch(queueRecord: IGenerateTagsQueueRecord) {
+async function _generateTagsWithWebSearch(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
+    let aiTagsByIds: Record<string, string[]> = {}
+    for (const eventForAi of generateTagsQueueRecords) {
+        // AI tags response
+        try {
+            const aiTagsById = await _generateTagsWithWebSearchForQueueRecord(eventForAi)
+            aiTagsByIds[eventForAi.eventId] = aiTagsById[eventForAi.eventId]
+        } catch (error) {
+            logger.error(error)
+            if ((error as any).toString().includes('429 You exceeded your current quota')) {
+                const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+                for (const record of generateTagsQueueRecords) {
+                    newQueue.set(record.eventId, record)
+                }
+                for (const [eventId, record] of generateTagsQueue) {
+                    newQueue.set(eventId, record)
+                }
+                generateTagsQueue = newQueue
+                aiService.stopQueue()
+            }
+
+            return aiTagsByIds
+        }
+    }
+
+    return aiTagsByIds
+}
+
+async function _generateTagsWithWebSearchForQueueRecord(queueRecord: IGenerateTagsQueueRecord) {
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }
