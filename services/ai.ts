@@ -13,6 +13,7 @@ import { OPENAI_MODEL } from '../utils/constants'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { websiteServiceUtils } from './websites/utils'
 import { toFile } from 'openai/uploads'
+import crypto from 'crypto'
 
 const logger = getLogger('services/ai')
 
@@ -766,7 +767,7 @@ async function _generateTagsWithWebSearchForEventsInBatch(
         const jsonl = batchRequests.map((batchRequest) => JSON.stringify(batchRequest)).join('\n')
 
         const file = await client.files.create({
-            file: await toFile(Buffer.from(jsonl, 'utf-8'), 'batch.jsonl'),
+            file: await toFile(Buffer.from(jsonl, 'utf-8'), `batch_${crypto.randomUUID()}.jsonl`),
             purpose: 'batch'
         })
 
