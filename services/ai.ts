@@ -414,10 +414,12 @@ function addEventsToGenerateTagsQueue(
             }
 
             if (
-                eventRecord.event.tags?.length &&
-                !eventRecord.event.tags?.find((tag) => QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag))
+                eventRecord.event.processedTags?.length &&
+                !eventRecord.event.processedTags?.find((tag) =>
+                    QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag)
+                )
             ) {
-                queueRecord.tags = eventRecord.event.tags
+                queueRecord.tags = eventRecord.event.processedTags
             }
 
             if (!description) {
