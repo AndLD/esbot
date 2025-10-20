@@ -12,6 +12,7 @@ import { CATEGORIES_SUBCATEGORIES, Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '
 import { OPENAI_MODEL } from '../utils/constants'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { websiteServiceUtils } from './websites/utils'
+import { toFile } from 'openai/uploads'
 
 const logger = getLogger('services/ai')
 
@@ -368,6 +369,177 @@ async function processQueue(force = false) {
     }
 }
 
+async function processQueueInBatch(force = false) {
+    if (isProcessing) {
+        logger.warn('AI queue processing is already in progress. Skipping this run.')
+        return
+    }
+
+    isProcessing = true
+    try {
+        logger.info(`Processing generate tags queue. ${generateTagsQueue.size} items on queue`)
+
+        if (generateTagsQueue.size === 0) {
+            return
+        }
+
+        if (
+            !force &&
+            generateTagsQueue.size < BULK_SIZE &&
+            lastRequestTime &&
+            Date.now() - lastRequestTime < FORCE_QUEUE_PROCESSING_TIMEOUT
+        ) {
+            logger.info(
+                `Queue size is less than bulk size, and it's been less than an hour since the last request. Skipping processing.`
+            )
+            return
+        }
+
+        const queueRecords = Array.from(generateTagsQueue.values()).slice(0, BULK_SIZE)
+        for (const record of queueRecords) {
+            generateTagsQueue.delete(record.eventId)
+        }
+
+        const splitRecords = async (
+            queueRecordsToSplit: IGenerateTagsQueueRecord[]
+        ): Promise<{
+            forAi: IGenerateTagsQueueRecord[]
+            toSkip: IMappedEventRecord[]
+            skipStatuses: EVENT_STATUS[]
+            skipReasons: VALIDATION_REASON[]
+        }> => {
+            const eventIds = queueRecordsToSplit.map((r) => r.eventId)
+            if (eventIds.length === 0) {
+                return { forAi: [], toSkip: [], skipStatuses: [], skipReasons: [] }
+            }
+            const eventRecords = await eventsService.getEventsByIds(eventIds)
+
+            const forAi: IGenerateTagsQueueRecord[] = []
+            const toSkip: IMappedEventRecord[] = []
+            const skipStatuses: EVENT_STATUS[] = []
+            const skipReasons: VALIDATION_REASON[] = []
+
+            const qRecordsByEventId = queueRecordsToSplit.reduce(
+                (acc, record) => {
+                    acc[record.eventId] = record
+                    return acc
+                },
+                {} as Record<string, IGenerateTagsQueueRecord>
+            )
+
+            for (const eventRecord of eventRecords) {
+                if (
+                    websiteServiceUtils.isCategorySubcategoryPairPresentInTags(
+                        eventRecord.event.tags
+                    )
+                ) {
+                    toSkip.push(eventRecord)
+                    if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
+                        skipStatuses.push(EVENT_STATUS.VALIDATION)
+                        skipReasons.push(
+                            VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION
+                        )
+                    } else {
+                        skipStatuses.push(EVENT_STATUS.VALIDATION)
+                        skipReasons.push(
+                            VALIDATION_REASON.AI_TAGS_GENERATION_SKIPPED_FOR_UNEXPECTED_REASON
+                        )
+                    }
+                } else {
+                    const queueRecord = qRecordsByEventId[eventRecord._id.toString()]
+                    if (queueRecord) {
+                        forAi.push(queueRecord)
+                    }
+                }
+            }
+            return { forAi, toSkip, skipStatuses, skipReasons }
+        }
+
+        let {
+            forAi: eventsForAi,
+            toSkip: eventsToSkipAi,
+            skipStatuses: eventsToSkipAi_statuses,
+            skipReasons: eventsToSkipAi_validationReasons
+        } = await splitRecords(queueRecords)
+
+        while (eventsForAi.length < BULK_SIZE && generateTagsQueue.size > 0) {
+            logger.info(
+                `Batch not full (${eventsForAi.length}/${BULK_SIZE}). Need ${
+                    BULK_SIZE - eventsForAi.length
+                } more. Fetching another chunk.`
+            )
+
+            const additionalQueueRecords = Array.from(generateTagsQueue.values()).slice(
+                0,
+                BULK_SIZE
+            )
+            for (const record of additionalQueueRecords) {
+                generateTagsQueue.delete(record.eventId)
+            }
+
+            const {
+                forAi: newEventsForAi,
+                toSkip: newEventsToSkip,
+                skipStatuses: newSkipStatuses,
+                skipReasons: newSkipReasons
+            } = await splitRecords(additionalQueueRecords)
+
+            eventsToSkipAi.push(...newEventsToSkip)
+            eventsToSkipAi_statuses.push(...newSkipStatuses)
+            eventsToSkipAi_validationReasons.push(...newSkipReasons)
+
+            const needed = BULK_SIZE - eventsForAi.length
+            const toAdd = newEventsForAi.slice(0, needed)
+            const toRequeue = newEventsForAi.slice(needed)
+
+            eventsForAi.push(...toAdd)
+
+            if (toRequeue.length > 0) {
+                logger.info(
+                    `Re-queuing ${toRequeue.length} events that were not needed for this batch.`
+                )
+                const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+                for (const record of toRequeue) {
+                    newQueue.set(record.eventId, record)
+                }
+                for (const [eventId, record] of generateTagsQueue) {
+                    newQueue.set(eventId, record)
+                }
+                generateTagsQueue = newQueue
+            }
+        }
+
+        logger.debug(`Queue size after preparing bulk = ${generateTagsQueue.size}`)
+
+        if (eventsToSkipAi.length) {
+            await eventsService.processBuildStatusEvents(
+                eventsToSkipAi,
+                eventsToSkipAi_statuses,
+                eventsToSkipAi_validationReasons
+            )
+
+            const eventsToSkipAiIds = eventsToSkipAi.map((e) => e._id.toString())
+            const updatedEventsToSkipAi = await eventsService.getEventsByIds(eventsToSkipAiIds)
+
+            websiteServiceUtils.addEventsToAllQueues(updatedEventsToSkipAi)
+        }
+
+        if (eventsForAi.length === 0) {
+            return
+        }
+
+        await _generateTagsWithWebSearchForEventsInBatch(eventsForAi)
+
+        lastRequestTime = Date.now()
+
+        // TODO: The rest of this function depends on the results from the AI.
+        // Since the batch API is asynchronous, this part of the logic needs to be moved
+        // to where the batch results are retrieved.
+    } finally {
+        isProcessing = false
+    }
+}
+
 function addEventsToGenerateTagsQueue(
     eventRecords: (IMappedEventRecord | IMappedEventRecordBody)[]
 ) {
@@ -551,7 +723,6 @@ async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[
 async function _generateTagsWithWebSearch(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
     let aiTagsByIds: Record<string, string[]> = {}
     for (const eventForAi of generateTagsQueueRecords) {
-        // AI tags response
         try {
             const aiTagsById = await _generateTagsWithWebSearchForQueueRecord(eventForAi)
             aiTagsByIds[eventForAi.eventId] = aiTagsById[eventForAi.eventId]
@@ -609,7 +780,7 @@ async function _generateTagsWithWebSearchForQueueRecord(queueRecord: IGenerateTa
 
         // Send the prompt to AI
         const response = await client.responses.create({
-            model: 'gpt-4.1',
+            model: OPENAI_MODEL,
             tools: [
                 {
                     type: 'web_search_preview',
@@ -666,6 +837,91 @@ async function _generateTagsWithWebSearchForQueueRecord(queueRecord: IGenerateTa
     }
 }
 
+async function _generateTagsWithWebSearchForEventsInBatch(
+    generateTagsQueueRecords: IGenerateTagsQueueRecord[]
+) {
+    if (!client) {
+        throw new Error('OpenAI client is not initialized')
+    }
+
+    try {
+        const batchRequests = generateTagsQueueRecords.map((queueRecord) => {
+            const eventDetails: {
+                title: string
+                description?: string
+                tags?: string[]
+                category?: string
+            } = {
+                title: queueRecord.title
+            }
+            if (queueRecord.description) {
+                eventDetails.description = queueRecord.description
+            }
+            if (queueRecord.tags) {
+                eventDetails.tags = queueRecord.tags
+            }
+            if (queueRecord.category) {
+                eventDetails.category = queueRecord.category
+            }
+
+            const prompt = `\`\`\`${JSON.stringify(eventDetails)}\`\`\``
+
+            return {
+                custom_id: queueRecord.eventId,
+                method: 'POST',
+                url: '/v1/chat/completions',
+                body: {
+                    model: OPENAI_MODEL,
+                    messages: [
+                        {
+                            role: 'system',
+                            content: INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH
+                        },
+                        {
+                            role: 'user',
+                            content: prompt
+                        }
+                    ],
+                    tools: [
+                        {
+                            type: 'web_search_preview',
+                            user_location: {
+                                type: 'approximate',
+                                country: 'US',
+                                city: 'Los Angeles',
+                                region: 'California',
+                                timezone: 'America/Los_Angeles'
+                            }
+                        }
+                    ]
+                }
+            }
+        })
+
+        const jsonl = batchRequests.map((batchRequest) => JSON.stringify(batchRequest)).join('\n')
+
+        const file = await client.files.create({
+            file: await toFile(Buffer.from(jsonl, 'utf-8'), 'batch.jsonl'),
+            purpose: 'batch'
+        })
+
+        logger.info(`Uploaded batch file ${file.id}`)
+
+        const batch = await client.batches.create({
+            input_file_id: file.id,
+            endpoint: '/v1/chat/completions',
+            completion_window: '24h'
+        })
+
+        logger.info(`Batch ${batch.id} created. Status: ${batch.status}`)
+        // Note: Batch processing is asynchronous.
+        // A separate mechanism is needed to check the batch status and retrieve the results.
+        // For example, a cron job that periodically checks the status of batches.
+    } catch (error) {
+        throw new Error(`Failed to create batch for tag generation: ${(error as any).message}`)
+    }
+}
+
 function getGenerateTagsQueueItemsCount() {
     return generateTagsQueue.size
 }
@@ -675,6 +931,7 @@ export const aiService = {
     startQueue,
     stopQueue,
     processQueue,
+    processQueueInBatch,
     isActive,
     addEventsToGenerateTagsQueue,
     getGenerateTagsQueueItemsCount
