@@ -1155,15 +1155,16 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             }
         }
 
-        if (event.tags?.some((tag) => QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag))) {
+        if (event.tags?.find((tag) => QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag))) {
             return {
                 _id: id,
                 event,
-                status: EVENT_STATUS.VALIDATION,
+                status: EVENT_STATUS.PROCESSING,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
-                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
-                validationReasons: [VALIDATION_REASON.QUESTIONABLE_TAG]
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED
+                // TODO: Remove?
+                // validationReasons: [VALIDATION_REASON.QUESTIONABLE_TAG]
             }
         }
 

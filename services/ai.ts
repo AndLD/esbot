@@ -8,7 +8,7 @@ import {
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
-import { CATEGORIES_SUBCATEGORIES_ARRAY, CATEGORIES_SUBCATEGORIES, Utils } from '../utils/utils'
+import { CATEGORIES_SUBCATEGORIES, Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../utils/utils'
 import { OPENAI_MODEL } from '../utils/constants'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { websiteServiceUtils } from './websites/utils'
@@ -70,9 +70,9 @@ Follow these rules strictly:
    - If a provided category or tag partially matches any in the available list, verify it using Web Search before finalizing.
 
 2. **Use the Available Tags List:** You MUST choose **one pair of tags** from the following list:
-   \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES_ARRAY, null, 2)}\`\`\`
-   - The **first element** in each pair is the **Category tag** (e.g., \`#concerts\`, \`#sport\`).
-   - The **second element** in each pair is the **Subcategory tag** (e.g., \`#rock\`, \`#basketball\`).
+   \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES, null, 2)}\`\`\`
+   - **Category tags** are the top-level keys (e.g., \`#concerts\`, \`#sport\`).
+   - **Subcategory tags** are the nested keys (e.g., \`#rock\`, \`#basketball\`).
    - You **may only select a pair that exists** in the list above.
 
 3. **Selection Criteria:**
@@ -413,7 +413,10 @@ function addEventsToGenerateTagsQueue(
                 }
             }
 
-            if (eventRecord.event.tags?.length) {
+            if (
+                eventRecord.event.tags?.length &&
+                !eventRecord.event.tags?.find((tag) => QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag))
+            ) {
                 queueRecord.tags = eventRecord.event.tags
             }
 

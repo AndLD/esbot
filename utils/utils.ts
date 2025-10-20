@@ -84,7 +84,7 @@ function sortTags(tags: string[]): string[] {
         const getRank = (isCat: boolean, isSub: boolean) => {
             if (isCat) return 0 // Highest rank
             if (isSub) return 1 // Middle rank
-            return 2 // Lowest rank (triggers)
+            return 2 // Lowest rank (triggers or not listed tags)
         }
 
         const rankA = getRank(aIsCategory, aIsSubcategory)
