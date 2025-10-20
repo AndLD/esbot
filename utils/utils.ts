@@ -755,6 +755,11 @@ export const Utils = {
                 `AI tags: ${aiResult}${event.aiTags?.length ? event.aiTags.join(', ') : ''}`
             )
         }
+        if (event.aiTagsSourceUrls) {
+            technicalInfo.push(
+                `AI tags source URLs:\n${event.aiTagsSourceUrls.map((url) => `- ${url}`).join('\n')}`
+            )
+        }
         if (validationReasons) {
             technicalInfo.push(
                 `Validation reasons:\n${validationReasons.map((reason) => `- ${reason}`).join(',\n')}`

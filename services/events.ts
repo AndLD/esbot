@@ -558,7 +558,8 @@ async function getEventsByIds(eventIds: string[]) {
 
 async function setEventsTagsBulk(
     eventTagsByIds: Record<string, string[]>,
-    aiTagsByIds?: Record<string, string[]>
+    aiTagsByIds?: Record<string, string[]>,
+    aiTagsSourceUrlsByIds?: Record<string, string[]>
 ) {
     try {
         const bulkOps = Object.entries(eventTagsByIds).map(([eventId, tags]) => {
@@ -568,6 +569,12 @@ async function setEventsTagsBulk(
             if (aiTagsByIds) {
                 updates['event.aiTags'] = aiTagsByIds[eventId] ? aiTagsByIds[eventId] : []
                 updates['event.isTagsFromAi'] = true
+            }
+
+            if (aiTagsSourceUrlsByIds) {
+                updates['event.aiTagsSourceUrls'] = aiTagsSourceUrlsByIds[eventId]
+                    ? aiTagsSourceUrlsByIds[eventId]
+                    : []
             }
 
             return {
