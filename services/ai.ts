@@ -30,6 +30,70 @@ let isProcessing = false
 
 let client: OpenAI | null = null
 
+const INSTRUCTIONS = {
+    GENERATE_TAGS: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
+
+Follow these rules strictly:
+
+1.  **Analyze Input in Order:** For each event, analyze the data in this specific order of priority:
+    1.  \`category\` (string, if provided)
+    2.  \`tags\` (array of strings, if provided)
+    3.  \`title\` (string)
+    4.  \`description\` (string, if provided)
+
+2.  **Use the Available Tags List:** You MUST choose tags from this list:
+    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
+    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
+    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
+
+3.  **Selection Criteria:**
+    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
+    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
+    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
+
+4.  **Handling Uncertainty:**
+    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
+    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
+
+5.  **Output Format:**
+    *   Respond in pure JSON format, with no additional text or explanations.
+    *   The JSON object should have event IDs as keys and the tag array as values.
+    *   Example: \`{"eventId1": ["#concerts", "#rock"], "eventId2": [], "eventIdN": ["#sport", "#basketball"]}`,
+    GENERATE_TAGS_WITH_WEB_SEARCH: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
+
+Follow these rules strictly:
+
+1.  **Analyze Input in Order:** Analyze the data in this specific order of priority:
+    1.  \`category\` (string, if provided)
+    2.  \`tags\` (array of strings, if provided)
+    3.  \`title\` (string)
+    4.  \`description\` (string, if provided)
+
+2.  **Use the Available Tags List:** You MUST choose tags from this list:
+    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
+    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
+    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
+
+3.  **Selection Criteria:**
+    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
+    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
+    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
+
+4. **Web Search:** You MUST use Web Search tool:
+    -   Perform Web Search based on the \`title\` and the event city name 'Los Angeles' to find the event information.
+    -   Verify the tags you have chosen according to the web search results.
+    -   If the tags you have chosen before not corresponds the web search results, choose tags that relevant to the event information from the search results.
+
+5.  **Handling Uncertainty:**
+    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
+    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
+
+6.  **Output Format:**
+    *   Respond in pure JSON format, with no additional text or explanations.
+    *   The JSON object should have "tags" key with the chosen tags array as value and "sourceUrls" key with array of up to 3 source websites URLs that confirm the chosen tags are correct.
+    *   Example: \`{"tags": ["#concerts", "#rock"], "sourceUrls": ["https://example.com", "https://anotherexample.com"]}\``
+}
+
 async function init() {
     try {
         if (!client) {
@@ -418,34 +482,7 @@ async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[
         // Send the prompt to AI
         const response = await client.responses.create({
             model: OPENAI_MODEL,
-            instructions: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
-
-Follow these rules strictly:
-
-1.  **Analyze Input in Order:** For each event, analyze the data in this specific order of priority:
-    1.  \`category\` (string, if provided)
-    2.  \`tags\` (array of strings, if provided)
-    3.  \`title\` (string)
-    4.  \`description\` (string, if provided)
-
-2.  **Use the Available Tags List:** You MUST choose tags from this list:
-    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
-    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
-    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
-
-3.  **Selection Criteria:**
-    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
-    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
-    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
-
-4.  **Handling Uncertainty:**
-    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
-    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
-
-5.  **Output Format:**
-    *   Respond in pure JSON format, with no additional text or explanations.
-    *   The JSON object should have event IDs as keys and the tag array as values.
-    *   Example: \`{"eventId1": ["#concerts", "#rock"], "eventId2": [], "eventIdN": ["#sport", "#basketball"]}`,
+            instructions: INSTRUCTIONS.GENERATE_TAGS,
             input: prompt
         })
 
@@ -551,44 +588,40 @@ async function _generateTagsWithWebSearch(queueRecord: IGenerateTagsQueueRecord)
 
         // Send the prompt to AI
         const response = await client.responses.create({
-            model: 'gpt-4o',
-            tools: [{ type: 'web_search_preview' }],
-            instructions: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
-
-Follow these rules strictly:
-
-1.  **Analyze Input in Order:** Analyze the data in this specific order of priority:
-    1.  \`category\` (string, if provided)
-    2.  \`tags\` (array of strings, if provided)
-    3.  \`title\` (string)
-    4.  \`description\` (string, if provided)
-
-2.  **Use the Available Tags List:** You MUST choose tags from this list:
-    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
-    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
-    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
-
-3.  **Selection Criteria:**
-    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
-    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
-    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
-
-4. **Web Search:** You MUST use Web Search tool:
-    -   Perform Web Search based on the \`title\` and the event city name 'Los Angeles' to find the event information.
-    -   Verify the tags you have chosen according to the web search results.
-    -   If the tags you have chosen before not corresponds the web search results, choose tags that relevant to the event information from the search results.
-
-5.  **Handling Uncertainty:**
-    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
-    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
-
-6.  **Output Format:**
-    *   Respond in pure JSON format, with no additional text or explanations.
-    *   The JSON object should have "tags" key and the tag array as value.
-    *   Example: \`{"tags": ["#concerts", "#rock"]}\``,
+            model: 'gpt-4.1',
+            tools: [
+                {
+                    type: 'web_search_preview',
+                    user_location: {
+                        type: 'approximate',
+                        country: 'US',
+                        city: 'Los Angeles',
+                        region: 'California',
+                        timezone: 'America/Los_Angeles'
+                    }
+                }
+            ],
+            instructions: INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH,
             input: prompt
         })
 
+        // === LOG TOOL USAGE (web search) ===
+        if (response.output && Array.isArray(response.output)) {
+            const toolCalls = response.output.filter((o) => o.type === 'web_search_call')
+            if (toolCalls.length > 0) {
+                logger.debug(`AI used ${toolCalls.length} tool(s) during generation.`)
+
+                for (const call of toolCalls) {
+                    logger.debug(`Tool call status: '${call.status}'`)
+                }
+            } else {
+                logger.warn(`⚠️ No tool usage detected in response.`)
+            }
+        } else {
+            logger.warn(`⚠️ Response output is not structured or missing.`)
+        }
+
+        // === PARSE FINAL TEXT OUTPUT ===
         const messageContent = response.output_text?.replace(/```json\s*/gi, '').replace(/```/g, '')
         if (!messageContent) {
             throw new Error('AI response content is null or undefined')
