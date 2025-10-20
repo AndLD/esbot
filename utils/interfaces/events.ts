@@ -97,6 +97,7 @@ export interface IMappedEvent {
     initialTags: string[] | null
     processedTags: string[] | null
     aiTags?: string[] | null
+    aiTagsSourceUrls?: string[]
     isTagsFromAi?: boolean
     tags: string[] | null
     venue: {

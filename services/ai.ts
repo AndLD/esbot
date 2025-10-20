@@ -312,7 +312,7 @@ async function processQueue(force = false) {
             return
         }
 
-        const aiTagsByIds = await _generateTagsWithWebSearch(eventsForAi)
+        const { aiTagsByIds, aiTagsSourceUrlsByIds } = await _generateTagsWithWebSearch(eventsForAi)
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
@@ -350,7 +350,7 @@ async function processQueue(force = false) {
         logger.debug(`Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`)
 
         // Update tags in DB
-        await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds)
+        await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds, aiTagsSourceUrlsByIds)
 
         try {
             // Add messages to queue
@@ -587,12 +587,19 @@ async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[
     }
 }
 
-async function _generateTagsWithWebSearch(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
+async function _generateTagsWithWebSearch(
+    generateTagsQueueRecords: IGenerateTagsQueueRecord[]
+): Promise<{
+    aiTagsByIds: Record<string, string[]>
+    aiTagsSourceUrlsByIds: Record<string, string[]>
+}> {
     let aiTagsByIds: Record<string, string[]> = {}
+    let aiTagsSourceUrlsByIds: Record<string, string[]> = {}
     for (const eventForAi of generateTagsQueueRecords) {
         try {
             const aiTagsById = await _generateTagsWithWebSearchForQueueRecord(eventForAi)
-            aiTagsByIds[eventForAi.eventId] = aiTagsById[eventForAi.eventId]
+            aiTagsByIds[eventForAi.eventId] = aiTagsById[eventForAi.eventId].tags
+            aiTagsSourceUrlsByIds[eventForAi.eventId] = aiTagsById[eventForAi.eventId].sourceUrls
         } catch (error) {
             logger.error(error)
             if ((error as any).toString().includes('429 You exceeded your current quota')) {
@@ -607,14 +614,24 @@ async function _generateTagsWithWebSearch(generateTagsQueueRecords: IGenerateTag
                 aiService.stopQueue()
             }
 
-            return aiTagsByIds
+            return { aiTagsByIds, aiTagsSourceUrlsByIds }
         }
     }
 
-    return aiTagsByIds
+    return { aiTagsByIds, aiTagsSourceUrlsByIds }
 }
 
-async function _generateTagsWithWebSearchForQueueRecord(queueRecord: IGenerateTagsQueueRecord) {
+async function _generateTagsWithWebSearchForQueueRecord(
+    queueRecord: IGenerateTagsQueueRecord
+): Promise<
+    Record<
+        string,
+        {
+            tags: string[]
+            sourceUrls: string[]
+        }
+    >
+> {
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }
@@ -642,7 +659,7 @@ async function _generateTagsWithWebSearchForQueueRecord(queueRecord: IGenerateTa
         const prompt = `\`\`\`${JSON.stringify(eventDetails)}\`\`\``
 
         logger.debug(
-            `AI tags generation. Event ID: ${queueRecord.eventId} Sending prompt: \`${prompt}\``
+            `AI tags generation. Event ID: ${queueRecord.eventId}. Sending prompt: \`${prompt}\``
         )
 
         // Send the prompt to AI
@@ -690,7 +707,7 @@ async function _generateTagsWithWebSearchForQueueRecord(queueRecord: IGenerateTa
             `AI tags generation. Input tokens: ${response.usage?.input_tokens}, output tokens: ${response.usage?.output_tokens}`
         )
 
-        const tagsResponse: string[] = JSON.parse(messageContent)?.tags
+        const { tags, sourceUrls } = JSON.parse(messageContent)
 
         logger.debug(
             `AI tags generation. Event ID: ${queueRecord.eventId}. AI result: \`${messageContent}\``
@@ -698,7 +715,7 @@ async function _generateTagsWithWebSearchForQueueRecord(queueRecord: IGenerateTa
 
         await Utils.sleep(5000)
 
-        return { [queueRecord.eventId]: tagsResponse } as ITagsByEventIds
+        return { [queueRecord.eventId]: { tags, sourceUrls } }
     } catch (error) {
         throw new Error(`Failed to generate tags: ${(error as any).message}`)
     }
