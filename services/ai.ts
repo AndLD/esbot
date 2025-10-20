@@ -515,6 +515,97 @@ Follow these rules strictly:
     }
 }
 
+async function _generateTagsWithWebSearch(queueRecord: IGenerateTagsQueueRecord) {
+    if (!client) {
+        throw new Error('ChatGPT client is not initialized')
+    }
+
+    try {
+        // Prepare the prompt
+        const eventDetails: {
+            title: string
+            description?: string
+            tags?: string[]
+            category?: string
+        } = {
+            title: queueRecord.title
+        }
+        if (queueRecord.description) {
+            eventDetails.description = queueRecord.description
+        }
+        if (queueRecord.tags) {
+            eventDetails.tags = queueRecord.tags
+        }
+        if (queueRecord.category) {
+            eventDetails.category = queueRecord.category
+        }
+
+        const prompt = `Here is title, description, current tags array and category string for the event:\`\`\`${JSON.stringify(
+            eventDetails
+        )}\`\`\``
+
+        logger.debug(`AI tags generation. Sending prompt: \`${prompt}\``)
+
+        // Send the prompt to AI
+        const response = await client.responses.create({
+            model: 'gpt-4o-mini',
+            tools: [{ type: 'web_search_preview' }],
+            instructions: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
+
+Follow these rules strictly:
+
+1.  **Analyze Input in Order:** Analyze the data in this specific order of priority:
+    1.  \`category\` (string, if provided)
+    2.  \`tags\` (array of strings, if provided)
+    3.  \`title\` (string)
+    4.  \`description\` (string, if provided)
+
+2.  **Use the Available Tags List:** You MUST choose tags from this list:
+    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
+    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
+    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
+
+3.  **Selection Criteria:**
+    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
+    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
+    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
+
+4. **Web Search:** You MUST use Web Search tool:
+    -   **Perform Web Search** based on the \`title\` to find the event information.
+    -   Verify the tags you have chosen according to the web search results. 
+
+5.  **Handling Uncertainty:**
+    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
+    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
+
+6.  **Output Format:**
+    *   Respond in pure JSON format, with no additional text or explanations.
+    *   The JSON object should have "tags" key and the tag array as value.
+    *   Example: \`{"tags": ["#concerts", "#rock"]}\``,
+            input: prompt
+        })
+
+        const messageContent = response.output_text?.replace(/```json\s*/gi, '').replace(/```/g, '')
+        if (!messageContent) {
+            throw new Error('AI response content is null or undefined')
+        }
+
+        logger.info(
+            `AI tags generation. Input tokens: ${response.usage?.input_tokens}, output tokens: ${response.usage?.output_tokens}`
+        )
+
+        const tagsResponse: string[] = JSON.parse(messageContent)?.tags
+
+        logger.debug(
+            `AI tags generation. Event ID: ${queueRecord.eventId}. AI result: \`${messageContent}\``
+        )
+
+        return { [queueRecord.eventId]: tagsResponse } as ITagsByEventIds
+    } catch (error) {
+        throw new Error(`Failed to generate tags: ${(error as any).message}`)
+    }
+}
+
 function getGenerateTagsQueueItemsCount() {
     return generateTagsQueue.size
 }
