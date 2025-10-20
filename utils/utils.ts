@@ -1220,6 +1220,7 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
         ]
     },
     Party: {
+        Party: ['dance'],
         House: [
             'house',
             'deep house',
