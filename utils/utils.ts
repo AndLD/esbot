@@ -74,6 +74,26 @@ function applyTagExclusionRules(
     return finalTags
 }
 
+function sortTags(tags: string[]): string[] {
+    return tags.sort((a, b) => {
+        const aIsCategory = CATEGORIES.hasOwnProperty(a)
+        const bIsCategory = CATEGORIES.hasOwnProperty(b)
+        const aIsSubcategory = SUBCATEGORIES_CATEGORIES.hasOwnProperty(a)
+        const bIsSubcategory = SUBCATEGORIES_CATEGORIES.hasOwnProperty(b)
+
+        const getRank = (isCat: boolean, isSub: boolean) => {
+            if (isCat) return 0 // Highest rank
+            if (isSub) return 1 // Middle rank
+            return 2 // Lowest rank (triggers)
+        }
+
+        const rankA = getRank(aIsCategory, aIsSubcategory)
+        const rankB = getRank(bIsCategory, bIsSubcategory)
+
+        return rankA - rankB
+    })
+}
+
 const logger = getLogger('utils/utils')
 
 export type EventUrlType = 'event' | 'tickets' | 'venue' | 'lineup-item'
@@ -285,9 +305,17 @@ export const Utils = {
                     const allPossibleTriggers = [subcategoryTag, ...triggers]
                     let subcategoryFound = false
                     for (const trigger of allPossibleTriggers) {
-                        if (tagsToProcess.includes(trigger) && !OVERLAPPED_TAGS.has(trigger)) {
-                            subcategoryFound = true
-                            break
+                        if (tagsToProcess.includes(trigger)) {
+                            if (!OVERLAPPED_TAGS.has(trigger)) {
+                                subcategoryFound = true
+                                break
+                            } else {
+                                // If the trigger is overlapped, check if the parent category is already in the tags.
+                                if (tagsToProcess.includes(categoryTag)) {
+                                    subcategoryFound = true
+                                    break
+                                }
+                            }
                         }
                     }
 
@@ -337,7 +365,7 @@ export const Utils = {
             finalTags.delete(tagToRemove)
         })
 
-        return Array.from(finalTags)
+        return sortTags(Array.from(finalTags))
     },
     getAllTagFields(
         tags: string[] | null | undefined,
