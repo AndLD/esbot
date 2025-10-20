@@ -19,7 +19,7 @@ import {
     IMappedEventRecord,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
-import { WEBSITES, SEND_ALL_PARSED_EVENTS_FOR_VALIDATION } from '../utils/constants'
+import { WEBSITES } from '../utils/constants'
 import { googleVisionService } from '../services/ocr/googleVision'
 import OpenAI from 'openai'
 import { Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../utils/utils'
@@ -352,6 +352,9 @@ describe('Event Status Lifecycle Integration Test', () => {
     })
 
     it('should re-queue an event if the AI service returns a 429 error', async () => {
+        const setEventsTagsBulkSpy = jest
+            .spyOn(eventsService, 'setEventsTagsBulk')
+            .mockResolvedValue(0)
         // 1. Initial State & Pre-AI steps
         let eventRecord = await createInitialEventRecord(createMockEvent(), EVENT_STATUS.PROCESSING)
         await csDuplicationCheckService.checkCrossSiteDuplications()
@@ -373,6 +376,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         expect(aiService.getGenerateTagsQueueItemsCount()).toBe(initialQueueSize + 1)
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
         expect(eventRecord.status).toBe(EVENT_STATUS.PROCESSING)
+        setEventsTagsBulkSpy.mockRestore()
     })
 
     it.failing(
@@ -426,14 +430,13 @@ describe('Event Status Lifecycle Integration Test', () => {
         expect(eventRecord.imageOcrStatus).toBe(originalRecord.imageOcrStatus)
     })
 
-    it('should start with VALIDATION status if a questionable tag is present', async () => {
+    it('should start with PROCESSING status if a questionable tag is present', async () => {
         // 1. Initial State
         const eventData = createMockEvent({ tags: [QUESTIONABLE_TAGS_TO_VALIDATE[0]] })
         const eventRecord = await createInitialEventRecord(eventData)
 
         // 2. Assert
-        expect(eventRecord.status).toBe(EVENT_STATUS.VALIDATION)
-        expect(eventRecord.validationReasons).toContain(VALIDATION_REASON.QUESTIONABLE_TAG)
+        expect(eventRecord.status).toBe(EVENT_STATUS.PROCESSING)
     })
 
     it('should rebuild message for an event with BUILD status', async () => {

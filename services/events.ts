@@ -354,7 +354,8 @@ async function getEventsByStatus(
 
         const events = await dbService.getDocsByFilter<IMappedEventRecord>(
             COLLECTION.EVENTS,
-            filter
+            filter,
+            { sort: { createdAt: 1 } }
         )
         return events
     } catch (error: any) {
