@@ -8,9 +8,8 @@ import {
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../utils/interfaces/events'
-import { Utils } from '../utils/utils'
+import { CATEGORIES_SUBCATEGORIES_ARRAY, CATEGORIES_SUBCATEGORIES, Utils } from '../utils/utils'
 import { OPENAI_MODEL } from '../utils/constants'
-import { CATEGORIES_SUBCATEGORIES } from '../utils/utils'
 import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
 import { websiteServiceUtils } from './websites/utils'
 
@@ -69,10 +68,11 @@ Follow these rules strictly:
     3.  \`title\` (string)
     4.  \`description\` (string, if provided)
 
-2.  **Use the Available Tags List:** You MUST choose tags from this list:
-    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
-    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
-    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
+2.  **Use the Available Tags List:** You MUST choose one tags pair from this list:
+    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES_ARRAY)}\`\`\`
+    -   **Category tags** are the top-level keys (e.g., '#concerts', '#sport').
+    -   **Subcategory tags** are the nested keys (e.g., '#rock', '#basketball').
+    -   **Available Tags List** have the highest priority. The result tags you choosen MUST match existing category-subcategory tags pair from the Available Tags List.
 
 3.  **Selection Criteria:**
     *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
@@ -80,9 +80,9 @@ Follow these rules strictly:
     *   If not, analyze the \`title\` and \`description\` to infer the best fit.
 
 4. **Web Search:** You MUST use Web Search tool:
-    -   Perform Web Search based on the \`title\` and the event city name 'Los Angeles' to find the event information.
-    -   Verify the tags you have chosen according to the web search results.
-    -   If the tags you have chosen before not corresponds the web search results, choose tags that relevant to the event information from the search results.
+    -   Before producing your final output, you must perform exactly one Web Search query using the event \`title\` and the phrase ‘Los Angeles’..
+    -   Compare your initially selected tags with the event details extracted from web search results (title, snippets, or descriptions).
+    -   If the event context in the search results contradicts your tags, adjust your choice accordingly.
 
 5.  **Handling Uncertainty:**
     *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
@@ -90,8 +90,10 @@ Follow these rules strictly:
 
 6.  **Output Format:**
     *   Respond in pure JSON format, with no additional text or explanations.
-    *   The JSON object should have "tags" key with the chosen tags array as value and "sourceUrls" key with array of up to 3 source websites URLs that confirm the chosen tags are correct.
-    *   Example: \`{"tags": ["#concerts", "#rock"], "sourceUrls": ["https://example.com", "https://anotherexample.com"]}\``
+    *   The JSON object should have "tags" key with the chosen tags array as value and "sourceUrls" key with array of 1-3 source websites URLs that confirm the chosen tags are correct.
+    *   Example: \`{"tags": ["#concerts", "#rock"], "sourceUrls": ["https://example.com"]}\`
+    *   Always output both keys "tags" and "sourceUrls", even if arrays are empty.
+    *   If you cannot determine suitable tags: \`{"tags": [], "sourceUrls": []}\``
 }
 
 async function init() {
@@ -580,11 +582,11 @@ async function _generateTagsWithWebSearch(queueRecord: IGenerateTagsQueueRecord)
             eventDetails.category = queueRecord.category
         }
 
-        const prompt = `Here is title, description, current tags array and category string for the event:\`\`\`${JSON.stringify(
-            eventDetails
-        )}\`\`\``
+        const prompt = `\`\`\`${JSON.stringify(eventDetails)}\`\`\``
 
-        logger.debug(`AI tags generation. Sending prompt: \`${prompt}\``)
+        logger.debug(
+            `AI tags generation. Event ID: ${queueRecord.eventId} Sending prompt: \`${prompt}\``
+        )
 
         // Send the prompt to AI
         const response = await client.responses.create({

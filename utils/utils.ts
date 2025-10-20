@@ -1555,6 +1555,18 @@ export const CATEGORIES_SUBCATEGORIES = (() => {
 
     return result
 })()
+export const CATEGORIES_SUBCATEGORIES_ARRAY = (() => {
+    const result: string[][] = []
+
+    for (const category in CATEGORIES) {
+        const subcategories = Object.keys(CATEGORIES[category])
+        for (const subcategory of subcategories) {
+            result.push([category, subcategory])
+        }
+    }
+
+    return result
+})()
 export const SUBCATEGORIES_CATEGORIES = (() => {
     const result: Record<string, string> = {}
 
