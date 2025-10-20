@@ -126,7 +126,7 @@ describe('imageOcrService - Real Image Integration Tests', () => {
 
             const event1 = createMockEvent(
                 new ObjectId(),
-                EVENT_STATUS.PROCESSING,
+                EVENT_STATUS.AI_TAGS_GENERATION,
                 EVENT_IMAGE_OCR_STATUS.PENDING,
                 imageUrl
             )

@@ -120,7 +120,7 @@ async function processEventValidation(event: IMappedEventRecord): Promise<{
             set.status = EVENT_STATUS.VALIDATION
         }
     } else if (
-        event.status === EVENT_STATUS.PROCESSING &&
+        event.status === EVENT_STATUS.AI_TAGS_GENERATION &&
         imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY
     ) {
         set.imageOcrStatus = EVENT_IMAGE_OCR_STATUS.PENDING

@@ -1159,7 +1159,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             return {
                 _id: id,
                 event,
-                status: EVENT_STATUS.PROCESSING,
+                status: EVENT_STATUS.AI_TAGS_GENERATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED
@@ -1175,7 +1175,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             return {
                 _id: id,
                 event,
-                status: EVENT_STATUS.PROCESSING,
+                status: EVENT_STATUS.AI_TAGS_GENERATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.PENDING,
                 imageOcrStatus: EVENT_IMAGE_OCR_STATUS.PENDING

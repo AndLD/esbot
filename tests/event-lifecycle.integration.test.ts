@@ -153,7 +153,7 @@ describe('Event Status Lifecycle Integration Test', () => {
     it('should process an event through the happy path and set postedAt', async () => {
         // 1. Initial State
         const eventData = createMockEvent({ tags: ['#some-random-tag'] })
-        let eventRecord = await createInitialEventRecord(eventData, EVENT_STATUS.PROCESSING)
+        let eventRecord = await createInitialEventRecord(eventData, EVENT_STATUS.AI_TAGS_GENERATION)
 
         // 2. CS Duplication Check, Image Validation, Image OCR
         await csDuplicationCheckService.checkCrossSiteDuplications()
@@ -200,7 +200,10 @@ describe('Event Status Lifecycle Integration Test', () => {
 
     it('should skip AI if OCR provides sufficient tags', async () => {
         // 1. Initial State
-        let eventRecord = await createInitialEventRecord(createMockEvent(), EVENT_STATUS.PROCESSING)
+        let eventRecord = await createInitialEventRecord(
+            createMockEvent(),
+            EVENT_STATUS.AI_TAGS_GENERATION
+        )
 
         // 2. Pre-AI steps
         await csDuplicationCheckService.checkCrossSiteDuplications()
@@ -291,7 +294,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         })
         let duplicateRecord = await createInitialEventRecord(
             duplicateEventData,
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         expect(duplicateRecord.duplicationStatus).toBe(
             EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
@@ -317,7 +320,10 @@ describe('Event Status Lifecycle Integration Test', () => {
 
     it('should set imageOcrStatus to SKIPPED if image validation fails', async () => {
         // 1. Initial State
-        let eventRecord = await createInitialEventRecord(createMockEvent(), EVENT_STATUS.PROCESSING)
+        let eventRecord = await createInitialEventRecord(
+            createMockEvent(),
+            EVENT_STATUS.AI_TAGS_GENERATION
+        )
 
         // 2. Pre-steps
         await csDuplicationCheckService.checkCrossSiteDuplications()
@@ -334,7 +340,10 @@ describe('Event Status Lifecycle Integration Test', () => {
 
     it('should set imageOcrStatus to ERROR if OCR recognition fails', async () => {
         // 1. Initial State
-        let eventRecord = await createInitialEventRecord(createMockEvent(), EVENT_STATUS.PROCESSING)
+        let eventRecord = await createInitialEventRecord(
+            createMockEvent(),
+            EVENT_STATUS.AI_TAGS_GENERATION
+        )
 
         // 2. Pre-steps
         await csDuplicationCheckService.checkCrossSiteDuplications()
@@ -356,7 +365,10 @@ describe('Event Status Lifecycle Integration Test', () => {
             .spyOn(eventsService, 'setEventsTagsBulk')
             .mockResolvedValue(0)
         // 1. Initial State & Pre-AI steps
-        let eventRecord = await createInitialEventRecord(createMockEvent(), EVENT_STATUS.PROCESSING)
+        let eventRecord = await createInitialEventRecord(
+            createMockEvent(),
+            EVENT_STATUS.AI_TAGS_GENERATION
+        )
         await csDuplicationCheckService.checkCrossSiteDuplications()
         ;(Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer)
         await imageValidationService.validateImages()
@@ -375,7 +387,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         // 4. Assert
         expect(aiService.getGenerateTagsQueueItemsCount()).toBe(initialQueueSize + 1)
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
-        expect(eventRecord.status).toBe(EVENT_STATUS.PROCESSING)
+        expect(eventRecord.status).toBe(EVENT_STATUS.AI_TAGS_GENERATION)
         setEventsTagsBulkSpy.mockRestore()
     })
 
@@ -385,7 +397,7 @@ describe('Event Status Lifecycle Integration Test', () => {
             // 1. Initial State & Pre-AI steps
             let eventRecord = await createInitialEventRecord(
                 createMockEvent(),
-                EVENT_STATUS.PROCESSING
+                EVENT_STATUS.AI_TAGS_GENERATION
             )
             await csDuplicationCheckService.checkCrossSiteDuplications()
             ;(Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer)
@@ -436,7 +448,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         const eventRecord = await createInitialEventRecord(eventData)
 
         // 2. Assert
-        expect(eventRecord.status).toBe(EVENT_STATUS.PROCESSING)
+        expect(eventRecord.status).toBe(EVENT_STATUS.AI_TAGS_GENERATION)
     })
 
     it('should rebuild message for an event with BUILD status', async () => {
@@ -464,7 +476,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         // 1. Setup: Event A is processed and ready for the next stage
         let eventA = await createInitialEventRecord(
             createMockEvent({ websiteBaseUrl: WEBSITES.DICE }),
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         await csDuplicationCheckService.checkCrossSiteDuplications()
         ;(Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer)
@@ -498,7 +510,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         // 1. Setup: Event A is processed and added to the AI queue
         let eventA = await createInitialEventRecord(
             createMockEvent({ websiteBaseUrl: WEBSITES.DICE }),
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         await csDuplicationCheckService.checkCrossSiteDuplications()
         ;(Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer)
@@ -543,7 +555,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         // 1. Setup: Event A is ready for OCR
         let eventA = await createInitialEventRecord(
             createMockEvent({ websiteBaseUrl: WEBSITES.DICE }),
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         await csDuplicationCheckService.checkCrossSiteDuplications()
         ;(Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer)
@@ -580,7 +592,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         // 1. Setup: Event A is ready for image validation
         let eventA = await createInitialEventRecord(
             createMockEvent({ websiteBaseUrl: WEBSITES.DICE }),
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         await csDuplicationCheckService.checkCrossSiteDuplications()
         eventA = (await eventsService.getEventsByIds([eventA._id.toHexString()]))[0]

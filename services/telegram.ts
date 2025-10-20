@@ -230,7 +230,7 @@ async function _setupBot(botId: string) {
                 eventsCountByStatuses: {
                     [EVENT_STATUS.READY]: 0,
                     [EVENT_STATUS.BUILD]: 0,
-                    [EVENT_STATUS.PROCESSING]: 0,
+                    [EVENT_STATUS.AI_TAGS_GENERATION]: 0,
                     [EVENT_STATUS.VALIDATION]: 0,
                     [EVENT_STATUS.ERROR]: 0
                 } as Record<EVENT_STATUS, number>,
@@ -253,7 +253,7 @@ async function _setupBot(botId: string) {
                 eventsCountByReadyDuplicationStatus: {
                     [EVENT_STATUS.READY]: 0,
                     [EVENT_STATUS.BUILD]: 0,
-                    [EVENT_STATUS.PROCESSING]: 0,
+                    [EVENT_STATUS.AI_TAGS_GENERATION]: 0,
                     [EVENT_STATUS.VALIDATION]: 0,
                     [EVENT_STATUS.ERROR]: 0
                 } as Record<EVENT_STATUS, number>,
@@ -838,7 +838,7 @@ async function _setupBot(botId: string) {
             }
         } else if (message === 'load_ai_queue') {
             const processingEventRecords = await eventsService.getEventsByStatus(
-                EVENT_STATUS.PROCESSING,
+                EVENT_STATUS.AI_TAGS_GENERATION,
                 EVENT_DUPLICATION_STATUS.READY,
                 { $ne: EVENT_IMAGE_VALIDATION_STATUS.PENDING },
                 { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }

@@ -804,7 +804,7 @@ async function getEventsForOcr(limit: number): Promise<IMappedEventRecord[]> {
         return await dbService.getDocsByFilter<IMappedEventRecord>(
             COLLECTION.EVENTS,
             {
-                status: EVENT_STATUS.PROCESSING,
+                status: EVENT_STATUS.AI_TAGS_GENERATION,
                 duplicationStatus: EVENT_DUPLICATION_STATUS.READY,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
                 imageOcrStatus: EVENT_IMAGE_OCR_STATUS.PENDING

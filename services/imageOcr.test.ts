@@ -81,7 +81,7 @@ describe('imageOcrService - Unit Tests', () => {
         mockedEventsService.getEventsForOcr.mockResolvedValueOnce([
             createMockEvent(
                 new ObjectId(),
-                EVENT_STATUS.PROCESSING,
+                EVENT_STATUS.AI_TAGS_GENERATION,
                 EVENT_IMAGE_OCR_STATUS.PENDING,
                 'url'
             )
@@ -113,7 +113,7 @@ describe('imageOcrService - Unit Tests', () => {
         const events = Array.from({ length: 15 }, () =>
             createMockEvent(
                 new ObjectId(),
-                EVENT_STATUS.PROCESSING,
+                EVENT_STATUS.AI_TAGS_GENERATION,
                 EVENT_IMAGE_OCR_STATUS.PENDING,
                 'url'
             )

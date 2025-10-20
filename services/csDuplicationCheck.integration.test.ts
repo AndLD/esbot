@@ -25,7 +25,7 @@ const createMockEvent = (
     title: string | null,
     startDate: string | null,
     website: WEBSITES,
-    status: EVENT_STATUS = EVENT_STATUS.PROCESSING,
+    status: EVENT_STATUS = EVENT_STATUS.AI_TAGS_GENERATION,
     duplicationStatus: EVENT_DUPLICATION_STATUS = EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING
 ): IMappedEventRecord => ({
     _id: id,
@@ -55,7 +55,7 @@ const createMockEvent = (
     duplicationStatus,
     imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
     imageOcrStatus:
-        status === EVENT_STATUS.PROCESSING
+        status === EVENT_STATUS.AI_TAGS_GENERATION
             ? EVENT_IMAGE_OCR_STATUS.PENDING
             : EVENT_IMAGE_OCR_STATUS.SKIPPED,
     rating: 0

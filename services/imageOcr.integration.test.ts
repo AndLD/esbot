@@ -92,7 +92,7 @@ describe('imageOcrService - Integration Tests', () => {
     it('should process events with PENDING ocr status', async () => {
         const event1 = createMockEvent(
             new ObjectId(),
-            EVENT_STATUS.PROCESSING,
+            EVENT_STATUS.AI_TAGS_GENERATION,
             EVENT_IMAGE_OCR_STATUS.PENDING,
             'http://image.com/1.jpg'
         )
@@ -121,7 +121,7 @@ describe('imageOcrService - Integration Tests', () => {
     it('should handle OCR worker error', async () => {
         const event1 = createMockEvent(
             new ObjectId(),
-            EVENT_STATUS.PROCESSING,
+            EVENT_STATUS.AI_TAGS_GENERATION,
             EVENT_IMAGE_OCR_STATUS.PENDING,
             'http://image.com/1.jpg'
         )
@@ -146,7 +146,7 @@ describe('imageOcrService - Integration Tests', () => {
     it('should handle missing image url', async () => {
         const event1 = createMockEvent(
             new ObjectId(),
-            EVENT_STATUS.PROCESSING,
+            EVENT_STATUS.AI_TAGS_GENERATION,
             EVENT_IMAGE_OCR_STATUS.PENDING,
             null
         )

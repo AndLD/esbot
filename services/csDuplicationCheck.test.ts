@@ -47,7 +47,7 @@ describe('csDuplicationCheckService', () => {
         title: string,
         startDate: string,
         website: WEBSITES,
-        status: EVENT_STATUS = EVENT_STATUS.PROCESSING
+        status: EVENT_STATUS = EVENT_STATUS.AI_TAGS_GENERATION
     ): IMappedEventRecord => ({
         _id: new ObjectId(id),
         event: {
@@ -77,7 +77,7 @@ describe('csDuplicationCheckService', () => {
         duplicationStatus: EVENT_DUPLICATION_STATUS.CS_DUPLICATION_CHECKING,
         imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
         imageOcrStatus:
-            status === EVENT_STATUS.PROCESSING
+            status === EVENT_STATUS.AI_TAGS_GENERATION
                 ? EVENT_IMAGE_OCR_STATUS.PENDING
                 : EVENT_IMAGE_OCR_STATUS.SKIPPED,
         rating: 0
@@ -97,7 +97,7 @@ describe('csDuplicationCheckService', () => {
             'Event 1',
             '2025-10-10T20:00:00.000Z',
             WEBSITES.RA,
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         const ids = [event1._id]
         const updates: any[] = []
@@ -468,7 +468,7 @@ describe('csDuplicationCheckService', () => {
             'AI Event',
             '2025-10-10T20:00:00.000Z',
             WEBSITES.RA,
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         const eventValidation = createMockEvent(
             '65a6a8a8a8a8a8a8a8a8a8a2',
@@ -625,7 +625,7 @@ describe('csDuplicationCheckService', () => {
             'Test Mode Event',
             '2025-10-15T20:00:00.000Z',
             WEBSITES.RA,
-            EVENT_STATUS.PROCESSING
+            EVENT_STATUS.AI_TAGS_GENERATION
         )
         const ids = [event1._id]
 

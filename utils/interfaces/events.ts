@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb'
 import { MESSAGE_FORMAT, WEBSITES } from '../constants'
 
 export enum EVENT_STATUS {
-    PROCESSING = 'PROCESSING',
+    AI_TAGS_GENERATION = 'PROCESSING',
     READY = 'READY',
     ERROR = 'ERROR',
     DISABLED = 'DISABLED',

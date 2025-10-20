@@ -1022,7 +1022,7 @@ export const Utils = {
         filterAiTagsGenerationQueueCandidates: (
             eventRecord: IMappedEventRecord | IMappedEventRecordBody
         ) =>
-            eventRecord.status === EVENT_STATUS.PROCESSING &&
+            eventRecord.status === EVENT_STATUS.AI_TAGS_GENERATION &&
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
             ((eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY &&
                 eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) ||
