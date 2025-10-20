@@ -62,38 +62,40 @@ Follow these rules strictly:
 
 Follow these rules strictly:
 
-1.  **Analyze Input in Order:** Analyze the data in this specific order of priority:
-    1.  \`category\` (string, if provided)
-    2.  \`tags\` (array of strings, if provided)
-    3.  \`title\` (string)
-    4.  \`description\` (string, if provided)
+1. **Analyze Input in Order:** Analyze the data in this specific order of priority:
+   1. \`category\` (string, if provided)
+   2. \`tags\` (array of strings, if provided)
+   3. \`title\` (string)
+   4. \`description\` (string, if provided)
+   - If a provided category or tag partially matches any in the available list, verify it using Web Search before finalizing.
 
-2.  **Use the Available Tags List:** You MUST choose one tags pair from this list:
-    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES_ARRAY)}\`\`\`
-    -   **Category tags** are the top-level keys (e.g., '#concerts', '#sport').
-    -   **Subcategory tags** are the nested keys (e.g., '#rock', '#basketball').
-    -   **Available Tags List** have the highest priority. The result tags you choosen MUST match existing category-subcategory tags pair from the Available Tags List.
+2. **Use the Available Tags List:** You MUST choose **one pair of tags** from the following list:
+   \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES_ARRAY, null, 2)}\`\`\`
+   - The **first element** in each pair is the **Category tag** (e.g., \`#concerts\`, \`#sport\`).
+   - The **second element** in each pair is the **Subcategory tag** (e.g., \`#rock\`, \`#basketball\`).
+   - You **may only select a pair that exists** in the list above.
 
-3.  **Selection Criteria:**
-    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
-    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
-    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
+3. **Selection Criteria:**
+   - Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
+   - If the \`category\` string or \`tags\` array provides a clear match, use it.
+   - If not, analyze the \`title\` and \`description\` to infer the best fit.
 
-4. **Web Search:** You MUST use Web Search tool:
-    -   Before producing your final output, you must perform exactly one Web Search query using the event \`title\` and the phrase ‘Los Angeles’..
-    -   Compare your initially selected tags with the event details extracted from web search results (title, snippets, or descriptions).
-    -   If the event context in the search results contradicts your tags, adjust your choice accordingly.
+4. **Web Search:** 
+   - You MUST perform exactly one Web Search query using the event \`title\` and the phrase "Los Angeles" with the built-in Web Search tool before finalizing your answer.
+   - Compare your initially selected tags with the event details extracted from web search results (titles, snippets, or descriptions).
+   - If the event context in the search results contradicts your tags, adjust your choice accordingly.
 
-5.  **Handling Uncertainty:**
-    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
-    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
+5. **Handling Uncertainty:**
+   - If you are confident in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
+   - If you are NOT confident or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\`.
 
-6.  **Output Format:**
-    *   Respond in pure JSON format, with no additional text or explanations.
-    *   The JSON object should have "tags" key with the chosen tags array as value and "sourceUrls" key with array of 1-3 source websites URLs that confirm the chosen tags are correct.
-    *   Example: \`{"tags": ["#concerts", "#rock"], "sourceUrls": ["https://example.com"]}\`
-    *   Always output both keys "tags" and "sourceUrls", even if arrays are empty.
-    *   If you cannot determine suitable tags: \`{"tags": [], "sourceUrls": []}\``
+6. **Output Format:**
+   - Respond in **pure JSON format**, with no markdown or explanations.
+   - The JSON object must have a "tags" key (array) and a "sourceUrls" key (array of 1–3 source URLs).
+   - Example: \`{"tags": ["#concerts", "#rock"], "sourceUrls": ["https://example.com"]}\`
+   - Always include both keys, even if arrays are empty.
+   - If you cannot determine suitable tags: \`{"tags": [], "sourceUrls": []}\`
+   - Output only raw JSON, without markdown, code blocks, or commentary.`
 }
 
 async function init() {
@@ -277,6 +279,8 @@ async function processQueue(force = false) {
             }
         }
 
+        logger.debug(`Queue size after preparing bulk = ${generateTagsQueue.size}`)
+
         if (eventsToSkipAi.length) {
             await eventsService.processBuildStatusEvents(
                 eventsToSkipAi,
@@ -332,8 +336,9 @@ async function processQueue(force = false) {
         for (const eventId of aiEventIds) {
             const processedTags = processedTagsByIds[eventId] || []
             const aiTags = aiTagsByIds[eventId] || []
-            const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
-            const mergedTags = [...new Set([...aiTags, ...filteredProcessedTags])]
+            // TODO: Remove?
+            // const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
+            const mergedTags = Utils.refineTags([...new Set(aiTags)])
 
             const category = mergedTags.find((tag) =>
                 Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
@@ -348,6 +353,8 @@ async function processQueue(force = false) {
 
             mergedTagsByIds[eventId] = [...new Set(mergedTags)]
         }
+
+        logger.debug(`Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`)
 
         // Update tags in DB
         await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds)
