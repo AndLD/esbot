@@ -23,6 +23,9 @@ interface ITagsByEventIds {
 const BULK_SIZE = 20
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
+const BULK_SIZE__OPENAI_BATCH = 10_000 // 50_000 max
+const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 6 * 60 * 60 * 1000 // 6 hours
+
 // Array of event ids where tags are needed to be generated
 let generateTagsQueue: Map<string, IGenerateTagsQueueRecord> = new Map()
 let queueTimeout: NodeJS.Timeout | null = null
@@ -140,18 +143,26 @@ function isActive() {
 
 let lastRequestTime: number | null = null
 
-async function _prepareEventsForProcessing(force: boolean): Promise<IGenerateTagsQueueRecord[] | null> {
+async function _prepareEventsForProcessing(
+    force: boolean,
+    isOpenAiBatch: boolean = false
+): Promise<IGenerateTagsQueueRecord[] | null> {
     logger.info(`Processing generate tags queue. ${generateTagsQueue.size} items on queue`)
 
     if (generateTagsQueue.size === 0) {
         return null
     }
 
+    const bulkSize = isOpenAiBatch ? BULK_SIZE__OPENAI_BATCH : BULK_SIZE
+
     if (
         !force &&
-        generateTagsQueue.size < BULK_SIZE &&
+        generateTagsQueue.size < bulkSize &&
         lastRequestTime &&
-        Date.now() - lastRequestTime < FORCE_QUEUE_PROCESSING_TIMEOUT
+        Date.now() - lastRequestTime <
+            (isOpenAiBatch
+                ? FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH
+                : FORCE_QUEUE_PROCESSING_TIMEOUT)
     ) {
         logger.info(
             `Queue size is less than bulk size, and it's been less than an hour since the last request. Skipping processing.`
@@ -159,7 +170,7 @@ async function _prepareEventsForProcessing(force: boolean): Promise<IGenerateTag
         return null
     }
 
-    const queueRecords = Array.from(generateTagsQueue.values()).slice(0, BULK_SIZE)
+    const queueRecords = Array.from(generateTagsQueue.values()).slice(0, bulkSize)
     for (const record of queueRecords) {
         generateTagsQueue.delete(record.eventId)
     }
@@ -193,16 +204,12 @@ async function _prepareEventsForProcessing(force: boolean): Promise<IGenerateTag
 
         for (const eventRecord of eventRecords) {
             if (
-                websiteServiceUtils.isCategorySubcategoryPairPresentInTags(
-                    eventRecord.event.tags
-                )
+                websiteServiceUtils.isCategorySubcategoryPairPresentInTags(eventRecord.event.tags)
             ) {
                 toSkip.push(eventRecord)
                 if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
                     skipStatuses.push(EVENT_STATUS.VALIDATION)
-                    skipReasons.push(
-                        VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION
-                    )
+                    skipReasons.push(VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION)
                 } else {
                     skipStatuses.push(EVENT_STATUS.VALIDATION)
                     skipReasons.push(
@@ -226,17 +233,14 @@ async function _prepareEventsForProcessing(force: boolean): Promise<IGenerateTag
         skipReasons: eventsToSkipAi_validationReasons
     } = await splitRecords(queueRecords)
 
-    while (eventsForAi.length < BULK_SIZE && generateTagsQueue.size > 0) {
+    while (eventsForAi.length < bulkSize && generateTagsQueue.size > 0) {
         logger.info(
-            `Batch not full (${eventsForAi.length}/${BULK_SIZE}). Need ${
-                BULK_SIZE - eventsForAi.length
+            `Batch not full (${eventsForAi.length}/${bulkSize}). Need ${
+                bulkSize - eventsForAi.length
             } more. Fetching another chunk.`
         )
 
-        const additionalQueueRecords = Array.from(generateTagsQueue.values()).slice(
-            0,
-            BULK_SIZE
-        )
+        const additionalQueueRecords = Array.from(generateTagsQueue.values()).slice(0, bulkSize)
         for (const record of additionalQueueRecords) {
             generateTagsQueue.delete(record.eventId)
         }
@@ -252,7 +256,7 @@ async function _prepareEventsForProcessing(force: boolean): Promise<IGenerateTag
         eventsToSkipAi_statuses.push(...newSkipStatuses)
         eventsToSkipAi_validationReasons.push(...newSkipReasons)
 
-        const needed = BULK_SIZE - eventsForAi.length
+        const needed = bulkSize - eventsForAi.length
         const toAdd = newEventsForAi.slice(0, needed)
         const toRequeue = newEventsForAi.slice(needed)
 

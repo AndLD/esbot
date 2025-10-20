@@ -673,6 +673,7 @@ export const SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS =
     process.env.SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS === '1'
 
 export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o'
+export const OPENAI_BATCH_MODE_ENABLED = process.env.OPENAI_BATCH_MODE_ENABLED === '1'
 
 export const WEBHOOK_BASE_URL = process.env.WEBHOOK_BASE_URL
 if (!WEBHOOK_BASE_URL) {
