@@ -229,23 +229,26 @@ async function processQueue(force = false) {
         }
 
         let aiTagsByIds: Record<string, string[]> = {}
-        // AI tags response
-        try {
-            aiTagsByIds = await _generateTags(eventsForAi)
-        } catch (error) {
-            logger.error(error)
-            if ((error as any).toString().includes('429 You exceeded your current quota')) {
-                const newQueue = new Map<string, IGenerateTagsQueueRecord>()
-                for (const record of eventsForAi) {
-                    newQueue.set(record.eventId, record)
+        for (const eventForAi of eventsForAi) {
+            // AI tags response
+            try {
+                const aiTagsById = await _generateTagsWithWebSearch(eventForAi)
+                aiTagsByIds[eventForAi.eventId] = aiTagsById[eventForAi.eventId]
+            } catch (error) {
+                logger.error(error)
+                if ((error as any).toString().includes('429 You exceeded your current quota')) {
+                    const newQueue = new Map<string, IGenerateTagsQueueRecord>()
+                    for (const record of eventsForAi) {
+                        newQueue.set(record.eventId, record)
+                    }
+                    for (const [eventId, record] of generateTagsQueue) {
+                        newQueue.set(eventId, record)
+                    }
+                    generateTagsQueue = newQueue
+                    aiService.stopQueue()
                 }
-                for (const [eventId, record] of generateTagsQueue) {
-                    newQueue.set(eventId, record)
-                }
-                generateTagsQueue = newQueue
-                aiService.stopQueue()
+                return
             }
-            return
         }
 
         lastRequestTime = Date.now()
@@ -548,7 +551,7 @@ async function _generateTagsWithWebSearch(queueRecord: IGenerateTagsQueueRecord)
 
         // Send the prompt to AI
         const response = await client.responses.create({
-            model: 'gpt-4o-mini',
+            model: 'gpt-4o',
             tools: [{ type: 'web_search_preview' }],
             instructions: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
 
@@ -571,8 +574,9 @@ Follow these rules strictly:
     *   If not, analyze the \`title\` and \`description\` to infer the best fit.
 
 4. **Web Search:** You MUST use Web Search tool:
-    -   **Perform Web Search** based on the \`title\` to find the event information.
-    -   Verify the tags you have chosen according to the web search results. 
+    -   Perform Web Search based on the \`title\` and the event city name 'Los Angeles' to find the event information.
+    -   Verify the tags you have chosen according to the web search results.
+    -   If the tags you have chosen before not corresponds the web search results, choose tags that relevant to the event information from the search results.
 
 5.  **Handling Uncertainty:**
     *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
@@ -599,6 +603,8 @@ Follow these rules strictly:
         logger.debug(
             `AI tags generation. Event ID: ${queueRecord.eventId}. AI result: \`${messageContent}\``
         )
+
+        await Utils.sleep(5000)
 
         return { [queueRecord.eventId]: tagsResponse } as ITagsByEventIds
     } catch (error) {
