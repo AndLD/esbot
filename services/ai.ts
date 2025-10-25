@@ -325,57 +325,64 @@ async function processQueue(force = false) {
         )
 
         const aiEventIds = Object.keys(aiTagsByIds)
-        const mergedTagsByIds: Record<string, string[]> = {}
-        for (const eventId of aiEventIds) {
-            const processedTags = processedTagsByIds[eventId] || []
-            const aiTags = aiTagsByIds[eventId] || []
-            // TODO: Remove?
-            // const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
-            const mergedTags = Utils.refineTags([...new Set(aiTags)])
 
-            const category = mergedTags.find((tag) =>
-                Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
-            )
-            const subcategory = category
-                ? mergedTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
-                : undefined
+        if (aiEventIds.length) {
+            const mergedTagsByIds: Record<string, string[]> = {}
+            for (const eventId of aiEventIds) {
+                const processedTags = processedTagsByIds[eventId] || []
+                const aiTags = aiTagsByIds[eventId] || []
+                // TODO: Remove?
+                // const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
+                const mergedTags = Utils.refineTags([...new Set(aiTags)])
 
-            if (category && !subcategory) {
-                mergedTags.push('#more')
+                const category = mergedTags.find((tag) =>
+                    Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
+                )
+                const subcategory = category
+                    ? mergedTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
+                    : undefined
+
+                if (category && !subcategory) {
+                    mergedTags.push('#more')
+                }
+
+                mergedTagsByIds[eventId] = [...new Set(mergedTags)]
             }
 
-            mergedTagsByIds[eventId] = [...new Set(mergedTags)]
-        }
+            logger.debug(`Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`)
 
-        logger.debug(`Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`)
-
-        // Update tags in DB
-        await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds, aiTagsSourceUrlsByIds)
-
-        try {
-            // Add messages to queue
-            let eventRecords = await eventsService.getEventsByIds(aiEventIds)
-
-            const validationReasons = eventRecords.map((eventRecord) => {
-                if (aiTagsByIds[eventRecord._id.toString()]?.length) {
-                    return VALIDATION_REASON.TAGS_FROM_AI
-                } else {
-                    return VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS
-                }
-            })
-
-            await eventsService.processBuildStatusEvents(
-                eventRecords,
-                EVENT_STATUS.VALIDATION,
-                validationReasons
+            // Update tags in DB
+            await eventsService.setEventsTagsBulk(
+                mergedTagsByIds,
+                aiTagsByIds,
+                aiTagsSourceUrlsByIds
             )
 
-            eventRecords = await eventsService.getEventsByIds(aiEventIds)
+            try {
+                // Add messages to queue
+                let eventRecords = await eventsService.getEventsByIds(aiEventIds)
 
-            websiteServiceUtils.addEventsToAllQueues(eventRecords)
-        } catch {
-            // Set STATUS="BUILD" for processed event IDs
-            await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)
+                const validationReasons = eventRecords.map((eventRecord) => {
+                    if (aiTagsByIds[eventRecord._id.toString()]?.length) {
+                        return VALIDATION_REASON.TAGS_FROM_AI
+                    } else {
+                        return VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS
+                    }
+                })
+
+                await eventsService.processBuildStatusEvents(
+                    eventRecords,
+                    EVENT_STATUS.VALIDATION,
+                    validationReasons
+                )
+
+                eventRecords = await eventsService.getEventsByIds(aiEventIds)
+
+                websiteServiceUtils.addEventsToAllQueues(eventRecords)
+            } catch {
+                // Set STATUS="BUILD" for processed event IDs
+                await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)
+            }
         }
     } finally {
         isProcessing = false
