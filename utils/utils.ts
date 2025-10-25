@@ -758,7 +758,7 @@ export const Utils = {
         if (event.aiTagsSourceUrls) {
             technicalInfo.push(
                 `AI tags source URLs:\n${event.aiTagsSourceUrls
-                    .map((url) => `- ${Utils.encodeTelegramUnsafeChars(url)}`)
+                    .map((url) => `- \`${Utils.encodeTelegramUnsafeChars(url)}\``)
                     .join('\n')}`
             )
         }
