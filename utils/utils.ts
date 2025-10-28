@@ -1227,7 +1227,6 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
         ]
     },
     Party: {
-        Party: ['dance'],
         House: [
             'house',
             'deep house',
@@ -1319,7 +1318,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'sunset view',
             'backyard'
         ],
-        DJ: []
+        DJ: [],
+        Dance: []
     },
     Festivals: {
         Festivals: ['Festival', 'Fest', 'Fête', 'Carnival', 'Fair', 'Bazaar', 'Parade'],
