@@ -1516,6 +1516,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
 })()
 export const TAGS_TO_BE_REMOVED = []
 export const QUESTIONABLE_TAGS_TO_VALIDATE = ['#gig']
+export const FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION = false
 
 interface ITagExclusionRule {
     ifPresent?: string[]

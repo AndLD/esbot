@@ -429,13 +429,13 @@ function addEventsToGenerateTagsQueue(
                 title: eventRecord.event.title
             }
 
-            const hasQuestionableTags =
+            const hasNoQuestionableTags =
                 eventRecord.event.processedTags?.length &&
                 !eventRecord.event.processedTags?.find((tag) =>
                     QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag)
                 )
 
-            if (eventRecord.event.category && hasQuestionableTags) {
+            if (eventRecord.event.category && hasNoQuestionableTags) {
                 if (Array.isArray(eventRecord.event.category)) {
                     queueRecord.category = eventRecord.event.category.join(' - ')
                 } else {
@@ -443,7 +443,7 @@ function addEventsToGenerateTagsQueue(
                 }
             }
 
-            if (eventRecord.event.processedTags?.length && hasQuestionableTags) {
+            if (eventRecord.event.processedTags?.length && hasNoQuestionableTags) {
                 queueRecord.tags = eventRecord.event.processedTags as string[]
             }
 

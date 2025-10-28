@@ -22,7 +22,10 @@ import {
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
+import {
+    FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION,
+    QUESTIONABLE_TAGS_TO_VALIDATE
+} from '../../utils/utils'
 import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
 import { telegramService } from '../telegram'
 import { jsonService } from '../json'
@@ -1155,7 +1158,10 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             }
         }
 
-        if (event.tags?.find((tag) => QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag))) {
+        if (
+            FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION &&
+            event.tags?.find((tag) => QUESTIONABLE_TAGS_TO_VALIDATE.includes(tag))
+        ) {
             return {
                 _id: id,
                 event,

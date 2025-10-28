@@ -31,7 +31,8 @@ jest.mock('../utils/constants', () => {
     return {
         ...originalConstants,
         SEND_ALL_PARSED_EVENTS_FOR_VALIDATION: true,
-        SEND_PARSED_EVENTS_TO_TELEGRAM: true
+        SEND_PARSED_EVENTS_TO_TELEGRAM: true,
+        FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION: true
     }
 })
 
@@ -449,6 +450,48 @@ describe('Event Status Lifecycle Integration Test', () => {
 
         // 2. Assert
         expect(eventRecord.status).toBe(EVENT_STATUS.AI_TAGS_GENERATION)
+    })
+
+    it('should not send to AI tags generation if a questionable tag is present but FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION is false', async () => {
+        // Temporarily override the constant for this test
+        jest.mock('../utils/constants', () => {
+            const originalConstants = jest.requireActual('../utils/constants')
+            return {
+                ...originalConstants,
+                FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION: false
+            }
+        })
+        // Re-import the module to apply the mock
+        const { websiteServiceUtils } = await import('../services/websites/utils')
+        const { eventsService } = await import('../services/events')
+        const { EVENT_STATUS } = await import('../utils/interfaces/events')
+        const { Utils, QUESTIONABLE_TAGS_TO_VALIDATE } = await import('../utils/utils')
+
+        // 1. Initial State: Event with questionable tag and a valid category-subcategory pair
+        const eventData = createMockEvent({
+            tags: [QUESTIONABLE_TAGS_TO_VALIDATE[0], '#party', '#dj'],
+            processedTags: [QUESTIONABLE_TAGS_TO_VALIDATE[0], '#party', '#dj']
+        })
+        // Manually create the event record body to ensure the correct constant is used
+        const [body] = websiteServiceUtils.getEventRecordBodies([eventData])
+        if (!body) throw new Error('Could not create event record body')
+        const [eventRecord] = await eventsService.addEventsBatch([body])
+
+        // 2. Assert
+        expect(eventRecord.status).toBe(EVENT_STATUS.READY)
+
+        // Restore original mock
+        jest.mock('../utils/constants', () => {
+            const originalConstants = jest.requireActual('../utils/constants')
+            return {
+                ...originalConstants,
+                FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION: true
+            }
+        })
+        await import('../services/websites/utils')
+        await import('../services/events')
+        await import('../utils/interfaces/events')
+        await import('../utils/utils')
     })
 
     it('should rebuild message for an event with BUILD status', async () => {
