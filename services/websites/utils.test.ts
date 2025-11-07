@@ -73,4 +73,12 @@ describe('addMissingTagsAdditionalProcessor', () => {
         websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
         expect(chunk[0].tags).toEqual(['#sport', '#baseball'])
     })
+
+    it('should remove #football if #soccer is present', () => {
+        const chunk: IMappedEvent[] = [
+            { title: 'Soccer Game', tags: ['#sport', '#soccer', '#football'] } as any
+        ]
+        websiteServiceUtils.addMissingTagsAdditionalProcessor(chunk)
+        expect(chunk[0].tags).toEqual(['#sport', '#soccer'])
+    })
 })
