@@ -164,6 +164,19 @@ async function parseCost(mappedEvents: IMappedEvent[], headers?: Record<string, 
     logger.info(`Parsed cost for ${costlessEventsCount} events`)
 }
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.images?.length
+        ? (
+              event.images.find((image) => image.width >= 600 && image.height >= 600) ||
+              event.images.reduce((maxImage, image) =>
+                  image.width * image.height > maxImage.width * maxImage.height
+                      ? image
+                      : maxImage
+              )
+          ).url
+        : null
+}
+
 function mapEvent(event: IEvent): IMappedEvent {
     const categories = event.classifications?.length
         ? [
@@ -265,16 +278,7 @@ function mapEvent(event: IEvent): IMappedEvent {
             event.sales && new Date(event.sales.public.startDateTime) <= new Date()
                 ? event.url || null
                 : null,
-        imageUrl: event.images?.length
-            ? (
-                  event.images.find((image) => image.width >= 600 && image.height >= 600) ||
-                  event.images.reduce((maxImage, image) =>
-                      image.width * image.height > maxImage.width * maxImage.height
-                          ? image
-                          : maxImage
-                  )
-              ).url
-            : null
+        imageUrl: getEventImageUrl(event)
     }
 }
 
@@ -433,7 +437,8 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                       getVenueCityName: (event) =>
                           (event._embedded.venues?.length && event._embedded.venues[0].city.name) ||
                           null,
-                      getEventStartDate: (event) => event.dates.start.dateTime
+                      getEventStartDate: (event) => event.dates.start.dateTime,
+                      getEventImageUrl
                   },
                   {
                       counters,

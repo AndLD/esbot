@@ -1041,7 +1041,8 @@ export const Utils = {
                     eventRecord.status === EVENT_STATUS.VALIDATION)) &&
             (!('postedAt' in eventRecord) || !eventRecord.postedAt) &&
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
-            eventRecord.imageValidationStatus !== EVENT_IMAGE_VALIDATION_STATUS.PENDING
+            // Disable sending events with invalid images to Telegram
+            eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY
     },
     async downloadAsBuffer(
         url: string,

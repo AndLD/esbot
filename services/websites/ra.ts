@@ -74,6 +74,10 @@ const getTicketsConstRange = (tickets: ITicket[]): string | null => {
     return lowestPriceTicket
 }
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.flyerFront || (event.images.length ? event.images[0].filename : null)
+}
+
 export async function parseRA(callback?: (messages: ITelegramMessage[]) => void) {
     let eventsTotal = 0
     let duplicationsTotal = 0
@@ -354,6 +358,11 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                 invalidStatusTotal++
             }
 
+            const imageUrl = getEventImageUrl(event)
+            if (!imageUrl) {
+                return false
+            }
+
             return !eventIdsObj[event.id] && isValidEventStatus
         })
 
@@ -422,10 +431,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
                         ticketsUrl: event.isTicketed
                             ? WEBSITES.RA + event.contentUrl + '#tickets'
                             : null,
-                        imageUrl:
-                            event.flyerFront || event.images.length
-                                ? event.images[0].filename
-                                : null
+                        imageUrl: getEventImageUrl(event)
                     }
                 } catch (error) {
                     logger.error(

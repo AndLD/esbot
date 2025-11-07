@@ -28,6 +28,11 @@ function getEventStartDate(event: IEvent) {
     return formatDate(`${event.formattedDateWithoutYear} ${parseYearFromUrl(event.url)}`)
 }
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.imageUrl || null
+}
+
+
 async function parseCostFromPage(
     page: Page,
     context: QueryContext
@@ -480,7 +485,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         eventUrl: event.url || null,
         cost: null,
         ticketsUrl: event.url || null,
-        imageUrl: event.imageUrl || null
+        imageUrl: getEventImageUrl(event)
     }
 }
 
@@ -559,6 +564,7 @@ export async function parseSTUBHUB(callback?: (messages: ITelegramMessage[]) => 
             getEventTitle: (event) => event.name,
             getEventUrl: (event) => event.url,
             getEventStartDate,
+            getEventImageUrl,
             mapEvent,
             getParamsStartDate: () => new Date(dateParams.fromDate).toISOString(),
             setParamsStartDate: (date: string) => {

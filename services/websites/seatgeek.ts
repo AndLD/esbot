@@ -11,6 +11,11 @@ function getEventStartDate(event: IEvent) {
     return event.datetime_utc
 }
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.performers[0]?.image || null
+}
+
+
 function mapEvent(event: IEvent): IMappedEvent {
     const currency = 'USD'
 
@@ -65,7 +70,7 @@ function mapEvent(event: IEvent): IMappedEvent {
                 : null,
         onsale: event.is_open,
         ticketsUrl: event.url || null,
-        imageUrl: event.performers[0]?.image || null,
+        imageUrl: getEventImageUrl(event),
         isPromoted: event.event_promotion !== null
     }
 }
@@ -177,6 +182,7 @@ export async function parseSEATGEEK(callback?: (messages: ITelegramMessage[]) =>
             getEventTitle: (event) => event.title,
             getEventUrl: (event) => event.url,
             getEventStartDate,
+            getEventImageUrl,
             mapEvent,
             getParamsStartDate: () => dateParams['datetime_local.gte'],
             setParamsStartDate: (date: string) => {

@@ -292,6 +292,10 @@ function getEventStartDate(event: IEvent) {
     )
 }
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.images?.length ? event.images[0].image_url : null
+}
+
 function mapEvent(event: IEvent): IMappedEvent {
     const artists: IMappedArtist[] =
         event.artists?.map((artist) => ({
@@ -360,7 +364,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         cost: null,
         onsale: event.event_status_code === 'onsale',
         ticketsUrl: event.url,
-        imageUrl: event.images?.length ? event.images[0].image_url : null
+        imageUrl: getEventImageUrl(event)
     }
 }
 
@@ -542,6 +546,7 @@ export async function parseLIVENATION(callback?: (messages: ITelegramMessage[]) 
             getEventUrl: (event) => event.url,
             getEventAnnouncedDate: (event) => event.created_on,
             getEventStartDate,
+            getEventImageUrl,
             getVenueCityName: (event) => event.venue.location.city,
             mapEvent,
             getParamsStartDate: () => dateParams.start_date_time,

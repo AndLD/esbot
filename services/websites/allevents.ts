@@ -159,6 +159,10 @@ function formatDate(secondsSince1970: string) {
     return Utils.normalizeDate(new Date(parseInt(secondsSince1970) * 1000).toISOString())
 }
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.banner_url || event.thumb_url_large || event.thumb_url || null
+}
+
 function mapEvent(event: IEvent): IMappedEvent {
     const cost: IMappedCost | null = event.ticket?.has_tickets
         ? event.ticket.min_ticket_price && event.ticket.max_ticket_price
@@ -230,7 +234,7 @@ function mapEvent(event: IEvent): IMappedEvent {
             event.ticket?.has_tickets && event.ticket.ticket_url
                 ? event.ticket.ticket_url
                 : event.event_url,
-        imageUrl: event.banner_url || event.thumb_url_large || event.thumb_url || null,
+        imageUrl: getEventImageUrl(event),
         isPromoted: event.featured === '1'
     }
 }
@@ -326,6 +330,7 @@ export async function parseALLEVENTS(callback?: (messages: ITelegramMessage[]) =
                 getEventTitle: (event) => event.eventname,
                 getEventUrl: (event) => event.event_url,
                 getEventStartDate: (event) => formatDate(event.start_time),
+                getEventImageUrl,
                 getVenueCityName: (event) => event.venue.city,
                 mapEvent,
                 getParamsStartDate: () => dateParams.start_date,

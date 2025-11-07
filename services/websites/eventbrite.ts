@@ -7,6 +7,11 @@ import axios from 'axios'
 import { IApiResponse, IEvent } from '../../utils/interfaces/websites/eventbrite'
 import { IMappedEvent } from '../../utils/interfaces/events'
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.image_large?.url || event.image?.url || null
+}
+
+
 function mapEvent(event: IEvent): IMappedEvent {
     const parseMinAge = (title: string): number | null => {
         const match = title.match(/\b(\d+)\s?\+\b/) // Matches patterns like "NN+" or "NN +"
@@ -84,7 +89,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         cost,
         onsale: event.event_sales_status?.sales_status === 'on_sale',
         ticketsUrl: event.tickets_url || null,
-        imageUrl: event.image_large?.url || event.image?.url || null,
+        imageUrl: getEventImageUrl(event),
         language: event.language,
         isPromoted: event.promoted_listing_metadata?.is_promoted_event
     }
@@ -198,6 +203,7 @@ export async function parseEVENTBRITE(callback?: (messages: ITelegramMessage[]) 
                         event.start_time,
                         event.timezone
                     ),
+                getEventImageUrl,
                 getVenueCityName: (event) => event.primary_venue.address.city,
                 mapEvent
             },
