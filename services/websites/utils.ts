@@ -55,6 +55,7 @@ type Mappings<ResponseType, EventType> = {
     getEventUrlRegex?: (event: EventType) => string | null | undefined
     getEventAnnouncedDate?: (event: EventType) => string | null | undefined
     getEventStartDate: (event: EventType) => string | null | undefined
+    getEventImageUrl?: (event: EventType) => string | null | undefined
     getVenueCityName?: (event: EventType) => string | null | undefined
     mapEvent: (event: EventType) => IMappedEvent
 
@@ -137,6 +138,7 @@ async function validateEvents<T>(
         | 'getEventUrlRegex'
         | 'getVenueCityName'
         | 'getEventStartDate'
+        | 'getEventImageUrl'
     >,
     context: Pick<QueryContext, 'eventsByUrlsAndDates' | 'counters' | 'websiteLabel' | 'logger'>,
     additionalFilters?: ((event: T) => boolean)[]
@@ -173,6 +175,14 @@ async function validateEvents<T>(
                 const eventDate = new Date(startDate)
 
                 return eventDate >= now
+            },
+            (event: T) => {
+                if (!mappings.getEventImageUrl) {
+                    return true
+                }
+
+                const imageUrl = mappings.getEventImageUrl(event)
+                return !!imageUrl
             },
             (event: T) => {
                 const title = (mappings.getEventTitle(event) || '').toLowerCase()

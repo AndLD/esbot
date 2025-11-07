@@ -15,6 +15,11 @@ function getEventUrl(event: IEvent) {
     return event.slug ? `${WEBSITES.TODAYTIX}/${citySlug}/shows/${event.id}-${event.slug}` : null
 }
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.posterImageUrl || event.heroImageUrl || null
+}
+
+
 function parseAddressFromPage(
     root: HTMLElement,
     eventUrl: string,
@@ -150,7 +155,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         eventUrl: getEventUrl(event),
         cost,
         ticketsUrl: event.seatingChartUrl || getEventUrl(event) || null,
-        imageUrl: event.posterImageUrl || event.heroImageUrl || null,
+        imageUrl: getEventImageUrl(event),
         isPromoted: event.hasPromotion
     }
 }
@@ -221,6 +226,7 @@ export async function parseTODAYTIX(callback?: (messages: ITelegramMessage[]) =>
             getEventTitle: (event) => event.name,
             getEventUrl,
             getEventStartDate: (event) => Utils.formatDateShortToISOString(event.startDate),
+            getEventImageUrl,
             mapEvent,
             getParamsStartDate: () => dateParams.dateFrom,
             setParamsStartDate: (date: string) => {

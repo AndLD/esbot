@@ -31,6 +31,11 @@ const logger = getLogger('services/websites/dice')
 
 const MAX_ITERATION = 0
 
+function getEventImageUrl(event: IEvent): string | null {
+    return event.images.square
+}
+
+
 async function parseLineupForEvent(client: Axios, sourceEventId: string): Promise<string | null> {
     const apiResponse: ILineupResponse = (await client.get(`/events/${sourceEventId}/lineup`)).data
 
@@ -182,6 +187,12 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                     invalidStatusTotal++
                     return
                 }
+
+                const imageUrl = getEventImageUrl(event)
+                if (!imageUrl) {
+                    return
+                }
+
                 // TODO: Check if getVenueCityName required here
 
                 events.push(event)
@@ -283,7 +294,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                                   : null
                             : null,
                         ticketsUrl: null,
-                        imageUrl: event.images.square
+                        imageUrl: getEventImageUrl(event)
                     }
                     eventIdsObj[mappedEvent.sourceEventId] = true
                     return mappedEvent

@@ -10,6 +10,22 @@ import { websiteServiceUtils } from './utils'
 import { QueryContext } from '../../utils/interfaces/websites/utils'
 import { proxyService } from '../proxy'
 
+function getEventImageUrl(event: IEvent): string | null {
+    const allArtists = [...(event.headliners || []), ...(event.performers || [])]
+    let imageUrl =
+        (allArtists.length && allArtists[0].media.length && allArtists[0].media[0]?.fileName
+            ? allArtists[0].media[0].fileName
+            : event.venue?.media?.length
+              ? Utils.findRelevantImage(event.venue.media)?.fileName || null
+              : event.relatedMedia?.length
+                ? Utils.findRelevantImage(event.relatedMedia)?.fileName || null
+                : null) || null
+    if (imageUrl?.startsWith('https://static.discovery-prod.axs.com')) {
+        imageUrl = null
+    }
+    return imageUrl
+}
+
 function mapEvent(event: IEvent): IMappedEvent {
     const categories = [
         ...(event.majorCategory ? [event.majorCategory] : []),
@@ -25,18 +41,6 @@ function mapEvent(event: IEvent): IMappedEvent {
     const allArtists = [...(event.headliners || []), ...(event.performers || [])]
     const getArtistUrl = (performer: IPerformer) =>
         `${WEBSITES.AXS}/artists/${performer.performerId}/${performer.performerSlug}`
-
-    let imageUrl =
-        (allArtists.length && allArtists[0].media.length && allArtists[0].media[0]?.fileName
-            ? allArtists[0].media[0].fileName
-            : event.venue?.media?.length
-              ? Utils.findRelevantImage(event.venue.media)?.fileName || null
-              : event.relatedMedia?.length
-                ? Utils.findRelevantImage(event.relatedMedia)?.fileName || null
-                : null) || null
-    if (imageUrl?.startsWith('https://static.discovery-prod.axs.com')) {
-        imageUrl = null
-    }
 
     const { city, country } = Utils.getNormalizedAddressComponents(
         event.venue.address.city,
@@ -81,7 +85,7 @@ function mapEvent(event: IEvent): IMappedEvent {
         cost: null, // Assuming no cost information in IEvent
         onsale: event.onsaleDateTimeUtc ? new Date(event.onsaleDateTimeUtc) <= new Date() : null,
         ticketsUrl: event.eventURL,
-        imageUrl
+        imageUrl: getEventImageUrl(event)
     }
 }
 
@@ -240,6 +244,7 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
                 getEventTitle: (event) => event.eventTitle,
                 getEventUrl: (event: IEvent) => event.eventURL,
                 getEventStartDate: (event) => event.eventStartDatetimeUtc,
+                getEventImageUrl,
                 getVenueCityName: (event) => event.venue.address.city,
                 mapEvent,
                 getParamsStartDate: () => dateParams.DateStart,
