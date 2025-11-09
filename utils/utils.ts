@@ -39,7 +39,10 @@ function applyTagExclusionRules(
 ): Set<string> {
     const allRules = [...TAG_EXCLUSION_RULES, ...(additionalTagExclusionRules || [])]
     for (const rule of allRules) {
-        const ruleIsActive = !rule.ifPresent || rule.ifPresent.some((tag) => finalTags.has(tag))
+        const ruleIsActive =
+            (!rule.ifPresent && !rule.ifAllPresent) ||
+            rule.ifPresent?.some((tag) => finalTags.has(tag)) ||
+            rule.ifAllPresent?.every((tag) => finalTags.has(tag))
 
         if (ruleIsActive) {
             let tagsToRemove = [...rule.thenRemove]
@@ -1521,12 +1524,19 @@ export const FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION = false
 
 interface ITagExclusionRule {
     ifPresent?: string[]
+    ifAllPresent?: string[]
     thenRemove: string[]
     removeNestedTags?: boolean
     forceInitialTagDelete?: boolean
 }
 
 export const TAG_EXCLUSION_RULES: ITagExclusionRule[] = [
+    {
+        ifAllPresent: ['#theater', '#dance'],
+        thenRemove: ['#party'],
+        removeNestedTags: false,
+        forceInitialTagDelete: true
+    },
     {
         ifPresent: ['#concerts', '#party'],
         thenRemove: ['#sport'],
