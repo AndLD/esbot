@@ -1071,13 +1071,6 @@ function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
             event.tags = []
         }
 
-        const hasSoccerTag = event.tags.includes('#soccer')
-        const hasFootballTag = event.tags.includes('#football')
-
-        if (hasSoccerTag && hasFootballTag) {
-            event.tags = event.tags.filter((tag) => tag !== '#football')
-        }
-
         const hasSportTag = event.tags.includes('#sport')
         const hasBaseballTag = event.tags.includes('#baseball')
         const hasAnotherGameTag =

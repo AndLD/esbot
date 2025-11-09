@@ -1547,6 +1547,12 @@ export const TAG_EXCLUSION_RULES: ITagExclusionRule[] = [
         thenRemove: ['#concerts', '#festivals'],
         removeNestedTags: true,
         forceInitialTagDelete: true
+    },
+    {
+        ifPresent: ['#soccer'],
+        thenRemove: ['#football'],
+        removeNestedTags: false,
+        forceInitialTagDelete: true
     }
 ]
 
