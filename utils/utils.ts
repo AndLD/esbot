@@ -32,12 +32,15 @@ import { Logger } from 'log4js'
 import axios, { AxiosError } from 'axios'
 import { IMessageQueueRecord } from './interfaces/telegram'
 
-function applyTagExclusionRules(
+function applyTagRules(
     finalTags: Set<string>,
     initialTagsSet: Set<string>,
-    additionalTagExclusionRules?: ITagExclusionRule[]
+    additionalTagRules?: ITagRule[]
 ): Set<string> {
-    const allRules = [...TAG_EXCLUSION_RULES, ...(additionalTagExclusionRules || [])]
+    const allRules = [...TAG_RULES, ...(additionalTagRules || [])]
+
+    let tagsToAdd: string[] = []
+
     for (const rule of allRules) {
         const ruleIsActive =
             (!rule.ifPresent && !rule.ifAllPresent) ||
@@ -45,36 +48,42 @@ function applyTagExclusionRules(
             rule.ifAllPresent?.every((tag) => finalTags.has(tag))
 
         if (ruleIsActive) {
-            let tagsToRemove = [...rule.thenRemove]
+            if (rule.thenRemove) {
+                let tagsToRemove = [...rule.thenRemove]
 
-            if (rule.removeNestedTags) {
-                for (const categoryTag of rule.thenRemove) {
-                    const category = CATEGORIES[categoryTag]
-                    if (category) {
-                        for (const subcategoryTag in category) {
-                            // Add the subcategory tag itself
-                            tagsToRemove.push(subcategoryTag)
-                            // Add all of its triggers
-                            const triggers = category[subcategoryTag]
-                            tagsToRemove.push(...triggers)
+                if (rule.removeNestedTags) {
+                    for (const categoryTag of rule.thenRemove) {
+                        const category = CATEGORIES[categoryTag]
+                        if (category) {
+                            for (const subcategoryTag in category) {
+                                // Add the subcategory tag itself
+                                tagsToRemove.push(subcategoryTag)
+                                // Add all of its triggers
+                                const triggers = category[subcategoryTag]
+                                tagsToRemove.push(...triggers)
+                            }
                         }
                     }
                 }
+
+                const uniqueTagsToRemove = [...new Set(tagsToRemove)]
+
+                uniqueTagsToRemove.forEach((tag) => {
+                    if (
+                        finalTags.has(tag) &&
+                        (rule.forceInitialTagDelete || !initialTagsSet.has(tag))
+                    ) {
+                        finalTags.delete(tag)
+                    }
+                })
             }
 
-            const uniqueTagsToRemove = [...new Set(tagsToRemove)]
-
-            uniqueTagsToRemove.forEach((tag) => {
-                if (
-                    finalTags.has(tag) &&
-                    (rule.forceInitialTagDelete || !initialTagsSet.has(tag))
-                ) {
-                    finalTags.delete(tag)
-                }
-            })
+            if (rule.thenAdd) {
+                tagsToAdd.push(...rule.thenAdd)
+            }
         }
     }
-    return finalTags
+    return new Set([...tagsToAdd, ...finalTags])
 }
 
 function sortTags(tags: string[]): string[] {
@@ -352,7 +361,7 @@ export const Utils = {
         let finalTags = new Set(escapedTags)
         const initialTagsSet = new Set(Utils.escapeTags(tags || []))
 
-        const additionalTagExclusionRules: ITagExclusionRule[] = []
+        const additionalTagExclusionRules: ITagRule[] = []
 
         if (options?.minAge && options.minAge >= 18) {
             additionalTagExclusionRules.push({
@@ -362,7 +371,7 @@ export const Utils = {
             })
         }
 
-        finalTags = applyTagExclusionRules(finalTags, initialTagsSet, additionalTagExclusionRules)
+        finalTags = applyTagRules(finalTags, initialTagsSet, additionalTagExclusionRules)
 
         TAGS_TO_BE_REMOVED.forEach((tagToRemove) => {
             finalTags.delete(tagToRemove)
@@ -1322,7 +1331,6 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'sunset view',
             'backyard'
         ],
-        DJ: [],
         Dance: []
     },
     Festivals: {
@@ -1385,7 +1393,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
         ],
         // Items added later:
         Horses: ['horses', 'horse', 'horsebackriding'],
-        Baseball: ['baseball']
+        Baseball: ['baseball'],
+        Hockey: ['nhl']
     },
     Theater: {
         Spectacle: ['spectacle', 'immersive show', 'large-scale', 'theatrical experience'],
@@ -1522,15 +1531,16 @@ export const TAGS_TO_BE_REMOVED = []
 export const QUESTIONABLE_TAGS_TO_VALIDATE = ['#gig']
 export const FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION = false
 
-interface ITagExclusionRule {
+interface ITagRule {
     ifPresent?: string[]
     ifAllPresent?: string[]
-    thenRemove: string[]
+    thenRemove?: string[]
     removeNestedTags?: boolean
     forceInitialTagDelete?: boolean
+    thenAdd?: string[]
 }
 
-export const TAG_EXCLUSION_RULES: ITagExclusionRule[] = [
+export const TAG_RULES: ITagRule[] = [
     {
         ifAllPresent: ['#theater', '#dance'],
         thenRemove: ['#party'],
@@ -1553,6 +1563,10 @@ export const TAG_EXCLUSION_RULES: ITagExclusionRule[] = [
         thenRemove: ['#football'],
         removeNestedTags: false,
         forceInitialTagDelete: true
+    },
+    {
+        ifPresent: ['#dj'],
+        thenAdd: ['#party']
     }
 ]
 
