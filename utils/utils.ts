@@ -52,15 +52,34 @@ function applyTagRules(
                 let tagsToRemove = [...rule.thenRemove]
 
                 if (rule.removeNestedTags) {
+                    const categoriesToKeep = Object.keys(CATEGORIES).filter(
+                        (category) =>
+                            finalTags.has(category) && !rule.thenRemove?.includes(category)
+                    )
+                    const tagsToKeep = new Set<string>()
+                    for (const categoryToKeep of categoriesToKeep) {
+                        const subcategories = CATEGORIES[categoryToKeep]
+                        for (const subcategoryTag in subcategories) {
+                            tagsToKeep.add(subcategoryTag)
+                            subcategories[subcategoryTag].forEach((t) => tagsToKeep.add(t))
+                        }
+                    }
+
                     for (const categoryTag of rule.thenRemove) {
                         const category = CATEGORIES[categoryTag]
                         if (category) {
                             for (const subcategoryTag in category) {
                                 // Add the subcategory tag itself
-                                tagsToRemove.push(subcategoryTag)
+                                if (!tagsToKeep.has(subcategoryTag)) {
+                                    tagsToRemove.push(subcategoryTag)
+                                }
                                 // Add all of its triggers
                                 const triggers = category[subcategoryTag]
-                                tagsToRemove.push(...triggers)
+                                for (const trigger of triggers) {
+                                    if (!tagsToKeep.has(trigger)) {
+                                        tagsToRemove.push(trigger)
+                                    }
+                                }
                             }
                         }
                     }

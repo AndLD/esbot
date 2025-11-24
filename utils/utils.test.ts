@@ -39,4 +39,46 @@ describe('Utils.refineTags', () => {
         const refined = Utils.refineTags(tags)
         expect(refined).toEqual(['#random'])
     })
+
+    it('should handle overlapped tag #hiphop correctly when category #concerts is present', () => {
+        const tags = ['#concerts', '#hiphop']
+        const refined = Utils.refineTags(tags)
+        expect(refined).toEqual(['#concerts', '#hiphop'])
+    })
+
+    it('should handle overlapped tag #hiphop correctly when category #party is present', () => {
+        const tags = ['#party', '#hiphop']
+        const refined = Utils.refineTags(tags)
+        expect(refined).toEqual(['#party', '#hiphop'])
+    })
+
+    it('should not add subcategory for overlapped tag #hiphop if category is not present', () => {
+        const tags = ['#hiphop']
+        const refined = Utils.refineTags(tags)
+        expect(refined).toEqual(['#hiphop'])
+    })
+
+    it('should handle overlapped tag #rb correctly when category #concerts is present', () => {
+        const tags = ['#concerts', '#rb']
+        const refined = Utils.refineTags(tags)
+        expect(refined).toEqual(['#concerts', '#rb'])
+    })
+
+    it('should handle overlapped tag #rb correctly when category #party is present', () => {
+        const tags = ['#party', '#rb']
+        const refined = Utils.refineTags(tags)
+        expect(refined).toEqual(['#party', '#hiphop', '#rb'])
+    })
+
+    it('should handle overlapped tag #latin correctly when category #concerts is present', () => {
+        const tags = ['#concerts', '#latin']
+        const refined = Utils.refineTags(tags)
+        expect(refined).toEqual(['#concerts', '#latin'])
+    })
+
+    it('should handle overlapped tag #latin correctly when category #party is present', () => {
+        const tags = ['#party', '#latin']
+        const refined = Utils.refineTags(tags)
+        expect(refined).toEqual(['#party', '#latin'])
+    })
 })
