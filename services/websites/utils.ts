@@ -1075,9 +1075,15 @@ function addMissingTagsAdditionalProcessor(chunk: IMappedEvent[]) {
         const hasBaseballTag = event.tags.includes('#baseball')
         const hasAnotherGameTag =
             hasSportTag &&
-            ['#basketball', '#wnba', '#soccer', '#football'].find((name) =>
-                event.tags!.includes(name)
-            )
+            [
+                '#basketball',
+                '#wnba',
+                '#soccer',
+                '#football',
+                '#autoracing',
+                '#volleyball',
+                '#hockey'
+            ].find((name) => event.tags!.includes(name))
 
         if ((!hasSportTag || !hasBaseballTag) && !hasAnotherGameTag) {
             const title = (event.title || '').toLowerCase()
@@ -1120,10 +1126,15 @@ function incrementSpamCounter(context: Pick<QueryContext, 'counters' | 'websiteL
     }
 }
 
+/**
+ * Is category+subcategory pair or category+"#more" pair presented in tags
+ */
 function isCategorySubcategoryPairPresentInTags(tags: string[] | null): boolean {
     if (!tags || !tags.length) {
         return false
     }
+
+    const isMoreTagPresented = tags.includes('#more')
 
     for (const tag of tags) {
         if (CATEGORIES[tag]) {
@@ -1131,6 +1142,9 @@ function isCategorySubcategoryPairPresentInTags(tags: string[] | null): boolean 
                 if (CATEGORIES[tag][subCategory]) {
                     return true
                 }
+            }
+            if (tag !== '#more' && isMoreTagPresented) {
+                return true
             }
         }
     }

@@ -840,7 +840,7 @@ async function _setupBot(botId: string) {
             const processingEventRecords = await eventsService.getEventsByStatus(
                 EVENT_STATUS.AI_TAGS_GENERATION,
                 EVENT_DUPLICATION_STATUS.READY,
-                { $ne: EVENT_IMAGE_VALIDATION_STATUS.PENDING },
+                EVENT_IMAGE_VALIDATION_STATUS.READY,
                 { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }
             )
             if (processingEventRecords.length > 0) {

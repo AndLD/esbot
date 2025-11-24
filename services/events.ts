@@ -38,7 +38,8 @@ function _stopBuildStatusEventsProcessing() {
 async function processBuildStatusEvents(
     eventRecords?: IMappedEventRecord[],
     resultStatus: EVENT_STATUS | EVENT_STATUS[] = EVENT_STATUS.READY,
-    validationReason?: VALIDATION_REASON | VALIDATION_REASON[]
+    validationReason?: VALIDATION_REASON | VALIDATION_REASON[],
+    ratings?: number[]
 ) {
     if (!eventRecords) {
         eventRecords = await eventsService.getEventsByStatus(EVENT_STATUS.BUILD)
@@ -69,6 +70,7 @@ async function processBuildStatusEvents(
             const messageBuild = messageByEventIds[eventId]
             let status = Array.isArray(resultStatus) ? resultStatus[i] : resultStatus
             const reason = Array.isArray(validationReason) ? validationReason[i] : validationReason
+            const rating = ratings ? (ratings[i] > 1 ? ratings[i] : 1) : null
 
             if (
                 status === EVENT_STATUS.READY &&
@@ -84,7 +86,12 @@ async function processBuildStatusEvents(
                         $set: {
                             'event.messageBuild': messageBuild,
                             status,
-                            'event.tags': eventRecord.event.tags || []
+                            'event.tags': eventRecord.event.tags || [],
+                            ...(rating
+                                ? {
+                                      rating
+                                  }
+                                : {})
                         },
                         ...(reason
                             ? {
@@ -127,12 +134,20 @@ async function addEventsBatch(eventRecordBodies: IMappedEventRecordBody[]) {
             eventRecordBodies.map((eventRecordBody) => ({
                 ...eventRecordBody,
                 createdAt: Date.now(),
-                rating: DEFAULT_RATING
+                rating: _getInitialEventRating(eventRecordBody)
             }))
         )
     } catch (error: any) {
         throw new Error(`Failed to add events batch: ${error.message}`)
     }
+}
+
+function _getInitialEventRating(eventRecordBody: IMappedEventRecordBody) {
+    let rating = DEFAULT_RATING
+
+    // Put here the conditions that impacts the rating...
+
+    return rating > 1 ? rating : 1
 }
 
 async function setEventFieldValue(
