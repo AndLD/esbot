@@ -52,15 +52,34 @@ function applyTagRules(
                 let tagsToRemove = [...rule.thenRemove]
 
                 if (rule.removeNestedTags) {
+                    const categoriesToKeep = Object.keys(CATEGORIES).filter(
+                        (category) =>
+                            finalTags.has(category) && !rule.thenRemove?.includes(category)
+                    )
+                    const tagsToKeep = new Set<string>()
+                    for (const categoryToKeep of categoriesToKeep) {
+                        const subcategories = CATEGORIES[categoryToKeep]
+                        for (const subcategoryTag in subcategories) {
+                            tagsToKeep.add(subcategoryTag)
+                            subcategories[subcategoryTag].forEach((t) => tagsToKeep.add(t))
+                        }
+                    }
+
                     for (const categoryTag of rule.thenRemove) {
                         const category = CATEGORIES[categoryTag]
                         if (category) {
                             for (const subcategoryTag in category) {
                                 // Add the subcategory tag itself
-                                tagsToRemove.push(subcategoryTag)
+                                if (!tagsToKeep.has(subcategoryTag)) {
+                                    tagsToRemove.push(subcategoryTag)
+                                }
                                 // Add all of its triggers
                                 const triggers = category[subcategoryTag]
-                                tagsToRemove.push(...triggers)
+                                for (const trigger of triggers) {
+                                    if (!tagsToKeep.has(trigger)) {
+                                        tagsToRemove.push(trigger)
+                                    }
+                                }
                             }
                         }
                     }
@@ -295,6 +314,9 @@ export const Utils = {
                     if (tag === '#theatre') {
                         return '#theater'
                     }
+                    if (tag === '#families') {
+                        return '#family'
+                    }
 
                     return tag
                 })
@@ -305,7 +327,11 @@ export const Utils = {
     },
     refineTags(
         tags: string[] | null,
-        options?: { eventTextToParseTags?: string | string[]; minAge: number | null }
+        options?: {
+            eventTextToParseTags?: string | string[]
+            minAge: number | null
+            additionalTagRules?: ITagRule[]
+        }
     ) {
         const escapedTags = Utils.escapeTags(tags || [])
 
@@ -361,17 +387,35 @@ export const Utils = {
         let finalTags = new Set(escapedTags)
         const initialTagsSet = new Set(Utils.escapeTags(tags || []))
 
-        const additionalTagExclusionRules: ITagRule[] = []
+        const additionalTagRules: ITagRule[] = [...(options?.additionalTagRules || [])]
 
         if (options?.minAge && options.minAge >= 18) {
-            additionalTagExclusionRules.push({
+            additionalTagRules.push({
                 thenRemove: ['#family'],
                 removeNestedTags: true,
                 forceInitialTagDelete: true
             })
         }
+        if (options?.eventTextToParseTags?.length) {
+            const eventText = (
+                Array.isArray(options.eventTextToParseTags)
+                    ? options.eventTextToParseTags.join('|')
+                    : options.eventTextToParseTags
+            ).toLowerCase()
 
-        finalTags = applyTagRules(finalTags, initialTagsSet, additionalTagExclusionRules)
+            if (eventText.includes('Hot Dog Sundays'.toLowerCase())) {
+                additionalTagRules.push({
+                    thenAdd: ['#party', '#lgbtq']
+                })
+            }
+            if (eventText.includes('Nightshift Afterhours'.toLowerCase())) {
+                additionalTagRules.push({
+                    thenAdd: ['#party', '#house']
+                })
+            }
+        }
+
+        finalTags = applyTagRules(finalTags, initialTagsSet, additionalTagRules)
 
         TAGS_TO_BE_REMOVED.forEach((tagToRemove) => {
             finalTags.delete(tagToRemove)
@@ -381,10 +425,19 @@ export const Utils = {
     },
     getAllTagFields(
         tags: string[] | null | undefined,
-        options: { eventTextToParseTags: string; minAge: number | null }
+        options: {
+            eventTextToParseTags: string
+            minAge: number | null
+            additionalTagRules?: ITagRule[]
+        }
     ) {
         const initialTags = tags ? Utils.escapeTags(tags) : null
-        const processedTags = Utils.refineTags(initialTags, options)
+
+        const initialTagsWithKeyTagsExcluded = initialTags
+            ? initialTags.filter((tag) => !RESERVED_SYSTEM_TAGS.includes(tag))
+            : null
+
+        const processedTags = Utils.refineTags(initialTagsWithKeyTagsExcluded, options)
 
         const result = {
             initialTags,
@@ -1043,10 +1096,9 @@ export const Utils = {
         ) =>
             eventRecord.status === EVENT_STATUS.AI_TAGS_GENERATION &&
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
-            ((eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY &&
-                eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) ||
-                eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.SKIPPED ||
-                eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.ERROR),
+            // If event image is invalid, event stucks in EVENT_STATUS.AI_TAGS_GENERATION status forever
+            eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY &&
+            eventRecord.imageOcrStatus !== EVENT_IMAGE_OCR_STATUS.PENDING,
         filterTelegramQueueCandidates: (eventRecord: IMappedEventRecord | IMappedEventRecordBody) =>
             ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && eventRecord.status === EVENT_STATUS.READY) ||
                 (SEND_PARSED_EVENTS_TO_TELEGRAM &&
@@ -1200,7 +1252,17 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'opera',
             'ballet'
         ],
-        'Hip-hop': ['hip-hop', 'rap', 'trap', 'old school', 'new school', 'freestyle', 'drill'],
+        'Hip-hop': [
+            'hip-hop',
+            'rap',
+            'trap',
+            'old school',
+            'new school',
+            'freestyle',
+            'drill',
+            // Items added later:
+            'hiphoprap'
+        ],
         'R&B': ['rb', 'soul', 'slow jam', 'funk'],
         Alternative: [
             'alternative',
@@ -1212,8 +1274,15 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'bedroom pop',
             'dream pop'
         ],
-        Jazz: ['jazz', 'live jazz', 'bebop', 'smooth jazz', 'blues'],
-        Indie: ['indie', 'indie rock', 'indie pop', 'alternative pop'],
+        Jazz: ['jazz', 'live jazz', 'bebop', 'smooth jazz', 'blues', 'bluesandjazz'],
+        Indie: [
+            'indie',
+            'indie rock',
+            'indie pop',
+            'alternative pop',
+            // Items added later:
+            'indiefolk'
+        ],
         Latin: [
             'latin',
             'reggaeton',
@@ -1224,7 +1293,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'latin pop',
             // Items added later:
             'latino',
-            'afro-latino'
+            'afro-latino',
+            'latinmusic'
         ],
         'World Music': [
             'world music',
@@ -1237,7 +1307,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'heritage music',
             // Items added later:
             'indianmusic'
-        ]
+        ],
+        country: ['moderncountrypop']
     },
     Party: {
         House: [
@@ -1272,7 +1343,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             // Items added later:
             'electronicmusic',
             'edm',
-            'electro'
+            'electro',
+            'danceelectronic'
         ],
         Afrobeat: ['afrobeat', 'afrobeats', 'afro house', 'amapiano', 'afrofusion', 'afro rhythms'],
         Latin: [
@@ -1283,7 +1355,9 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'cumbia',
             'mambo',
             'latin vibes',
-            'spanish music'
+            'spanish music',
+            // Items added later:
+            'latinmusic'
         ],
         'Hip-Hop': [
             'hip-hop',
@@ -1293,7 +1367,9 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'new school',
             'freestyle',
             'drill',
-            'R&B'
+            'R&B',
+            // Items added later:
+            'hiphoprap'
         ],
         '80s–00s': [
             '80s',
@@ -1334,7 +1410,17 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
         Dance: []
     },
     Festivals: {
-        Festivals: ['Festival', 'Fest', 'Fête', 'Carnival', 'Fair', 'Bazaar', 'Parade'],
+        // Pay attention to cases when subcategory key is equal to category key
+        Festivals: [
+            'Festival',
+            'Fest',
+            'Fête',
+            'Carnival',
+            'Fair',
+            'Bazaar',
+            'Parade',
+            'antiqueshow'
+        ],
         'dance festival': ['edm festival', 'music fest', 'open air'],
         'food festival': [
             'street food festival',
@@ -1365,7 +1451,15 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'wnba'
         ],
         Soccer: ['football match', 'mls', 'lafc', 'fifa', 'world cup', 'soccer game'],
-        Football: ['football', 'nfl', 'college football', 'super bowl', 'high school football'],
+        Football: [
+            'football',
+            'nfl',
+            'college football',
+            'super bowl',
+            'high school football',
+            // Items added later:
+            'nflfootball'
+        ],
         Tennis: ['tennis', 'serve', 'match point', 'racket'],
         'Combat Sports': ['mma', 'ufc', 'mixed martial arts', 'fight night'],
         Running: [
@@ -1389,12 +1483,17 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'racing event',
             'rally',
             'motorsport',
-            'street race'
+            'street race',
+            // Items added later:
+            'autoracing',
+            'racing'
         ],
         // Items added later:
         Horses: ['horses', 'horse', 'horsebackriding'],
         Baseball: ['baseball'],
-        Hockey: ['nhl']
+        Hockey: ['nhl'],
+        Bowling: ['bowl'],
+        volleyball: []
     },
     Theater: {
         Spectacle: ['spectacle', 'immersive show', 'large-scale', 'theatrical experience'],
@@ -1404,7 +1503,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'drama',
             'theatrical performance',
             'broadway play',
-            'one-act'
+            'one-act',
+            'artsandtheater'
         ],
         Musicals: [
             'musical',
@@ -1427,7 +1527,14 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
         //     'hypnosis'
         // ],
         Circus: ['circus', 'acrobats', 'clown', 'ringmaster', 'juggling', 'trapeze', 'cirque'],
-        Ballet: ['ballet', 'choreography', 'classical dance', 'ensemble'],
+        Ballet: [
+            'ballet',
+            'choreography',
+            'classical dance',
+            'ensemble',
+            // Items added later:
+            'balletanddance'
+        ],
         Opera: [
             'opera',
             'aria',
@@ -1479,7 +1586,9 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'sculpture workshop',
             'ceramics',
             'creative class',
-            'printmaking'
+            'printmaking',
+            // Items added later:
+            'class'
         ],
         // Items added later:
         books: ['author', 'authors', 'authortalks', 'booksigning', 'bookevents', 'romance']
@@ -1521,7 +1630,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
         'Science Events': ['science event', 'science center', 'kids lab', 'discovery center'],
         'Outdoor Games': ['outdoor games', 'relay', 'family picnic'],
         'Craft Workshops': ['craft workshop', 'arts & crafts', 'kids art', 'family art'],
-        Circus: []
+        Circus: [],
+        kids: []
     }
 }
 export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
@@ -1530,6 +1640,7 @@ export const CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = (() => {
 export const TAGS_TO_BE_REMOVED = []
 export const QUESTIONABLE_TAGS_TO_VALIDATE = ['#gig']
 export const FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION = false
+export const RESERVED_SYSTEM_TAGS = ['#more']
 
 interface ITagRule {
     ifPresent?: string[]
@@ -1567,6 +1678,10 @@ export const TAG_RULES: ITagRule[] = [
     {
         ifPresent: ['#dj'],
         thenAdd: ['#party']
+    },
+    {
+        ifPresent: ['#lgbtq'],
+        thenRemove: ['#family']
     }
 ]
 

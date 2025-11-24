@@ -208,7 +208,14 @@ async function _prepareEventsForProcessing(
                 websiteServiceUtils.isCategorySubcategoryPairPresentInTags(eventRecord.event.tags)
             ) {
                 toSkip.push(eventRecord)
-                if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
+
+                const isMoreTagPresented = eventRecord.event.tags?.includes('#more')
+                if (isMoreTagPresented) {
+                    skipStatuses.push(EVENT_STATUS.VALIDATION)
+                    skipReasons.push(
+                        VALIDATION_REASON.AI_TAGS_GENERATION_SKIPPED_CAUSE_MORE_TAG_FOUND
+                    )
+                } else if (eventRecord.imageOcrStatus === EVENT_IMAGE_OCR_STATUS.READY) {
                     skipStatuses.push(EVENT_STATUS.VALIDATION)
                     skipReasons.push(VALIDATION_REASON.TAGS_FROM_IMAGE_OCR_SKIP_AI_TAGS_GENERATION)
                 } else {
@@ -362,18 +369,26 @@ async function processQueue(force = false) {
                 // Add messages to queue
                 let eventRecords = await eventsService.getEventsByIds(aiEventIds)
 
-                const validationReasons = eventRecords.map((eventRecord) => {
+                const validationReasons: VALIDATION_REASON[] = []
+                const ratings: number[] = []
+
+                for (const eventRecord of eventRecords) {
                     if (aiTagsByIds[eventRecord._id.toString()]?.length) {
-                        return VALIDATION_REASON.TAGS_FROM_AI
+                        validationReasons.push(VALIDATION_REASON.TAGS_FROM_AI)
+                        ratings.push(eventRecord.rating)
                     } else {
-                        return VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS
+                        validationReasons.push(VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS)
+
+                        let rating = eventRecord.rating - 2
+                        ratings.push(rating > 1 ? rating : 1)
                     }
-                })
+                }
 
                 await eventsService.processBuildStatusEvents(
                     eventRecords,
                     EVENT_STATUS.VALIDATION,
-                    validationReasons
+                    validationReasons,
+                    ratings
                 )
 
                 eventRecords = await eventsService.getEventsByIds(aiEventIds)

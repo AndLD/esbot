@@ -19,7 +19,6 @@ function getEventImageUrl(event: IEvent): string | null {
     return event.posterImageUrl || event.heroImageUrl || null
 }
 
-
 function parseAddressFromPage(
     root: HTMLElement,
     eventUrl: string,
@@ -138,7 +137,13 @@ function mapEvent(event: IEvent): IMappedEvent {
         category: event.category?.name || null,
         ...Utils.getAllTagFields(tags, {
             eventTextToParseTags: event.name,
-            minAge
+            minAge,
+            additionalTagRules: [
+                {
+                    ifPresent: ['#dance'],
+                    thenAdd: ['#theater', '#more']
+                }
+            ]
         }),
         venue: {
             title: event.venue || null,
