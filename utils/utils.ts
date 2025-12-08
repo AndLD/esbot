@@ -48,7 +48,9 @@ function applyTagRules(
             rule.ifAllPresent?.every((tag) => finalTags.has(tag))
 
         if (ruleIsActive) {
-            if (rule.thenRemove) {
+            if (rule.thenRemoveAll) {
+                finalTags.clear()
+            } else if (rule.thenRemove) {
                 let tagsToRemove = [...rule.thenRemove]
 
                 if (rule.removeNestedTags) {
@@ -389,7 +391,7 @@ export const Utils = {
 
         const additionalTagRules: ITagRule[] = [...(options?.additionalTagRules || [])]
 
-        if (options?.minAge && options.minAge >= 18) {
+        if (options?.minAge && options.minAge >= 16) {
             additionalTagRules.push({
                 thenRemove: ['#family'],
                 removeNestedTags: true,
@@ -397,7 +399,7 @@ export const Utils = {
             })
         }
         if (options?.eventTextToParseTags?.length) {
-            const eventText = (
+            const eventText = Utils.escapeText(
                 Array.isArray(options.eventTextToParseTags)
                     ? options.eventTextToParseTags.join('|')
                     : options.eventTextToParseTags
@@ -407,10 +409,23 @@ export const Utils = {
                 additionalTagRules.push({
                     thenAdd: ['#party', '#lgbtq']
                 })
-            }
-            if (eventText.includes('Nightshift Afterhours'.toLowerCase())) {
+            } else if (eventText.includes('Nightshift Afterhours'.toLowerCase())) {
                 additionalTagRules.push({
                     thenAdd: ['#party', '#house']
+                })
+            } else if (eventText.includes('Rose Bowl'.toLowerCase())) {
+                additionalTagRules.push({
+                    thenRemove: ['#bowling']
+                })
+            } else if (eventText.includes('Hot Chocolate Nutcracker'.toLowerCase())) {
+                additionalTagRules.push({
+                    thenRemoveAll: true,
+                    thenAdd: ['#theater', '#musicals']
+                })
+            } else if (eventText.includes('Sunday Sessions LA'.toLowerCase())) {
+                additionalTagRules.push({
+                    thenRemoveAll: true,
+                    thenAdd: ['#party', '#house', '#deephouse']
                 })
             }
         }
@@ -1239,7 +1254,9 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'punk rock',
             'alt rock',
             'metal',
-            'rock show'
+            'rock show',
+            'hardrockmetal',
+            'progressiverock'
         ],
         Pop: ['pop', 'kpop', 'indiepop', 'poprock'],
         Classical: [
@@ -1261,7 +1278,10 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'freestyle',
             'drill',
             // Items added later:
-            'hiphoprap'
+            'hiphoprap',
+            'raphiphop',
+            'oldschoolhiphop',
+            'westcoasthiphop'
         ],
         'R&B': ['rb', 'soul', 'slow jam', 'funk'],
         Alternative: [
@@ -1272,9 +1292,22 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'alternative pop',
             'lo-fi',
             'bedroom pop',
-            'dream pop'
+            'dream pop',
+            // Items added later:
+            'horrorpunk',
+            'alternativepunk',
+            'posthardcore'
         ],
-        Jazz: ['jazz', 'live jazz', 'bebop', 'smooth jazz', 'blues', 'bluesandjazz'],
+        Jazz: [
+            'jazz',
+            'live jazz',
+            'bebop',
+            'smooth jazz',
+            'blues',
+            'bluesandjazz',
+            // Items added later:
+            'jazzblues'
+        ],
         Indie: [
             'indie',
             'indie rock',
@@ -1344,7 +1377,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'electronicmusic',
             'edm',
             'electro',
-            'danceelectronic'
+            'danceelectronic',
+            'danceelectronica'
         ],
         Afrobeat: ['afrobeat', 'afrobeats', 'afro house', 'amapiano', 'afrofusion', 'afro rhythms'],
         Latin: [
@@ -1369,7 +1403,10 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'drill',
             'R&B',
             // Items added later:
-            'hiphoprap'
+            'hiphoprap',
+            'raphiphop',
+            'oldschoolhiphop',
+            'westcoasthiphop'
         ],
         '80s–00s': [
             '80s',
@@ -1410,17 +1447,6 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
         Dance: []
     },
     Festivals: {
-        // Pay attention to cases when subcategory key is equal to category key
-        Festivals: [
-            'Festival',
-            'Fest',
-            'Fête',
-            'Carnival',
-            'Fair',
-            'Bazaar',
-            'Parade',
-            'antiqueshow'
-        ],
         'dance festival': ['edm festival', 'music fest', 'open air'],
         'food festival': [
             'street food festival',
@@ -1588,7 +1614,8 @@ const RAW_CATEGORIES_WITHOUT_NOT_USED_CATEGORIES = {
             'creative class',
             'printmaking',
             // Items added later:
-            'class'
+            'class',
+            'painting'
         ],
         // Items added later:
         books: ['author', 'authors', 'authortalks', 'booksigning', 'bookevents', 'romance']
@@ -1646,6 +1673,7 @@ interface ITagRule {
     ifPresent?: string[]
     ifAllPresent?: string[]
     thenRemove?: string[]
+    thenRemoveAll?: boolean
     removeNestedTags?: boolean
     forceInitialTagDelete?: boolean
     thenAdd?: string[]
@@ -1664,8 +1692,34 @@ export const TAG_RULES: ITagRule[] = [
         removeNestedTags: true
     },
     {
+        /* 
+            Rule matches such #festivals category triggers:
+            [
+                'Festival',
+                'Fest',
+                'Fête',
+                'Carnival',
+                'Fair',
+                'Bazaar',
+                'Parade',
+                'antiqueshow'
+            ]
+        */
+        ifPresent: [
+            '#festival',
+            '#fest',
+            '#fete',
+            '#carnival',
+            '#fair',
+            '#bazaar',
+            '#parade',
+            '#antiqueshow'
+        ],
+        thenAdd: ['#festivals']
+    },
+    {
         ifPresent: ['#party'],
-        thenRemove: ['#concerts', '#festivals'],
+        thenRemove: ['#concerts', '#festivals', '#family'],
         removeNestedTags: true,
         forceInitialTagDelete: true
     },
