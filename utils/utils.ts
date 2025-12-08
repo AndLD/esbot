@@ -698,7 +698,9 @@ export const Utils = {
                 return `Cost ${event.cost}`
             }
             if (typeof event.cost === 'object') {
-                const { currency: _currency, fixed, min, max } = event.cost as IMappedCost
+                const { currency: _currency, fixed, min } = event.cost as IMappedCost
+                // TODO: Remove condition after SEATGEEK higher price parsing is fixed
+                const max = event.websiteBaseUrl === WEBSITES.SEATGEEK ? null : event.cost.max
                 const currency = _currency || '$'
 
                 const currencySymbol =
