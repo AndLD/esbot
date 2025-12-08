@@ -1,5 +1,6 @@
 import axios, { Axios } from 'axios'
 import {
+    BLACKLIST_KEYWORDS,
     CITIES,
     COUNTRIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
@@ -34,7 +35,6 @@ const MAX_ITERATION = 0
 function getEventImageUrl(event: IEvent): string | null {
     return event.images.square
 }
-
 
 async function parseLineupForEvent(client: Axios, sourceEventId: string): Promise<string | null> {
     const apiResponse: ILineupResponse = (await client.get(`/events/${sourceEventId}/lineup`)).data
@@ -193,6 +193,13 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                     return
                 }
 
+                const title = Utils.escapeText(event.name || '').toLowerCase()
+                for (const keyword of BLACKLIST_KEYWORDS) {
+                    if (title.includes(keyword)) {
+                        return
+                    }
+                }
+
                 // TODO: Check if getVenueCityName required here
 
                 events.push(event)
@@ -259,7 +266,14 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                                 : event.event_tag,
                         ...Utils.getAllTagFields(tags, {
                             eventTextToParseTags: event.name,
-                            minAge
+                            minAge,
+                            additionalTagRules: [
+                                {
+                                    ifPresent: ['#party', '#concerts'],
+                                    thenRemove: ['#theater'],
+                                    removeNestedTags: true
+                                }
+                            ]
                         }),
                         venue: {
                             title: event.venues[0].name,

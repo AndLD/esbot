@@ -15,7 +15,6 @@ function getEventImageUrl(event: IEvent): string | null {
     return event.performers[0]?.image || null
 }
 
-
 function mapEvent(event: IEvent): IMappedEvent {
     const currency = 'USD'
 

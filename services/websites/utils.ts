@@ -185,7 +185,7 @@ async function validateEvents<T>(
                 return !!imageUrl
             },
             (event: T) => {
-                const title = (mappings.getEventTitle(event) || '').toLowerCase()
+                const title = Utils.escapeText(mappings.getEventTitle(event) || '').toLowerCase()
 
                 for (const keyword of BLACKLIST_KEYWORDS) {
                     if (title.includes(keyword)) {

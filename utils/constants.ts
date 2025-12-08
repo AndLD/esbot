@@ -170,6 +170,8 @@ export const MAX_MESSAGE_TEXT_SIZE = 4096
 export const TECHNICAL_INFO_SEPARATOR = '\n\n---TECHNICAL-INFO---\n\n'
 
 export const EVENT_STATUSES_TO_SKIP = ['postponed', 'cancelled', 'canceled']
+const EVENT_TITLES_TO_SKIP = ['We Are CLOSED Tonight', 'Crypto​.com Arena VIP']
+export const BLACKLIST_KEYWORDS = ['parking', ...EVENT_TITLES_TO_SKIP]
 
 export enum COUNTRIES {
     USA = 'United States'
@@ -272,8 +274,6 @@ export const COUNTIES: Record<CITIES, string[]> = {
         'Whittier'
     ]
 }
-
-export const BLACKLIST_KEYWORDS = ['parking']
 
 export const SPORT_GAME_NAMES = [
     'soccer',

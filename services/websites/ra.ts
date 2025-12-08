@@ -1,6 +1,7 @@
 import fetch from 'cross-fetch'
 import { ApolloClient, HttpLink, InMemoryCache, gql } from '@apollo/client/core'
 import {
+    BLACKLIST_KEYWORDS,
     CITIES,
     COUNTRIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
@@ -361,6 +362,13 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             const imageUrl = getEventImageUrl(event)
             if (!imageUrl) {
                 return false
+            }
+
+            const title = Utils.escapeText(event.title || '').toLowerCase()
+            for (const keyword of BLACKLIST_KEYWORDS) {
+                if (title.includes(keyword)) {
+                    return false
+                }
             }
 
             return !eventIdsObj[event.id] && isValidEventStatus

@@ -141,6 +141,7 @@ function mapEvent(event: IEvent): IMappedEvent {
             additionalTagRules: [
                 {
                     ifPresent: ['#dance'],
+                    thenRemove: ['#party'],
                     thenAdd: ['#theater', '#more']
                 }
             ]
