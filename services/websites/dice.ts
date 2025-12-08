@@ -266,7 +266,14 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                                 : event.event_tag,
                         ...Utils.getAllTagFields(tags, {
                             eventTextToParseTags: event.name,
-                            minAge
+                            minAge,
+                            additionalTagRules: [
+                                {
+                                    ifPresent: ['#party', '#concerts'],
+                                    thenRemove: ['#theater'],
+                                    removeNestedTags: true
+                                }
+                            ]
                         }),
                         venue: {
                             title: event.venues[0].name,
