@@ -9,11 +9,16 @@ import {
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { CATEGORIES_SUBCATEGORIES, Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../utils/utils'
-import { OPENAI_MODEL } from '../utils/constants'
-import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
+import { OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../utils/constants'
+import {
+    GenerateTagsOutputData,
+    IAiBatchRequest,
+    IGenerateTagsQueueRecord
+} from '../utils/interfaces/ai'
 import { websiteServiceUtils } from './websites/utils'
 import { toFile } from 'openai/uploads'
 import crypto from 'crypto'
+import { AnyBulkWriteOperation, ObjectId, UpdateManyModel } from 'mongodb'
 
 const logger = getLogger('services/ai')
 
@@ -303,6 +308,31 @@ async function _prepareEventsForProcessing(
     if (eventsForAi.length === 0) {
         return null
     }
+
+    const eventUpdates: {
+        updateMany: UpdateManyModel<IMappedEventRecord>
+    }[] = []
+
+    if (OPENAI_BATCH_MODE_ENABLED) {
+        // TODO Andrii Larionov: Choose existing active batch or create new one and add queue records to this batch
+    } else {
+        for (const eventForAi of eventsForAi) {
+            eventUpdates.push({
+                updateMany: {
+                    filter: {
+                        _id: new ObjectId(eventForAi.eventId)
+                    },
+                    update: {
+                        $set: {
+                            aiTagsBatchId: null
+                        }
+                    }
+                }
+            })
+        }
+    }
+
+    await eventsService.bulkUpdateEvents(eventUpdates)
 
     return eventsForAi
 }
@@ -645,15 +675,7 @@ async function _generateTagsWithWebSearch(
 
 async function _generateTagsWithWebSearchForQueueRecord(
     queueRecord: IGenerateTagsQueueRecord
-): Promise<
-    Record<
-        string,
-        {
-            tags: string[]
-            sourceUrls: string[]
-        }
-    >
-> {
+): Promise<GenerateTagsOutputData> {
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }
@@ -751,7 +773,7 @@ async function _generateTagsWithWebSearchForEventsInBatch(
     }
 
     try {
-        const batchRequests = generateTagsQueueRecords.map((queueRecord) => {
+        const batchRequests: IAiBatchRequest[] = generateTagsQueueRecords.map((queueRecord) => {
             const eventDetails: {
                 title: string
                 description?: string

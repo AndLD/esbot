@@ -215,7 +215,7 @@ async function runImageOcr() {
             }
 
             if (updates.length) {
-                await eventsService.bulkUpdateOcrResults(updates)
+                await eventsService.bulkUpdateEvents(updates, 'OCR results')
             }
 
             websiteServiceUtils.addEventsToAllQueues(batch)

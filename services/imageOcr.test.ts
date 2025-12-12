@@ -135,7 +135,7 @@ describe('imageOcrService - Unit Tests', () => {
         const promise = imageOcrService.runImageOcr()
         await imageOcrService.runImageOcr()
 
-        expect(mockedEventsService.bulkUpdateOcrResults).toHaveBeenCalledTimes(2)
+        expect(mockedEventsService.bulkUpdateEvents).toHaveBeenCalledTimes(2)
 
         await jest.runOnlyPendingTimersAsync()
 

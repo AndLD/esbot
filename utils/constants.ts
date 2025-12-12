@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { getLogger } from './logger'
+import OpenAI from 'openai'
 
 const logger = getLogger('utils/constants')
 
@@ -672,7 +673,8 @@ export const SEND_ALL_PARSED_EVENTS_FOR_VALIDATION =
 export const SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS =
     process.env.SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS === '1'
 
-export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o'
+export const OPENAI_MODEL: OpenAI.Chat.ChatModel =
+    (process.env.OPENAI_MODEL as OpenAI.Chat.ChatModel) || 'gpt-4o'
 export const OPENAI_BATCH_MODE_ENABLED = process.env.OPENAI_BATCH_MODE_ENABLED === '1'
 
 export const WEBHOOK_BASE_URL = process.env.WEBHOOK_BASE_URL

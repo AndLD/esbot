@@ -68,6 +68,7 @@ export interface IMappedEventRecord {
     postedAt?: number
     error?: string
     status: EVENT_STATUS
+    aiTagsBatchId?: ObjectId | null
     duplicationStatus: EVENT_DUPLICATION_STATUS
     imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS
     imageOcrStatus: EVENT_IMAGE_OCR_STATUS

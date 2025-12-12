@@ -842,7 +842,10 @@ async function getEventsForOcr(limit: number): Promise<IMappedEventRecord[]> {
     }
 }
 
-async function bulkUpdateOcrResults(updates: AnyBulkWriteOperation<IMappedEventRecord>[]) {
+async function bulkUpdateEvents(
+    updates: AnyBulkWriteOperation<IMappedEventRecord>[],
+    entityLogName?: string
+) {
     try {
         if (!updates.length) {
             return 0
@@ -850,10 +853,12 @@ async function bulkUpdateOcrResults(updates: AnyBulkWriteOperation<IMappedEventR
 
         const result = await dbService.bulkWrite<IMappedEventRecord>(COLLECTION.EVENTS, updates)
 
-        logger.info(`Updated OCR results for ${result.modifiedCount} events.`)
+        logger.info(
+            `Updated${entityLogName ? ` ${entityLogName} for` : ''} ${result.modifiedCount} events.`
+        )
         return result.modifiedCount
     } catch (error: any) {
-        throw new Error(`Failed to bulk update OCR results: ${error.message}`)
+        throw new Error(`Failed to bulk update ${entityLogName || 'events'}: ${error.message}`)
     }
 }
 
@@ -887,5 +892,5 @@ export const eventsService = {
     getAllShortEvents,
     updateEventById,
     getEventsForOcr,
-    bulkUpdateOcrResults
+    bulkUpdateEvents
 }
