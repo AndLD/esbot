@@ -11,7 +11,6 @@ function getEventImageUrl(event: IEvent): string | null {
     return event.image_large?.url || event.image?.url || null
 }
 
-
 function mapEvent(event: IEvent): IMappedEvent {
     const parseMinAge = (title: string): number | null => {
         const match = title.match(/\b(\d+)\s?\+\b/) // Matches patterns like "NN+" or "NN +"

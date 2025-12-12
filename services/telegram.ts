@@ -24,7 +24,7 @@ import {
 } from '../utils/interfaces/telegram'
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
-import { aiService } from './ai'
+import { aiQueueService } from './aiQueue'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_IMAGE_OCR_STATUS,
@@ -199,10 +199,10 @@ async function _setupBot(botId: string) {
             cronService.init()
             await ctx.reply('Cron started')
         } else if (message === 'stop_ai') {
-            aiService.stopQueue()
+            aiQueueService.stopQueue()
             await ctx.reply('AI queue stopped')
         } else if (message === 'start_ai') {
-            aiService.startQueue()
+            aiQueueService.startQueue()
             await ctx.reply('AI queue started')
         } else if (message.startsWith('set_date')) {
             const splitted = message.split(' ')
@@ -401,7 +401,7 @@ async function _setupBot(botId: string) {
             message += `\n${csDuplicationCheckService.isActive() ? '✅' : '❌'} CS duplication check service`
             message += `\n${imageValidationService.isActive() ? '✅' : '❌'} Image validation service`
             message += `\n${imageOcrService.isActive() ? '✅' : '❌'} Image OCR service`
-            message += `\n${aiService.isActive() ? '✅' : '❌'} AI tags generation service (queue)`
+            message += `\n${aiQueueService.isActive() ? '✅' : '❌'} AI tags generation service (queue)`
 
             message += `\n\nBots (count of bots: ${Object.keys(botRecords).length}):\n${Object.values(
                 botRecords
@@ -500,7 +500,7 @@ async function _setupBot(botId: string) {
 
             const messagesInQueue = _getTotalMessagesOnQueue()
             message += `\n\nMessages queue items: ${messagesInQueue}`
-            message += `\nGenerate tags queue items: ${aiService.getGenerateTagsQueueItemsCount()}`
+            message += `\nGenerate tags queue items: ${aiQueueService.getGenerateTagsQueueItemsCount()}`
             message += `\nImage OCR queue items: ${imageOcrService.getQueueItemsCount()}`
 
             await ctx.reply(message)
@@ -626,7 +626,7 @@ async function _setupBot(botId: string) {
 
             const messagesInQueue = _getTotalMessagesOnQueue()
             message += `\n\nMessages queue items: ${messagesInQueue}`
-            message += `\nGenerate tags queue items: ${aiService.getGenerateTagsQueueItemsCount()}`
+            message += `\nGenerate tags queue items: ${aiQueueService.getGenerateTagsQueueItemsCount()}`
 
             await ctx.reply(message)
         } else if (message === 'ping') {
@@ -643,7 +643,7 @@ async function _setupBot(botId: string) {
                 cronService.init()
             }
             if (!exceptions.includes('AI')) {
-                aiService.startQueue()
+                aiQueueService.startQueue()
             }
             if (!exceptions.includes('OCR')) {
                 imageOcrService.init()
@@ -664,7 +664,7 @@ async function _setupBot(botId: string) {
                 cronService.stopCron()
             }
             if (!exceptions.includes('AI')) {
-                aiService.stopQueue()
+                aiQueueService.stopQueue()
             }
             if (!exceptions.includes('OCR')) {
                 imageOcrService.stop()
@@ -694,7 +694,7 @@ async function _setupBot(botId: string) {
                     reply = 'Cron service started'
                     break
                 case 'AI':
-                    aiService.startQueue()
+                    aiQueueService.startQueue()
                     reply = 'AI queue started'
                     break
                 case 'OCR':
@@ -726,7 +726,7 @@ async function _setupBot(botId: string) {
                     reply = 'Cron service stopped'
                     break
                 case 'AI':
-                    aiService.stopQueue()
+                    aiQueueService.stopQueue()
                     reply = 'AI queue stopped'
                     break
                 case 'OCR':
@@ -844,14 +844,15 @@ async function _setupBot(botId: string) {
                 { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }
             )
             if (processingEventRecords.length > 0) {
-                const addedCount = aiService.addEventsToGenerateTagsQueue(processingEventRecords)
+                const addedCount =
+                    aiQueueService.addEventsToGenerateTagsQueue(processingEventRecords)
                 await ctx.reply(`Added ${addedCount} events to the AI generate tags queue.`)
             } else {
                 await ctx.reply('No events with "PROCESSING" status found.')
             }
         } else if (message === 'process_ai') {
             ctx.reply(`Processing AI queue`)
-            aiService.processQueue(true)
+            aiQueueService.processQueue(true)
         } else if (message === 'process_build') {
             ctx.reply('Processing "BUILD" status events...')
             eventsService.processBuildStatusEvents()

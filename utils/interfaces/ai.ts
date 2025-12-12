@@ -18,6 +18,7 @@ export type GenerateTagsOutputData = Record<string, IGenerateTagsResponseBody>
 
 export enum AI_BATCH_STATUS {
     ACTIVE = 'ACTIVE',
+    READY_TO_SEND = 'READY_TO_SEND',
     REMOTE_PROCESSING = 'REMOTE_PROCESSING',
     ERROR = 'ERROR',
     POST_PROCESSING = 'POST_PROCESSING',

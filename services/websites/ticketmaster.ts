@@ -169,9 +169,7 @@ function getEventImageUrl(event: IEvent): string | null {
         ? (
               event.images.find((image) => image.width >= 600 && image.height >= 600) ||
               event.images.reduce((maxImage, image) =>
-                  image.width * image.height > maxImage.width * maxImage.height
-                      ? image
-                      : maxImage
+                  image.width * image.height > maxImage.width * maxImage.height ? image : maxImage
               )
           ).url
         : null

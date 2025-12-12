@@ -9,7 +9,7 @@ import {
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { CATEGORIES_SUBCATEGORIES, Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../utils/utils'
-import { OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../utils/constants'
+import { AI_BATCH_MAX_SIZE, OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../utils/constants'
 import {
     GenerateTagsOutputData,
     IAiBatchRequest,
@@ -19,6 +19,7 @@ import { websiteServiceUtils } from './websites/utils'
 import { toFile } from 'openai/uploads'
 import crypto from 'crypto'
 import { AnyBulkWriteOperation, ObjectId, UpdateManyModel } from 'mongodb'
+import { aiBatchesService } from './aiBatches'
 
 const logger = getLogger('services/ai')
 
@@ -26,10 +27,10 @@ interface ITagsByEventIds {
     [eventId: string]: string[]
 }
 
-const BULK_SIZE = 20
+const QUEUE_BULK_SIZE = 20
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
-const BULK_SIZE__OPENAI_BATCH = 10_000 // 50_000 max
+const QUEUE_BULK_SIZE__OPENAI_BATCH = AI_BATCH_MAX_SIZE
 const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 6 * 60 * 60 * 1000 // 6 hours
 
 // Array of event ids where tags are needed to be generated
@@ -130,7 +131,7 @@ async function init() {
 }
 
 function startQueue() {
-    queueTimeout = setInterval(aiService.processQueue, 2 * 60_000)
+    queueTimeout = setInterval(aiQueueService.processQueue, 2 * 60_000)
     logger.info('AI processing queue started.')
 }
 
@@ -159,7 +160,7 @@ async function _prepareEventsForProcessing(
         return null
     }
 
-    const bulkSize = isOpenAiBatch ? BULK_SIZE__OPENAI_BATCH : BULK_SIZE
+    const bulkSize = isOpenAiBatch ? QUEUE_BULK_SIZE__OPENAI_BATCH : QUEUE_BULK_SIZE
 
     if (
         !force &&
@@ -314,7 +315,26 @@ async function _prepareEventsForProcessing(
     }[] = []
 
     if (OPENAI_BATCH_MODE_ENABLED) {
-        // TODO Andrii Larionov: Choose existing active batch or create new one and add queue records to this batch
+        const aiTagsBatchIdsByEventIdObj =
+            await aiBatchesService.addAiQueueRecordsToBatch(eventsForAi)
+
+        for (const eventId in aiTagsBatchIdsByEventIdObj) {
+            const aiTagsBatchId = aiTagsBatchIdsByEventIdObj[eventId]
+
+            if (aiTagsBatchId)
+                eventUpdates.push({
+                    updateMany: {
+                        filter: {
+                            _id: new ObjectId(eventId)
+                        },
+                        update: {
+                            $set: {
+                                aiTagsBatchId
+                            }
+                        }
+                    }
+                })
+        }
     } else {
         for (const eventForAi of eventsForAi) {
             eventUpdates.push({
@@ -446,7 +466,8 @@ async function processQueueInBatch(force = false) {
             return
         }
 
-        await _generateTagsWithWebSearchForEventsInBatch(eventsForAi)
+        // TODO Andrii Larionov: Remove?
+        // await _generateTagsWithWebSearchForEventsInBatch(eventsForAi)
 
         lastRequestTime = Date.now()
 
@@ -663,7 +684,7 @@ async function _generateTagsWithWebSearch(
                     newQueue.set(eventId, record)
                 }
                 generateTagsQueue = newQueue
-                aiService.stopQueue()
+                aiQueueService.stopQueue()
             }
 
             return { aiTagsByIds, aiTagsSourceUrlsByIds }
@@ -854,7 +875,7 @@ function getGenerateTagsQueueItemsCount() {
     return generateTagsQueue.size
 }
 
-export const aiService = {
+export const aiQueueService = {
     init,
     startQueue,
     stopQueue,

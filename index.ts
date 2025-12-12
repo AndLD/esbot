@@ -8,7 +8,7 @@ import { jsonService } from './services/json'
 import { dbService } from './services/db'
 import { puppeteerService } from './services/puppeteer'
 import { statService } from './services/stat'
-import { aiService } from './services/ai'
+import { aiQueueService } from './services/aiQueue'
 import { eventsService } from './services/events'
 import packageJson from './package.json'
 import { imageService } from './services/image'
@@ -23,7 +23,7 @@ async function setupApp() {
     }
 
     imageService.init()
-    await aiService.init()
+    await aiQueueService.init()
     await dbService.init()
     jsonService.init()
     telegramService.init()

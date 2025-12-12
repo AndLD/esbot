@@ -7,7 +7,7 @@ import { eventsService } from '../services/events'
 import { csDuplicationCheckService } from '../services/csDuplicationCheck'
 import { imageValidationService } from '../services/imageValidation'
 import { imageOcrService } from '../services/imageOcr'
-import { aiService } from '../services/ai'
+import { aiQueueService } from '../services/aiQueue'
 import { telegramService } from '../services/telegram'
 import { websiteServiceUtils } from '../services/websites/utils'
 import {
@@ -124,7 +124,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         process.env.MONGO_DB_URI = mongod.getUri()
         process.env.MONGO_DB_NAME = 'test'
         await dbService.init()
-        aiService.init()
+        aiQueueService.init()
     })
 
     afterAll(async () => {
@@ -134,9 +134,9 @@ describe('Event Status Lifecycle Integration Test', () => {
 
     beforeEach(async () => {
         await db.collection('events').deleteMany({})
-        if (aiService.getGenerateTagsQueueItemsCount() > 0) {
+        if (aiQueueService.getGenerateTagsQueueItemsCount() > 0) {
             mockOpenAICreate.mockResolvedValue({ output_text: JSON.stringify({}), usage: {} })
-            await aiService.processQueue(true)
+            await aiQueueService.processQueue(true)
         }
         addEventsToAllQueuesSpy = jest
             .spyOn(websiteServiceUtils, 'addEventsToAllQueues')
@@ -173,8 +173,8 @@ describe('Event Status Lifecycle Integration Test', () => {
             output_text: JSON.stringify(mockAiResponse),
             usage: {}
         })
-        aiService.addEventsToGenerateTagsQueue([eventRecord])
-        await aiService.processQueue(true)
+        aiQueueService.addEventsToGenerateTagsQueue([eventRecord])
+        await aiQueueService.processQueue(true)
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
         expect(eventRecord.status).toBe(EVENT_STATUS.VALIDATION)
 
@@ -215,8 +215,8 @@ describe('Event Status Lifecycle Integration Test', () => {
 
         // 3. AI Processing
         const eventForAi = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
-        aiService.addEventsToGenerateTagsQueue([eventForAi])
-        await aiService.processQueue(true)
+        aiQueueService.addEventsToGenerateTagsQueue([eventForAi])
+        await aiQueueService.processQueue(true)
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
 
         // 4. Assert
@@ -238,7 +238,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         ;(Utils.downloadAsBuffer as jest.Mock).mockResolvedValue(validImageBuffer)
         await imageValidationService.validateImages()
         await imageOcrService.runImageOcr()
-        await aiService.processQueue(true)
+        await aiQueueService.processQueue(true)
 
         // 3. Assert
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
@@ -380,13 +380,13 @@ describe('Event Status Lifecycle Integration Test', () => {
         mockOpenAICreate.mockRejectedValue(new Error('429 You exceeded your current quota'))
 
         // 3. Run AI processing
-        const initialQueueSize = aiService.getGenerateTagsQueueItemsCount()
+        const initialQueueSize = aiQueueService.getGenerateTagsQueueItemsCount()
         const eventForAi = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
-        aiService.addEventsToGenerateTagsQueue([eventForAi])
-        await aiService.processQueue(true)
+        aiQueueService.addEventsToGenerateTagsQueue([eventForAi])
+        await aiQueueService.processQueue(true)
 
         // 4. Assert
-        expect(aiService.getGenerateTagsQueueItemsCount()).toBe(initialQueueSize + 1)
+        expect(aiQueueService.getGenerateTagsQueueItemsCount()).toBe(initialQueueSize + 1)
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
         expect(eventRecord.status).toBe(EVENT_STATUS.AI_TAGS_GENERATION)
         setEventsTagsBulkSpy.mockRestore()
@@ -413,8 +413,8 @@ describe('Event Status Lifecycle Integration Test', () => {
             const eventForAi = (
                 await eventsService.getEventsByIds([eventRecord._id.toHexString()])
             )[0]
-            aiService.addEventsToGenerateTagsQueue([eventForAi])
-            await aiService.processQueue(true)
+            aiQueueService.addEventsToGenerateTagsQueue([eventForAi])
+            await aiQueueService.processQueue(true)
 
             // 4. Assert
             eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
@@ -433,7 +433,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         await csDuplicationCheckService.checkCrossSiteDuplications()
         await imageValidationService.validateImages()
         await imageOcrService.runImageOcr()
-        await aiService.processQueue(true)
+        await aiQueueService.processQueue(true)
 
         // 3. Assert nothing has changed
         eventRecord = (await eventsService.getEventsByIds([eventRecord._id.toHexString()]))[0]
@@ -561,8 +561,8 @@ describe('Event Status Lifecycle Integration Test', () => {
         ;(googleVisionService.recognize as jest.Mock).mockResolvedValue('no useful tags here')
         await imageOcrService.runImageOcr()
         eventA = (await eventsService.getEventsByIds([eventA._id.toHexString()]))[0]
-        aiService.addEventsToGenerateTagsQueue([eventA])
-        expect(aiService.getGenerateTagsQueueItemsCount()).toBe(1)
+        aiQueueService.addEventsToGenerateTagsQueue([eventA])
+        expect(aiQueueService.getGenerateTagsQueueItemsCount()).toBe(1)
 
         // 2. The Race: A more original event appears and CSDC demotes Event A in the DB
         await createInitialEventRecord(
@@ -582,7 +582,7 @@ describe('Event Status Lifecycle Integration Test', () => {
             output_text: JSON.stringify(mockAiResponse),
             usage: {}
         })
-        await aiService.processQueue(true)
+        await aiQueueService.processQueue(true)
 
         // 4. Assert Final State
         const finalEventA = (await eventsService.getEventsByIds([eventA._id.toHexString()]))[0]

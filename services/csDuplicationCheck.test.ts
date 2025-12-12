@@ -1,6 +1,6 @@
 import { csDuplicationCheckService } from './csDuplicationCheck'
 import { eventsService } from './events'
-import { aiService } from './ai'
+import { aiQueueService } from './aiQueue'
 import { telegramService } from './telegram'
 import { Utils } from '../utils/utils'
 import {
@@ -31,7 +31,7 @@ jest.mock('../utils/utils', () => ({
 }))
 
 const mockedEventsService = eventsService as jest.Mocked<typeof eventsService>
-const mockedAiService = aiService as jest.Mocked<typeof aiService>
+const mockedAiService = aiQueueService as jest.Mocked<typeof aiQueueService>
 const mockedTelegramService = telegramService as jest.Mocked<typeof telegramService>
 
 describe('csDuplicationCheckService', () => {

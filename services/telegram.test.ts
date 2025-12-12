@@ -255,9 +255,9 @@ describe('telegramService', () => {
             await new Promise((resolve) => setImmediate(resolve))
 
             // 3. Assert
-            expect(telegramService.__private__.botRecords[botId].lastMessageProcessedAt).toBeGreaterThan(
-                initialTimestamp
-            )
+            expect(
+                telegramService.__private__.botRecords[botId].lastMessageProcessedAt
+            ).toBeGreaterThan(initialTimestamp)
         })
     })
 

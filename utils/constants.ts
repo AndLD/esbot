@@ -161,7 +161,8 @@ export const TELEGRAM_DELAY_BETWEEN_MESSAGES_IN_CHUNK = Number(
 
 export enum COLLECTION {
     EVENTS = 'events',
-    PARSING_SESSIONS = 'parsingSessions'
+    PARSING_SESSIONS = 'parsingSessions',
+    AI_BATCHES = 'aiBatches'
 }
 
 export const DEFAULT_MAX_EVENTS_PER_SESSION = 0
@@ -688,3 +689,6 @@ export const USE_OCR_WORKER = false
 export const PROCESS_OCR_BATCH_SYNCHRONOUSLY = false
 
 export const GCP_SA_KEY_JSON_NAME = `service-account-${environment}.json`
+
+export const AI_BATCH_MAX_SIZE = 10_000 // 50_000 max for OpenAI batch
+export const AI_BATCH_MIN_SIZE = 1_000
