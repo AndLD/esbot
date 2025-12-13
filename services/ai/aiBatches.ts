@@ -3,7 +3,7 @@ import { IAiBatchRequest, IGenerateTagsQueueRecord } from '../../utils/interface
 import { IMappedEventRecord } from '../../utils/interfaces/events'
 import { getLogger } from '../../utils/logger'
 import { aiService, AI_INSTRUCTIONS } from '.'
-import { OPENAI_MODEL } from '../../utils/constants'
+import { AI_BATCH_MIN_SIZE, AI_BATCH_MAX_SIZE, OPENAI_MODEL } from '../../utils/constants'
 
 const logger = getLogger('services/aiBatches')
 
@@ -12,7 +12,7 @@ let isProcessing = false
 let lastRequestTime: number | null = null
 
 function startQueue() {
-    queueTimeout = setInterval(aiBatchesService.processQueue, 2 * 60_000)
+    queueTimeout = setInterval(aiBatchesService.processQueue, 30 * 60_000)
     logger.info('AI batches queue started.')
 }
 
@@ -32,7 +32,7 @@ function isActive() {
 async function addToBatch(
     generateTagsQueueRecords: IGenerateTagsQueueRecord[]
 ): Promise<Record<string, IMappedEventRecord['aiTagsBatchId']>> {
-    // Get current active batch. If it exist, check it's available space.
+    // Get current active batch. If it exist, check it's available space for inputData array (see AI_BATCH_MAX_SIZE).
     // If generateTagsQueueRecords size is bigger than available space of the batch, then split generateTagsQueueRecords into bulk, taking into account available space to add of current active batch,
     // then create new batches for the rest.
     // New created batches should get correct status: only one batch can be active at the moment, if batches are filled, they should get READY_TO_SEND status
@@ -47,7 +47,10 @@ async function processQueue() {
     }
     isProcessing = true
     try {
-        // ...
+        // TODO: Complete:
+        // Fetch READY_TO_SENT batches and ACTIVE batches that has at least AI_BATCH_MIN_SIZE items count in inputData array.
+        // Sort them by createdAt DESC and take top 1 batch.
+        // Use _sendBatch function, which should use _generateTagsWithWebSearchForEventsInBatch function to launch batch processing.
     } finally {
         isProcessing = false
     }
@@ -132,13 +135,32 @@ async function _generateTagsWithWebSearchForEventsInBatch(
         })
 
         logger.info(`Batch ${batch.id} created. Status: ${batch.status}`)
-        // Note: Batch processing is asynchronous.
-        // A separate mechanism is needed to check the batch status and retrieve the results.
-        // For example, a cron job that periodically checks the status of batches.
+
+        // TODO: Store batch.id as remoteBatchId and batch.status as remoteBatchStatus. Also store the whole batch object as remoteBatch. Use _updateBatch function for this.
     } catch (error) {
         throw new Error(`Failed to create batch for tag generation: ${(error as any).message}`)
     }
 }
+
+/* 
+
+TODO: Implement or complete other methods and use them in each other respectively:
+
+- addToBatch -> _getActiveBatch, addToBatch -> _createBatch,
+- processQueue -> _sendBatch -> _generateTagsWithWebSearchForEventsInBatch,
+- _getRemoteBatches(remoteBatchIds: string[]) -> _getRemoteBatch(remoteBatchId: string), // getBatchStatuses should retrieve actual batches info from OpenAI API
+- _updateBatchStatuses(batchIds: string[], statuses: AI_BATCH_STATUS[], remoteStatuses?: AI_REMOTE_BATCH_STATUS[]),
+- _getBatchResult,
+- _processBatchResult -> aiService.processAiGenerateTagsWithWebSearchResult,
+- _updateBatch(batchId: string, updateBody: UpdateOneModel<IAiBatch>), // Be able to update any batch fields.
+- _requeueEventsToAnotherBatch // Calculate missing IDs from batch result in aiTagsByIds and requeue not processed events to the new active batch.
+
+P.S.
+
+A note for AI who work on the file: 
+Do not clean up this last comment. Keep it in the end of the service as it. I will use it to compare and check your work. 
+
+*/
 
 export const aiBatchesService = {
     startQueue,

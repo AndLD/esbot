@@ -9,7 +9,11 @@ import {
 } from '../../utils/interfaces/events'
 import { CATEGORIES_SUBCATEGORIES, Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
 import { AI_BATCH_MAX_SIZE, OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../../utils/constants'
-import { GenerateTagsOutputData, IGenerateTagsQueueRecord } from '../../utils/interfaces/ai'
+import {
+    GenerateTagsOutputData,
+    IAiGenerateTagsWithWebSearchResult,
+    IGenerateTagsQueueRecord
+} from '../../utils/interfaces/ai'
 import { websiteServiceUtils } from '../websites/utils'
 import { ObjectId, UpdateManyModel } from 'mongodb'
 import { aiBatchesService } from './aiBatches'
@@ -269,86 +273,11 @@ async function processQueue(force = false) {
             return
         }
 
-        const { aiTagsByIds, aiTagsSourceUrlsByIds } = await _generateTagsWithWebSearch(eventsForAi)
+        const aiTagsResult = await _generateTagsWithWebSearch(eventsForAi)
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
-        const processedTagsByIds = eventsForAi.reduce(
-            (acc, record) => {
-                acc[record.eventId] = record.tags || null
-                return acc
-            },
-            {} as Record<string, string[] | null>
-        )
-
-        const aiEventIds = Object.keys(aiTagsByIds)
-
-        if (aiEventIds.length) {
-            const mergedTagsByIds: Record<string, string[]> = {}
-            for (const eventId of aiEventIds) {
-                const processedTags = processedTagsByIds[eventId] || []
-                const aiTags = aiTagsByIds[eventId] || []
-                // TODO: Remove?
-                // const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
-                const mergedTags = Utils.refineTags([...new Set(aiTags)])
-
-                const category = mergedTags.find((tag) =>
-                    Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
-                )
-                const subcategory = category
-                    ? mergedTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
-                    : undefined
-
-                if (category && !subcategory) {
-                    mergedTags.push('#more')
-                }
-
-                mergedTagsByIds[eventId] = [...new Set(mergedTags)]
-            }
-
-            logger.debug(`Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`)
-
-            // Update tags in DB
-            await eventsService.setEventsTagsBulk(
-                mergedTagsByIds,
-                aiTagsByIds,
-                aiTagsSourceUrlsByIds
-            )
-
-            try {
-                // Add messages to queue
-                let eventRecords = await eventsService.getEventsByIds(aiEventIds)
-
-                const validationReasons: VALIDATION_REASON[] = []
-                const ratings: number[] = []
-
-                for (const eventRecord of eventRecords) {
-                    if (aiTagsByIds[eventRecord._id.toString()]?.length) {
-                        validationReasons.push(VALIDATION_REASON.TAGS_FROM_AI)
-                        ratings.push(eventRecord.rating)
-                    } else {
-                        validationReasons.push(VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS)
-
-                        let rating = eventRecord.rating - 2
-                        ratings.push(rating > 1 ? rating : 1)
-                    }
-                }
-
-                await eventsService.processBuildStatusEvents(
-                    eventRecords,
-                    EVENT_STATUS.VALIDATION,
-                    validationReasons,
-                    ratings
-                )
-
-                eventRecords = await eventsService.getEventsByIds(aiEventIds)
-
-                websiteServiceUtils.addEventsToAllQueues(eventRecords)
-            } catch {
-                // Set STATUS="BUILD" for processed event IDs
-                await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)
-            }
-        }
+        await aiService.processAiGenerateTagsWithWebSearchResult(eventsForAi, aiTagsResult)
     } finally {
         isProcessing = false
     }
@@ -366,14 +295,11 @@ async function processQueueInBatch(force = false) {
             return
         }
 
-        // TODO Andrii Larionov: Remove?
-        // await _generateTagsWithWebSearchForEventsInBatch(eventsForAi)
-
         lastRequestTime = Date.now()
 
-        // TODO: The rest of this function depends on the results from the AI.
-        // Since the batch API is asynchronous, this part of the logic needs to be moved
-        // to where the batch results are retrieved.
+        // The rest of this function depends on the results from the AI.
+        // Since the batch API is asynchronous, this part of the logic is
+        // moved to where the batch results are retrieved.
     } finally {
         isProcessing = false
     }
@@ -564,10 +490,7 @@ async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[
 
 async function _generateTagsWithWebSearch(
     generateTagsQueueRecords: IGenerateTagsQueueRecord[]
-): Promise<{
-    aiTagsByIds: Record<string, string[]>
-    aiTagsSourceUrlsByIds: Record<string, string[]>
-}> {
+): Promise<IAiGenerateTagsWithWebSearchResult> {
     let aiTagsByIds: Record<string, string[]> = {}
     let aiTagsSourceUrlsByIds: Record<string, string[]> = {}
     for (const eventForAi of generateTagsQueueRecords) {

@@ -75,3 +75,8 @@ export interface IAiBatchRequest {
         tools?: (OpenAI.Chat.Completions.ChatCompletionTool | IWebSearchTool)[]
     }
 }
+
+export interface IAiGenerateTagsWithWebSearchResult {
+    aiTagsByIds: Record<string, string[]>
+    aiTagsSourceUrlsByIds: Record<string, string[]>
+}
