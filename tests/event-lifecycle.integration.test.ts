@@ -7,7 +7,7 @@ import { eventsService } from '../services/events'
 import { csDuplicationCheckService } from '../services/csDuplicationCheck'
 import { imageValidationService } from '../services/imageValidation'
 import { imageOcrService } from '../services/imageOcr'
-import { aiQueueService } from '../services/aiQueue'
+import { aiQueueService } from '../services/ai/aiQueue'
 import { telegramService } from '../services/telegram'
 import { websiteServiceUtils } from '../services/websites/utils'
 import {

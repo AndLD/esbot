@@ -37,6 +37,7 @@ interface IAiBatch {
     type: AI_BATCH_TYPE
     status: AI_BATCH_STATUS
     remoteStatus: AI_REMOTE_BATCH_STATUS | null
+    remoteBatchId: AI_REMOTE_BATCH['id'] | null
     remoteBatch?: AI_REMOTE_BATCH
     createdAt: number
     updatedAt: number

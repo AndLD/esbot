@@ -24,7 +24,7 @@ import {
 } from '../utils/interfaces/telegram'
 import { Utils } from '../utils/utils'
 import { eventsService } from './events'
-import { aiQueueService } from './aiQueue'
+import { aiQueueService } from './ai/aiQueue'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_IMAGE_OCR_STATUS,
