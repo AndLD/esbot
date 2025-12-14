@@ -17,7 +17,10 @@ jest.mock('../utils/utils')
 jest.mock('image-size')
 jest.mock('./image')
 
-const mockedDbService = dbService as jest.Mocked<typeof dbService> & { bulkWrite: jest.Mock, getDocsByFilter: jest.Mock }
+const mockedDbService = dbService as jest.Mocked<typeof dbService> & {
+    bulkWrite: jest.Mock
+    getDocsByFilter: jest.Mock
+}
 const mockedWebsiteServiceUtils = websiteServiceUtils as jest.Mocked<typeof websiteServiceUtils>
 const mockedUtils = Utils as jest.Mocked<typeof Utils>
 const mockedImageSize = imageSize as jest.MockedFunction<typeof imageSize>
@@ -53,11 +56,13 @@ describe('imageValidationService', () => {
             $set: { imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY },
             $addToSet: { validationReasons: { $each: [] } }
         })
-        expect(mockedWebsiteServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([{
-            ...event,
-            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
-            validationReasons: []
-        }])
+        expect(mockedWebsiteServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([
+            {
+                ...event,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
+                validationReasons: []
+            }
+        ])
     })
 
     it('should invalidate an event without an image URL', async () => {
@@ -74,14 +79,20 @@ describe('imageValidationService', () => {
         expect(mockedDbService.bulkWrite).toHaveBeenCalledWith('events', expect.any(Array))
         const bulkOps = mockedDbService.bulkWrite.mock.calls[0][1]
         expect(bulkOps[0].updateOne.filter._id.toString()).toEqual(event._id.toString())
-        expect(bulkOps[0].updateOne.update.$set.imageValidationStatus).toEqual(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
-        expect(bulkOps[0].updateOne.update.$addToSet.validationReasons.$each).toEqual([VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL])
-        expect(mockedWebsiteServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([{
-            ...event,
-            imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
-            imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
-            validationReasons: [VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL]
-        }])
+        expect(bulkOps[0].updateOne.update.$set.imageValidationStatus).toEqual(
+            EVENT_IMAGE_VALIDATION_STATUS.INVALID
+        )
+        expect(bulkOps[0].updateOne.update.$addToSet.validationReasons.$each).toEqual([
+            VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL
+        ])
+        expect(mockedWebsiteServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([
+            {
+                ...event,
+                imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,
+                imageOcrStatus: EVENT_IMAGE_OCR_STATUS.SKIPPED,
+                validationReasons: [VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL]
+            }
+        ])
     })
 
     it('should invalidate an image that fails to download', async () => {
@@ -99,8 +110,12 @@ describe('imageValidationService', () => {
         expect(mockedDbService.bulkWrite).toHaveBeenCalledWith('events', expect.any(Array))
         const bulkOps = mockedDbService.bulkWrite.mock.calls[0][1]
         expect(bulkOps[0].updateOne.filter._id.toString()).toEqual(event._id.toString())
-        expect(bulkOps[0].updateOne.update.$set.imageValidationStatus).toEqual(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
-        expect(bulkOps[0].updateOne.update.$addToSet.validationReasons.$each).toEqual([VALIDATION_REASON.IMAGE_FAILED_TO_DOWNLOAD])
+        expect(bulkOps[0].updateOne.update.$set.imageValidationStatus).toEqual(
+            EVENT_IMAGE_VALIDATION_STATUS.INVALID
+        )
+        expect(bulkOps[0].updateOne.update.$addToSet.validationReasons.$each).toEqual([
+            VALIDATION_REASON.IMAGE_FAILED_TO_DOWNLOAD
+        ])
     })
 
     it('should invalidate an image that is too large', async () => {
@@ -121,7 +136,11 @@ describe('imageValidationService', () => {
         expect(mockedDbService.bulkWrite).toHaveBeenCalledWith('events', expect.any(Array))
         const bulkOps = mockedDbService.bulkWrite.mock.calls[0][1]
         expect(bulkOps[0].updateOne.filter._id.toString()).toEqual(event._id.toString())
-        expect(bulkOps[0].updateOne.update.$set.imageValidationStatus).toEqual(EVENT_IMAGE_VALIDATION_STATUS.INVALID)
-        expect(bulkOps[0].updateOne.update.$addToSet.validationReasons.$each).toEqual([VALIDATION_REASON.IMAGE_SIZE_TOO_BIG])
+        expect(bulkOps[0].updateOne.update.$set.imageValidationStatus).toEqual(
+            EVENT_IMAGE_VALIDATION_STATUS.INVALID
+        )
+        expect(bulkOps[0].updateOne.update.$addToSet.validationReasons.$each).toEqual([
+            VALIDATION_REASON.IMAGE_SIZE_TOO_BIG
+        ])
     })
 })

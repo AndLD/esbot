@@ -1,131 +1,48 @@
-import OpenAI from 'openai'
-import { getLogger } from '../utils/logger'
-import { eventsService } from './events'
+import { getLogger, getTraceId } from '../../utils/logger'
+import { eventsService } from '../events'
 import {
     EVENT_IMAGE_OCR_STATUS,
     EVENT_STATUS,
     IMappedEventRecord,
     IMappedEventRecordBody,
     VALIDATION_REASON
-} from '../utils/interfaces/events'
-import { CATEGORIES_SUBCATEGORIES, Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../utils/utils'
-import { OPENAI_MODEL } from '../utils/constants'
-import { IGenerateTagsQueueRecord } from '../utils/interfaces/ai'
-import { websiteServiceUtils } from './websites/utils'
-import { toFile } from 'openai/uploads'
-import crypto from 'crypto'
+} from '../../utils/interfaces/events'
+import { Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
+import { AI_BATCH_MIN_SIZE, OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../../utils/constants'
+import {
+    GenerateTagsOutputData,
+    IAiGenerateTagsWithWebSearchResult,
+    IGenerateTagsQueueRecord
+} from '../../utils/interfaces/ai'
+import { websiteServiceUtils } from '../websites/utils'
+import { ObjectId, UpdateManyModel } from 'mongodb'
+import { aiBatchesService } from './aiBatches'
+import { aiService, AI_INSTRUCTIONS, WEB_SEARCH_TOOL } from '.'
 
-const logger = getLogger('services/ai')
+const logger = getLogger('services/aiQueue')
 
 interface ITagsByEventIds {
     [eventId: string]: string[]
 }
 
-const BULK_SIZE = 20
+const QUEUE_BULK_SIZE = 20
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
-const BULK_SIZE__OPENAI_BATCH = 10_000 // 50_000 max
-const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 6 * 60 * 60 * 1000 // 6 hours
+const QUEUE_BULK_SIZE__OPENAI_BATCH = AI_BATCH_MIN_SIZE
+const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 30 * 60 * 1000 // 30 minutes
 
 // Array of event ids where tags are needed to be generated
 let generateTagsQueue: Map<string, IGenerateTagsQueueRecord> = new Map()
 let queueTimeout: NodeJS.Timeout | null = null
 let isProcessing = false
-
-let client: OpenAI | null = null
-
-const INSTRUCTIONS = {
-    GENERATE_TAGS: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
-
-Follow these rules strictly:
-
-1.  **Analyze Input in Order:** For each event, analyze the data in this specific order of priority:
-    1.  \`category\` (string, if provided)
-    2.  \`tags\` (array of strings, if provided)
-    3.  \`title\` (string)
-    4.  \`description\` (string, if provided)
-
-2.  **Use the Available Tags List:** You MUST choose tags from this list:
-    \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES)}\`\`\`
-    -   **Category tags** are the top-level keys (e.g., 'Concerts', 'Sport').
-    -   **Subcategory tags** are the nested keys (e.g., 'Rock', 'Basketball').
-
-3.  **Selection Criteria:**
-    *   Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
-    *   If the \`category\` string or \`tags\` array provides a clear match, use it.
-    *   If not, analyze the \`title\` and \`description\` to infer the best fit.
-
-4.  **Handling Uncertainty:**
-    *   **If you are confident** in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
-    *   **If you are NOT confident** or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\` for that event.
-
-5.  **Output Format:**
-    *   Respond in pure JSON format, with no additional text or explanations.
-    *   The JSON object should have event IDs as keys and the tag array as values.
-    *   Example: \`{"eventId1": ["#concerts", "#rock"], "eventId2": [], "eventIdN": ["#sport", "#basketball"]}`,
-    GENERATE_TAGS_WITH_WEB_SEARCH: `You are a tag picker assistant. Your task is to select exactly one category and one subcategory for each event based on the provided information.
-
-Follow these rules strictly:
-
-1. **Analyze Input in Order:** Analyze the data in this specific order of priority:
-   1. \`category\` (string, if provided)
-   2. \`tags\` (array of strings, if provided)
-   3. \`title\` (string)
-   4. \`description\` (string, if provided)
-   - If a provided category or tag partially matches any in the available list, verify it using Web Search before finalizing.
-
-2. **Use the Available Tags List:** You MUST choose **one pair of tags** from the following list:
-   \`\`\`${JSON.stringify(CATEGORIES_SUBCATEGORIES, null, 2)}\`\`\`
-   - **Category tags** are the top-level keys (e.g., \`#concerts\`, \`#sport\`).
-   - **Subcategory tags** are the nested keys (e.g., \`#rock\`, \`#basketball\`).
-   - You **may only select a pair that exists** in the list above.
-
-3. **Selection Criteria:**
-   - Your primary goal is to find the most accurate category and subcategory based on the input, starting with the \`category\` string.
-   - If the \`category\` string or \`tags\` array provides a clear match, use it.
-   - If not, analyze the \`title\` and \`description\` to infer the best fit.
-
-4. **Web Search:** 
-   - You MUST perform exactly one Web Search query using the event \`title\` and the phrase "Los Angeles" with the built-in Web Search tool before finalizing your answer.
-   - Compare your initially selected tags with the event details extracted from web search results (titles, snippets, or descriptions).
-   - If the event context in the search results contradicts your tags, adjust your choice accordingly.
-
-5. **Handling Uncertainty:**
-   - If you are confident in your choice, return an array with the category tag followed by the subcategory tag. Example: \`["#concerts", "#rock"]\`.
-   - If you are NOT confident or cannot determine a clear category and subcategory from the provided information, you MUST return an empty array \`[]\`.
-
-6. **Output Format:**
-   - Respond in **pure JSON format**, with no markdown or explanations.
-   - The JSON object must have a "tags" key (array) and a "sourceUrls" key (array of 1–3 source URLs).
-   - Example: \`{"tags": ["#concerts", "#rock"], "sourceUrls": ["https://example.com"]}\`
-   - Always include both keys, even if arrays are empty.
-   - If you cannot determine suitable tags: \`{"tags": [], "sourceUrls": []}\`
-   - Output only raw JSON, without markdown, code blocks, or commentary.`
-}
-
-async function init() {
-    try {
-        if (!client) {
-            const apiKey = process.env.OPENAI_API_KEY
-
-            if (!apiKey) {
-                throw new Error('API key for ChatGPT is missing')
-            }
-
-            client = new OpenAI({
-                apiKey
-            })
-
-            logger.info('ChatGPT service successfully initialized')
-        }
-    } catch (error) {
-        logger.error(`Failed to initialize ChatGPT: ${(error as any).message}`)
-        throw error
-    }
-}
+let lastRequestTime: number | null = null
 
 function startQueue() {
-    queueTimeout = setInterval(aiService.processQueue, 2 * 60_000)
+    const processQueue = OPENAI_BATCH_MODE_ENABLED
+        ? aiQueueService.processQueueInBatch
+        : aiQueueService.processQueue
+
+    queueTimeout = setInterval(processQueue, 2 * 60_000)
     logger.info('AI processing queue started.')
 }
 
@@ -142,8 +59,6 @@ function isActive() {
     return !!queueTimeout
 }
 
-let lastRequestTime: number | null = null
-
 async function _prepareEventsForProcessing(
     force: boolean,
     isOpenAiBatch: boolean = false
@@ -154,7 +69,7 @@ async function _prepareEventsForProcessing(
         return null
     }
 
-    const bulkSize = isOpenAiBatch ? BULK_SIZE__OPENAI_BATCH : BULK_SIZE
+    const bulkSize = isOpenAiBatch ? QUEUE_BULK_SIZE__OPENAI_BATCH : QUEUE_BULK_SIZE
 
     if (
         !force &&
@@ -304,6 +219,52 @@ async function _prepareEventsForProcessing(
         return null
     }
 
+    const eventUpdates: {
+        updateMany: UpdateManyModel<IMappedEventRecord>
+    }[] = []
+
+    if (OPENAI_BATCH_MODE_ENABLED) {
+        const aiTagsBatchIdsByEventIdObj = await aiBatchesService.addToBatch(
+            getTraceId(),
+            eventsForAi
+        )
+
+        for (const eventId in aiTagsBatchIdsByEventIdObj) {
+            const aiTagsBatchId = aiTagsBatchIdsByEventIdObj[eventId]
+
+            if (aiTagsBatchId)
+                eventUpdates.push({
+                    updateMany: {
+                        filter: {
+                            _id: new ObjectId(eventId)
+                        },
+                        update: {
+                            $set: {
+                                aiTagsBatchId
+                            }
+                        }
+                    }
+                })
+        }
+    } else {
+        for (const eventForAi of eventsForAi) {
+            eventUpdates.push({
+                updateMany: {
+                    filter: {
+                        _id: new ObjectId(eventForAi.eventId)
+                    },
+                    update: {
+                        $set: {
+                            aiTagsBatchId: null
+                        }
+                    }
+                }
+            })
+        }
+    }
+
+    await eventsService.bulkUpdateEvents(eventUpdates)
+
     return eventsForAi
 }
 
@@ -319,86 +280,15 @@ async function processQueue(force = false) {
             return
         }
 
-        const { aiTagsByIds, aiTagsSourceUrlsByIds } = await _generateTagsWithWebSearch(eventsForAi)
+        const aiTagsResult = await _generateTagsWithWebSearch(eventsForAi)
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
-        const processedTagsByIds = eventsForAi.reduce(
-            (acc, record) => {
-                acc[record.eventId] = record.tags || null
-                return acc
-            },
-            {} as Record<string, string[] | null>
+        await aiService.processAiGenerateTagsWithWebSearchResult(
+            getTraceId(),
+            eventsForAi,
+            aiTagsResult
         )
-
-        const aiEventIds = Object.keys(aiTagsByIds)
-
-        if (aiEventIds.length) {
-            const mergedTagsByIds: Record<string, string[]> = {}
-            for (const eventId of aiEventIds) {
-                const processedTags = processedTagsByIds[eventId] || []
-                const aiTags = aiTagsByIds[eventId] || []
-                // TODO: Remove?
-                // const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
-                const mergedTags = Utils.refineTags([...new Set(aiTags)])
-
-                const category = mergedTags.find((tag) =>
-                    Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
-                )
-                const subcategory = category
-                    ? mergedTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
-                    : undefined
-
-                if (category && !subcategory) {
-                    mergedTags.push('#more')
-                }
-
-                mergedTagsByIds[eventId] = [...new Set(mergedTags)]
-            }
-
-            logger.debug(`Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`)
-
-            // Update tags in DB
-            await eventsService.setEventsTagsBulk(
-                mergedTagsByIds,
-                aiTagsByIds,
-                aiTagsSourceUrlsByIds
-            )
-
-            try {
-                // Add messages to queue
-                let eventRecords = await eventsService.getEventsByIds(aiEventIds)
-
-                const validationReasons: VALIDATION_REASON[] = []
-                const ratings: number[] = []
-
-                for (const eventRecord of eventRecords) {
-                    if (aiTagsByIds[eventRecord._id.toString()]?.length) {
-                        validationReasons.push(VALIDATION_REASON.TAGS_FROM_AI)
-                        ratings.push(eventRecord.rating)
-                    } else {
-                        validationReasons.push(VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS)
-
-                        let rating = eventRecord.rating - 2
-                        ratings.push(rating > 1 ? rating : 1)
-                    }
-                }
-
-                await eventsService.processBuildStatusEvents(
-                    eventRecords,
-                    EVENT_STATUS.VALIDATION,
-                    validationReasons,
-                    ratings
-                )
-
-                eventRecords = await eventsService.getEventsByIds(aiEventIds)
-
-                websiteServiceUtils.addEventsToAllQueues(eventRecords)
-            } catch {
-                // Set STATUS="BUILD" for processed event IDs
-                await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)
-            }
-        }
     } finally {
         isProcessing = false
     }
@@ -411,18 +301,16 @@ async function processQueueInBatch(force = false) {
     }
     isProcessing = true
     try {
-        const eventsForAi = await _prepareEventsForProcessing(force)
+        const eventsForAi = await _prepareEventsForProcessing(force, true)
         if (!eventsForAi) {
             return
         }
 
-        await _generateTagsWithWebSearchForEventsInBatch(eventsForAi)
-
         lastRequestTime = Date.now()
 
-        // TODO: The rest of this function depends on the results from the AI.
-        // Since the batch API is asynchronous, this part of the logic needs to be moved
-        // to where the batch results are retrieved.
+        // The rest of this function depends on the results from the AI.
+        // Since the batch API is asynchronous, this part of the logic is
+        // moved to where the batch results are retrieved.
     } finally {
         isProcessing = false
     }
@@ -499,6 +387,8 @@ function addEventsToGenerateTagsQueue(
 }
 
 async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
+    const client = aiService.getClient()
+
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }
@@ -536,7 +426,7 @@ async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[
         // Send the prompt to AI
         const response = await client.responses.create({
             model: OPENAI_MODEL,
-            instructions: INSTRUCTIONS.GENERATE_TAGS,
+            instructions: AI_INSTRUCTIONS.GENERATE_TAGS,
             input: prompt
         })
 
@@ -611,10 +501,7 @@ async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[
 
 async function _generateTagsWithWebSearch(
     generateTagsQueueRecords: IGenerateTagsQueueRecord[]
-): Promise<{
-    aiTagsByIds: Record<string, string[]>
-    aiTagsSourceUrlsByIds: Record<string, string[]>
-}> {
+): Promise<IAiGenerateTagsWithWebSearchResult> {
     let aiTagsByIds: Record<string, string[]> = {}
     let aiTagsSourceUrlsByIds: Record<string, string[]> = {}
     for (const eventForAi of generateTagsQueueRecords) {
@@ -633,7 +520,7 @@ async function _generateTagsWithWebSearch(
                     newQueue.set(eventId, record)
                 }
                 generateTagsQueue = newQueue
-                aiService.stopQueue()
+                aiQueueService.stopQueue()
             }
 
             return { aiTagsByIds, aiTagsSourceUrlsByIds }
@@ -645,15 +532,9 @@ async function _generateTagsWithWebSearch(
 
 async function _generateTagsWithWebSearchForQueueRecord(
     queueRecord: IGenerateTagsQueueRecord
-): Promise<
-    Record<
-        string,
-        {
-            tags: string[]
-            sourceUrls: string[]
-        }
-    >
-> {
+): Promise<GenerateTagsOutputData> {
+    const client = aiService.getClient()
+
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }
@@ -687,19 +568,8 @@ async function _generateTagsWithWebSearchForQueueRecord(
         // Send the prompt to AI
         const response = await client.responses.create({
             model: OPENAI_MODEL,
-            tools: [
-                {
-                    type: 'web_search_preview',
-                    user_location: {
-                        type: 'approximate',
-                        country: 'US',
-                        city: 'Los Angeles',
-                        region: 'California',
-                        timezone: 'America/Los_Angeles'
-                    }
-                }
-            ],
-            instructions: INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH,
+            tools: [WEB_SEARCH_TOOL],
+            instructions: AI_INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH,
             input: prompt
         })
 
@@ -743,97 +613,11 @@ async function _generateTagsWithWebSearchForQueueRecord(
     }
 }
 
-async function _generateTagsWithWebSearchForEventsInBatch(
-    generateTagsQueueRecords: IGenerateTagsQueueRecord[]
-) {
-    if (!client) {
-        throw new Error('OpenAI client is not initialized')
-    }
-
-    try {
-        const batchRequests = generateTagsQueueRecords.map((queueRecord) => {
-            const eventDetails: {
-                title: string
-                description?: string
-                tags?: string[]
-                category?: string
-            } = {
-                title: queueRecord.title
-            }
-            if (queueRecord.description) {
-                eventDetails.description = queueRecord.description
-            }
-            if (queueRecord.tags) {
-                eventDetails.tags = queueRecord.tags
-            }
-            if (queueRecord.category) {
-                eventDetails.category = queueRecord.category
-            }
-
-            const prompt = `\`\`\`${JSON.stringify(eventDetails)}\`\`\``
-
-            return {
-                custom_id: queueRecord.eventId,
-                method: 'POST',
-                url: '/v1/chat/completions',
-                body: {
-                    model: OPENAI_MODEL,
-                    messages: [
-                        {
-                            role: 'system',
-                            content: INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH
-                        },
-                        {
-                            role: 'user',
-                            content: prompt
-                        }
-                    ],
-                    tools: [
-                        {
-                            type: 'web_search_preview',
-                            user_location: {
-                                type: 'approximate',
-                                country: 'US',
-                                city: 'Los Angeles',
-                                region: 'California',
-                                timezone: 'America/Los_Angeles'
-                            }
-                        }
-                    ]
-                }
-            }
-        })
-
-        const jsonl = batchRequests.map((batchRequest) => JSON.stringify(batchRequest)).join('\n')
-
-        const file = await client.files.create({
-            file: await toFile(Buffer.from(jsonl, 'utf-8'), `batch_${crypto.randomUUID()}.jsonl`),
-            purpose: 'batch'
-        })
-
-        logger.info(`Uploaded batch file ${file.id}`)
-
-        const batch = await client.batches.create({
-            input_file_id: file.id,
-            endpoint: '/v1/chat/completions',
-            completion_window: '24h'
-        })
-
-        logger.info(`Batch ${batch.id} created. Status: ${batch.status}`)
-        // Note: Batch processing is asynchronous.
-        // A separate mechanism is needed to check the batch status and retrieve the results.
-        // For example, a cron job that periodically checks the status of batches.
-    } catch (error) {
-        throw new Error(`Failed to create batch for tag generation: ${(error as any).message}`)
-    }
-}
-
 function getGenerateTagsQueueItemsCount() {
     return generateTagsQueue.size
 }
 
-export const aiService = {
-    init,
+export const aiQueueService = {
     startQueue,
     stopQueue,
     processQueue,

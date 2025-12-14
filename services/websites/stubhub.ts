@@ -32,7 +32,6 @@ function getEventImageUrl(event: IEvent): string | null {
     return event.imageUrl || null
 }
 
-
 async function parseCostFromPage(
     page: Page,
     context: QueryContext

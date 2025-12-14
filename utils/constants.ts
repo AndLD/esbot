@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { getLogger } from './logger'
+import OpenAI from 'openai'
 
 const logger = getLogger('utils/constants')
 
@@ -160,7 +161,8 @@ export const TELEGRAM_DELAY_BETWEEN_MESSAGES_IN_CHUNK = Number(
 
 export enum COLLECTION {
     EVENTS = 'events',
-    PARSING_SESSIONS = 'parsingSessions'
+    PARSING_SESSIONS = 'parsingSessions',
+    AI_BATCHES = 'aiBatches'
 }
 
 export const DEFAULT_MAX_EVENTS_PER_SESSION = 0
@@ -672,7 +674,8 @@ export const SEND_ALL_PARSED_EVENTS_FOR_VALIDATION =
 export const SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS =
     process.env.SET_VALIDATION_STATUS_TO_ALL_PARSED_EVENTS === '1'
 
-export const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o'
+export const OPENAI_MODEL: OpenAI.Chat.ChatModel =
+    (process.env.OPENAI_MODEL as OpenAI.Chat.ChatModel) || 'gpt-4o'
 export const OPENAI_BATCH_MODE_ENABLED = process.env.OPENAI_BATCH_MODE_ENABLED === '1'
 
 export const WEBHOOK_BASE_URL = process.env.WEBHOOK_BASE_URL
@@ -686,3 +689,6 @@ export const USE_OCR_WORKER = false
 export const PROCESS_OCR_BATCH_SYNCHRONOUSLY = false
 
 export const GCP_SA_KEY_JSON_NAME = `service-account-${environment}.json`
+
+export const AI_BATCH_MAX_SIZE = 10_000 // 50_000 max for OpenAI batch
+export const AI_BATCH_MIN_SIZE = 1_000

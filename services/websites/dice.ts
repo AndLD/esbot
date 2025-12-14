@@ -25,7 +25,7 @@ import { getLogger } from '../../utils/logger'
 import { eventsService } from '../events'
 import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
-import { aiService } from '../ai'
+import { aiQueueService } from '../ai/aiQueue'
 import { parsingSessionsService } from '../parsingSessions'
 
 const logger = getLogger('services/websites/dice')

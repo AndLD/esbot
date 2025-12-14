@@ -20,7 +20,7 @@ import { telegramService } from '../telegram'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
 import { websiteServiceUtils } from './utils'
-import { aiService } from '../ai'
+import { aiQueueService } from '../ai/aiQueue'
 import { parsingSessionsService } from '../parsingSessions'
 
 const logger = getLogger('services/websites/ra')
