@@ -32,14 +32,19 @@ const MAX_BATCHES_TO_CHECK_IN_ONE_ROW = 10
 const MIN_BATCHES_STATUS_UPDATE_DELAY = 10 * 60 * 1000 // 10 min
 const BATCHES_STATUS_UPDATE_INTERVAL = 20 * 60 * 1000 // 20 min
 const MAX_REMOTE_PROCESSING_WAIT_TIME = (24 + 1) * 60 * 60 * 1000 // 24+1 hours
+const FORCE_QUEUE_PROCESSING_TIMEOUT = 30 * 60 * 1000 // 30 min
 
 function startQueue() {
     const traceId = getTraceId()
-    queueTimeout = setInterval(aiBatchesService.processQueue, 30 * 60_000)
-    statusUpdateTimeout = setInterval(
-        aiBatchesService._updateBatchStatuses,
-        BATCHES_STATUS_UPDATE_INTERVAL
-    )
+    if (!queueTimeout) {
+        queueTimeout = setInterval(aiBatchesService.processQueue, 30 * 60_000)
+    }
+    if (!statusUpdateTimeout) {
+        statusUpdateTimeout = setInterval(
+            aiBatchesService._updateBatchStatuses,
+            BATCHES_STATUS_UPDATE_INTERVAL
+        )
+    }
     logger.info({ traceId, message: 'AI batches queue started.' })
 }
 
@@ -701,6 +706,21 @@ async function _generateTagsWithWebSearchForEventsInBatch(
     }
 }
 
+async function getAllBatches(limit?: number): Promise<IAiTagsGenerationBatch[]> {
+    return dbService.getDocsByFilter<IAiTagsGenerationBatch>(
+        COLLECTION.AI_BATCHES,
+        {},
+        {
+            sort: { createdAt: -1 },
+            ...(limit && { limit })
+        }
+    )
+}
+
+async function countAllBatches(): Promise<number> {
+    return dbService.getDocsCountByFilter(COLLECTION.AI_BATCHES, {})
+}
+
 /* 
 
 + addToBatch -> _getActiveBatch, addToBatch -> _createBatch,
@@ -725,6 +745,8 @@ export const aiBatchesService = {
     isActive,
     addToBatch,
     processQueue,
+    getAllBatches,
+    countAllBatches,
     // For testing purposes
     _setQueueTimeout,
     _updateBatchStatuses,
