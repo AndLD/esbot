@@ -49,6 +49,7 @@ interface IAiBatch {
     inputDataBody?: string
     inputData: unknown[]
     outputDataBody?: string
+    errorDataBody?: string
     outputData?: Record<string, unknown> | unknown[]
 }
 
