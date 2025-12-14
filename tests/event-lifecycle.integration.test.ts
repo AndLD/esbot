@@ -23,6 +23,7 @@ import { WEBSITES } from '../utils/constants'
 import { googleVisionService } from '../services/ocr/googleVision'
 import OpenAI from 'openai'
 import { Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../utils/utils'
+import { aiService } from '../services/ai'
 
 // --- Mocks ---
 
@@ -124,7 +125,7 @@ describe('Event Status Lifecycle Integration Test', () => {
         process.env.MONGO_DB_URI = mongod.getUri()
         process.env.MONGO_DB_NAME = 'test'
         await dbService.init()
-        aiQueueService.init()
+        aiService.init()
     })
 
     afterAll(async () => {

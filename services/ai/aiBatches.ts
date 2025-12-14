@@ -6,7 +6,7 @@ import {
     IAiTagsGenerationBatch,
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
-import { getLogger } from '../../utils/logger'
+import { getLoggerJson, getTraceId } from '../../utils/logger'
 import { aiService, AI_INSTRUCTIONS, WEB_SEARCH_TOOL } from '.'
 import {
     AI_BATCH_MIN_SIZE,
@@ -19,7 +19,7 @@ import { eventsService } from '../events'
 import { MatchKeysAndValues, ObjectId } from 'mongodb'
 import { Utils } from '../../utils/utils'
 
-const logger = getLogger('services/aiBatches')
+const logger = getLoggerJson('services/aiBatches')
 
 let queueTimeout: NodeJS.Timeout | null = null
 let statusUpdateTimeout: NodeJS.Timeout | null = null
@@ -34,29 +34,38 @@ const BATCHES_STATUS_UPDATE_INTERVAL = 20 * 60 * 1000 // 20 min
 const MAX_REMOTE_PROCESSING_WAIT_TIME = (24 + 1) * 60 * 60 * 1000 // 24+1 hours
 
 function startQueue() {
+    const traceId = getTraceId()
     queueTimeout = setInterval(aiBatchesService.processQueue, 30 * 60_000)
     statusUpdateTimeout = setInterval(
         aiBatchesService._updateBatchStatuses,
         BATCHES_STATUS_UPDATE_INTERVAL
     )
-    logger.info('AI batches queue started.')
+    logger.info({ traceId, message: 'AI batches queue started.' })
 }
 
-function stopSendingNewBatches() {
+function _setQueueTimeout(timeout: NodeJS.Timeout | null) {
+    queueTimeout = timeout
+}
+
+function stopSendingNewBatches(traceId: string) {
     if (queueTimeout) {
         clearInterval(queueTimeout)
         queueTimeout = null
-        logger.warn('Stopped sending new AI batches due to insufficient quota.')
+        logger.warn({
+            traceId,
+            message: 'Stopped sending new AI batches due to insufficient quota.'
+        })
     }
 }
 
 function stopQueue() {
-    stopSendingNewBatches()
+    const traceId = getTraceId()
+    stopSendingNewBatches(traceId)
     if (statusUpdateTimeout) {
         clearInterval(statusUpdateTimeout)
         statusUpdateTimeout = null
     }
-    logger.warn('AI batches service stopped completely.')
+    logger.warn({ traceId, message: 'AI batches service stopped completely.' })
 }
 
 function isActive() {
@@ -142,17 +151,18 @@ async function _updateBatch(
     )
 }
 
-async function _setError(batchId: string | ObjectId, error: Error | string) {
+async function _setError(traceId: string, batchId: string | ObjectId, error: Error | string) {
     const errorMessage = error instanceof Error ? error.message : error
     await _updateBatch(batchId, {
         status: AI_BATCH_STATUS.ERROR,
         error: errorMessage,
         erroredAt: Date.now()
     })
-    logger.error(`Batch ${batchId} set to ERROR state: ${errorMessage}`)
+    logger.error({ traceId, message: `Batch ${batchId} set to ERROR state: ${errorMessage}` })
 }
 
 async function addToBatch(
+    traceId: string,
     generateTagsQueueRecords: IGenerateTagsQueueRecord[]
 ): Promise<Record<string, ObjectId>> {
     const result: Record<string, ObjectId> = {}
@@ -210,8 +220,8 @@ async function addToBatch(
     return result
 }
 
-async function _sendBatch(batch: IAiTagsGenerationBatch) {
-    logger.info(`Sending batch ${batch._id} for processing.`)
+async function _sendBatch(traceId: string, batch: IAiTagsGenerationBatch) {
+    logger.info({ traceId, message: `Sending batch ${batch._id} for processing.` })
 
     await _updateBatch(batch._id, {
         status: AI_BATCH_STATUS.REMOTE_PROCESSING,
@@ -219,9 +229,9 @@ async function _sendBatch(batch: IAiTagsGenerationBatch) {
     })
 
     try {
-        await _generateTagsWithWebSearchForEventsInBatch(batch.inputData, batch._id)
+        await _generateTagsWithWebSearchForEventsInBatch(traceId, batch.inputData, batch._id)
     } catch (error) {
-        await _setError(batch._id, `Failed to send batch ${batch._id}: ${error}`)
+        await _setError(traceId, batch._id, `Failed to send batch ${batch._id}: ${error}`)
     }
 }
 
@@ -257,8 +267,12 @@ async function _getBatchesToSend(
 }
 
 async function processQueue() {
+    const traceId = getTraceId()
     if (isProcessing) {
-        logger.warn('AI batches queue processing is already in progress. Skipping this run.')
+        logger.warn({
+            traceId,
+            message: 'AI batches queue processing is already in progress. Skipping this run.'
+        })
         return
     }
     isProcessing = true
@@ -266,9 +280,10 @@ async function processQueue() {
         const processingCount = await _getBatchesInRemoteProcessingCount()
 
         if (processingCount >= MAX_BATCHES_ON_REMOTE_PROCESSING) {
-            logger.info(
-                `Skipping queue processing as ${processingCount} batches are already in remote processing.`
-            )
+            logger.info({
+                traceId,
+                message: `Skipping queue processing as ${processingCount} batches are already in remote processing.`
+            })
             return
         }
 
@@ -278,9 +293,9 @@ async function processQueue() {
 
         if (batchesToSend.length > 0) {
             for (const batch of batchesToSend) {
-                await _sendBatch(batch)
+                await _sendBatch(traceId, batch)
                 if (batchesToSend.indexOf(batch) < batchesToSend.length - 1) {
-                    logger.debug('Waiting 3s before sending next batch...')
+                    logger.debug({ traceId, message: 'Waiting 3s before sending next batch...' })
                     await Utils.sleep(3000)
                 }
             }
@@ -305,6 +320,7 @@ async function _getRemoteBatches(remoteBatchIds: string[]) {
 }
 
 async function _updateBatchStatuses() {
+    const traceId = getTraceId()
     const minCheckTimeThreshold = Date.now() - MIN_BATCHES_STATUS_UPDATE_DELAY
     const batches = await dbService.getDocsByFilter<IAiTagsGenerationBatch>(
         COLLECTION.AI_BATCHES,
@@ -314,7 +330,7 @@ async function _updateBatchStatuses() {
             checkedAt: { $lt: minCheckTimeThreshold }
         },
         {
-            sort: { checkedAt: 1 },
+            sort: { createdAt: 1 },
             limit: MAX_BATCHES_TO_CHECK_IN_ONE_ROW
         }
     )
@@ -340,19 +356,27 @@ async function _updateBatchStatuses() {
                 remoteBatch
             })
 
+            localBatch.remoteStatus = remoteBatch.status
+            localBatch.remoteBatch = remoteBatch
+
             switch (remoteBatch.status) {
                 case 'completed':
-                    const batchWithResult = await _getBatchResult(localBatch)
-                    await _processBatchResult(batchWithResult)
+                    const batchWithResult = await _getBatchResult(traceId, localBatch)
+                    await _processBatchResult(traceId, batchWithResult)
                     break
                 case 'failed':
                 case 'expired':
                 case 'cancelled':
                     await _setError(
+                        traceId,
                         localBatch._id,
                         `Batch has remote status '${remoteBatch.status}'. Re-queuing events.`
                     )
-                    await _requeueEventsToAnotherBatch(localBatch.inputData, localBatch._id)
+                    await _requeueEventsToAnotherBatch(
+                        traceId,
+                        localBatch.inputData,
+                        localBatch._id
+                    )
                     break
             }
         }
@@ -379,10 +403,13 @@ async function _downloadAndParseFileById(fileId: string): Promise<string> {
     return result
 }
 
-async function _getBatchResult(batch: IAiTagsGenerationBatch): Promise<IAiTagsGenerationBatch> {
+async function _getBatchResult(
+    traceId: string,
+    batch: IAiTagsGenerationBatch
+): Promise<IAiTagsGenerationBatch> {
     if (!batch.remoteBatch) {
         const error = new Error(`Batch ${batch._id} has no remote batch data.`)
-        await _setError(batch._id, error)
+        await _setError(traceId, batch._id, error)
         throw error
     }
 
@@ -390,7 +417,7 @@ async function _getBatchResult(batch: IAiTagsGenerationBatch): Promise<IAiTagsGe
 
     if (!output_file_id && !error_file_id) {
         const error = new Error(`Batch ${batch._id} has no output or error file ID.`)
-        await _setError(batch._id, error)
+        await _setError(traceId, batch._id, error)
         throw error
     }
 
@@ -424,16 +451,19 @@ async function _getBatchResult(batch: IAiTagsGenerationBatch): Promise<IAiTagsGe
 
         return batch
     } catch (error) {
-        await _setError(batch._id, error as Error)
+        await _setError(traceId, batch._id, error as Error)
         throw error
     }
 }
 
-async function _processBatchResult(batch: IAiTagsGenerationBatch) {
+async function _processBatchResult(traceId: string, batch: IAiTagsGenerationBatch) {
     if (!batch.outputDataBody && !batch.errorDataBody) {
-        logger.error(`Batch ${batch._id} has no output or error data. Re-queuing all events.`)
-        await _requeueEventsToAnotherBatch(batch.inputData, batch._id)
-        await _setError(batch._id, `Batch ${batch._id} has no output or error data.`)
+        logger.error({
+            traceId,
+            message: `Batch ${batch._id} has no output or error data. Re-queuing all events.`
+        })
+        await _requeueEventsToAnotherBatch(traceId, batch.inputData, batch._id)
+        await _setError(traceId, batch._id, `Batch ${batch._id} has no output or error data.`)
         return
     }
 
@@ -463,15 +493,19 @@ async function _processBatchResult(batch: IAiTagsGenerationBatch) {
                     successfulTagsByIds[customId] = content.tags
                     successfulSourceUrlsByIds[customId] = content.sourceUrls
                 } else {
-                    logger.warn(
-                        `Request ${customId} in batch ${batch._id} has no content in success response. Re-queuing.`
-                    )
+                    logger.warn({
+                        traceId,
+                        message: `Request ${customId} in batch ${batch._id} has no content in success response. Re-queuing.`
+                    })
                     if (originalRecordsByEventId[customId]) {
                         failedRecords.push(originalRecordsByEventId[customId])
                     }
                 }
             } catch (error) {
-                logger.error(`Failed to parse line in batch result ${batch._id}: ${line}`)
+                logger.error({
+                    traceId,
+                    message: `Failed to parse line in batch result ${batch._id}: ${line}`
+                })
             }
         }
     }
@@ -485,26 +519,31 @@ async function _processBatchResult(batch: IAiTagsGenerationBatch) {
                 processedCustomIds.add(customId)
 
                 if (parsedLine.response.error) {
-                    const error = parsedLine.response.body.error
-                    logger.error(
-                        `Request ${customId} in batch ${batch._id} failed: ${error.message}`
-                    )
+                    const error = parsedLine.response.body?.error || parsedLine.response.error
+                    logger.error({
+                        traceId,
+                        message: `Request ${customId} in batch ${batch._id} failed: ${error.message}`
+                    })
                     if (error.type === 'insufficient_quota') {
-                        stopSendingNewBatches()
+                        stopSendingNewBatches(traceId)
                     }
                     if (originalRecordsByEventId[customId]) {
                         failedRecords.push(originalRecordsByEventId[customId])
                     }
                 } else {
-                    logger.warn(
-                        `Request ${customId} from error file for batch ${batch._id} does not contain an error object. Re-queuing.`
-                    )
+                    logger.warn({
+                        traceId,
+                        message: `Request ${customId} from error file for batch ${batch._id} does not contain an error object. Re-queuing.`
+                    })
                     if (originalRecordsByEventId[customId]) {
                         failedRecords.push(originalRecordsByEventId[customId])
                     }
                 }
             } catch (error) {
-                logger.error(`Failed to parse line in batch error result ${batch._id}: ${line}`)
+                logger.error({
+                    traceId,
+                    message: `Failed to parse line in batch error result ${batch._id}: ${line}`
+                })
             }
         }
     }
@@ -512,7 +551,7 @@ async function _processBatchResult(batch: IAiTagsGenerationBatch) {
     // Process successful records
     const successfulQueueRecords = batch.inputData.filter((r) => successfulTagsByIds[r.eventId])
     if (successfulQueueRecords.length > 0) {
-        await aiService.processAiGenerateTagsWithWebSearchResult(successfulQueueRecords, {
+        await aiService.processAiGenerateTagsWithWebSearchResult(traceId, successfulQueueRecords, {
             aiTagsByIds: successfulTagsByIds,
             aiTagsSourceUrlsByIds: successfulSourceUrlsByIds
         })
@@ -524,21 +563,25 @@ async function _processBatchResult(batch: IAiTagsGenerationBatch) {
     const recordsToRequeue = [...failedRecords, ...missingRecords]
 
     if (recordsToRequeue.length > 0) {
-        await _requeueEventsToAnotherBatch(recordsToRequeue, batch._id)
+        await _requeueEventsToAnotherBatch(traceId, recordsToRequeue, batch._id)
     }
 
     await _updateBatch(batch._id, { status: AI_BATCH_STATUS.COMPLETED })
 }
 
 async function _requeueEventsToAnotherBatch(
+    traceId: string,
     recordsToRequeue: IGenerateTagsQueueRecord[],
     batchId?: string | ObjectId
 ) {
     if (recordsToRequeue.length > 0) {
-        logger.warn(
-            `Re-queuing ${recordsToRequeue.length} events${batchId ? ` from batch ${batchId}` : ''}`
-        )
-        const newBatchIdsByEventId = await aiBatchesService.addToBatch(recordsToRequeue)
+        logger.warn({
+            traceId,
+            message: `Re-queuing ${
+                recordsToRequeue.length
+            } events${batchId ? ` from batch ${batchId}` : ''}`
+        })
+        const newBatchIdsByEventId = await aiBatchesService.addToBatch(traceId, recordsToRequeue)
 
         const eventsByNewBatchId: { [key: string]: ObjectId[] } = {}
         for (const eventId in newBatchIdsByEventId) {
@@ -568,6 +611,7 @@ async function _requeueEventsToAnotherBatch(
 }
 
 async function _generateTagsWithWebSearchForEventsInBatch(
+    traceId: string,
     generateTagsQueueRecords: IGenerateTagsQueueRecord[],
     batchId: string | ObjectId
 ) {
@@ -629,7 +673,7 @@ async function _generateTagsWithWebSearchForEventsInBatch(
             purpose: 'batch'
         })
 
-        logger.info(`Uploaded batch file ${file.id}`)
+        logger.info({ traceId, message: `Uploaded batch file ${file.id}` })
 
         const batch = await client.batches.create({
             input_file_id: file.id,
@@ -637,7 +681,10 @@ async function _generateTagsWithWebSearchForEventsInBatch(
             completion_window: '24h'
         })
 
-        logger.info(`Remote Batch ${batch.id} created. Status: ${batch.status}`)
+        logger.info({
+            traceId,
+            message: `Remote Batch ${batch.id} created. Status: ${batch.status}`
+        })
 
         await _updateBatch(batchId, {
             remoteBatchId: batch.id,
@@ -646,7 +693,7 @@ async function _generateTagsWithWebSearchForEventsInBatch(
         })
     } catch (error) {
         if (error instanceof APIError && error.type === 'insufficient_quota') {
-            stopSendingNewBatches()
+            stopSendingNewBatches(traceId)
         }
         throw new Error(
             `Failed to create remote batch for tag generation: ${(error as any).message}`
@@ -655,8 +702,6 @@ async function _generateTagsWithWebSearchForEventsInBatch(
 }
 
 /* 
-
-TODO: Implement or complete other methods and use them in each other respectively:
 
 + addToBatch -> _getActiveBatch, addToBatch -> _createBatch,
 + processQueue -> _sendBatch -> _generateTagsWithWebSearchForEventsInBatch,
@@ -680,5 +725,23 @@ export const aiBatchesService = {
     isActive,
     addToBatch,
     processQueue,
-    _updateBatchStatuses
+    // For testing purposes
+    _setQueueTimeout,
+    _updateBatchStatuses,
+    _getBatch,
+    _getActiveBatch,
+    _createBatch,
+    _createBatchesInBulk,
+    _updateBatch,
+    _setError,
+    _sendBatch,
+    _getBatchesInRemoteProcessingCount,
+    _getBatchesToSend,
+    _getRemoteBatch,
+    _getRemoteBatches,
+    _downloadAndParseFileById,
+    _getBatchResult,
+    _processBatchResult,
+    _requeueEventsToAnotherBatch,
+    _generateTagsWithWebSearchForEventsInBatch
 }

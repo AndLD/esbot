@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import log4js from 'log4js'
 import moment from 'moment'
 
@@ -19,4 +20,24 @@ export function getLogger(module: string) {
     const logger = log4js.getLogger(module)
     logger.level = 'debug'
     return logger
+}
+
+export function getLoggerJson<T extends Record<string, any> = {}>(module: string) {
+    const logger = getLogger(module)
+
+    type LogObject = {
+        traceId: string
+        message: string
+    } & T
+
+    return {
+        info: (logObject: LogObject) => logger.info(logObject),
+        debug: (logObject: LogObject) => logger.debug(logObject),
+        warn: (logObject: LogObject) => logger.warn(logObject),
+        error: (logObject: LogObject) => logger.error(logObject)
+    }
+}
+
+export function getTraceId() {
+    return randomUUID()
 }

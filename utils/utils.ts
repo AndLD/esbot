@@ -1176,6 +1176,17 @@ export const Utils = {
             }
             throw error
         }
+    },
+    isValidJsonl: (jsonl: string) => {
+        try {
+            jsonl
+                .trim()
+                .split('\n')
+                .map((json) => JSON.parse(json))
+            return true
+        } catch {
+            return false
+        }
     }
 }
 

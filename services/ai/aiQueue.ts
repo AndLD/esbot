@@ -1,4 +1,4 @@
-import { getLogger } from '../../utils/logger'
+import { getLogger, getTraceId } from '../../utils/logger'
 import { eventsService } from '../events'
 import {
     EVENT_IMAGE_OCR_STATUS,
@@ -224,7 +224,10 @@ async function _prepareEventsForProcessing(
     }[] = []
 
     if (OPENAI_BATCH_MODE_ENABLED) {
-        const aiTagsBatchIdsByEventIdObj = await aiBatchesService.addToBatch(eventsForAi)
+        const aiTagsBatchIdsByEventIdObj = await aiBatchesService.addToBatch(
+            getTraceId(),
+            eventsForAi
+        )
 
         for (const eventId in aiTagsBatchIdsByEventIdObj) {
             const aiTagsBatchId = aiTagsBatchIdsByEventIdObj[eventId]
@@ -281,7 +284,11 @@ async function processQueue(force = false) {
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
-        await aiService.processAiGenerateTagsWithWebSearchResult(eventsForAi, aiTagsResult)
+        await aiService.processAiGenerateTagsWithWebSearchResult(
+            getTraceId(),
+            eventsForAi,
+            aiTagsResult
+        )
     } finally {
         isProcessing = false
     }

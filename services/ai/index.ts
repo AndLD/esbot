@@ -1,6 +1,6 @@
 import OpenAI from 'openai'
 import { CATEGORIES_SUBCATEGORIES, Utils } from '../../utils/utils'
-import { getLogger } from '../../utils/logger'
+import { getLoggerJson, getTraceId } from '../../utils/logger'
 import {
     IAiGenerateTagsWithWebSearchResult,
     IGenerateTagsQueueRecord,
@@ -10,7 +10,7 @@ import { eventsService } from '../events'
 import { EVENT_STATUS, VALIDATION_REASON } from '../../utils/interfaces/events'
 import { websiteServiceUtils } from '../websites/utils'
 
-const logger = getLogger('services/ai')
+const logger = getLoggerJson('services/ai')
 
 let client: OpenAI | null = null
 
@@ -94,6 +94,7 @@ export const WEB_SEARCH_TOOL: IWebSearchTool = {
 }
 
 async function init() {
+    const traceId = getTraceId()
     try {
         if (!client) {
             const apiKey = process.env.OPENAI_API_KEY
@@ -106,10 +107,13 @@ async function init() {
                 apiKey
             })
 
-            logger.info('ChatGPT service successfully initialized')
+            logger.info({ traceId, message: 'ChatGPT service successfully initialized' })
         }
     } catch (error) {
-        logger.error(`Failed to initialize ChatGPT: ${(error as any).message}`)
+        logger.error({
+            traceId,
+            message: `Failed to initialize ChatGPT: ${(error as any).message}`
+        })
         throw error
     }
 }
@@ -119,6 +123,7 @@ function getClient() {
 }
 
 async function processAiGenerateTagsWithWebSearchResult(
+    traceId: string,
     eventsForAi: IGenerateTagsQueueRecord[],
     aiTagsResult: IAiGenerateTagsWithWebSearchResult
 ) {
@@ -157,7 +162,10 @@ async function processAiGenerateTagsWithWebSearchResult(
             mergedTagsByIds[eventId] = [...new Set(mergedTags)]
         }
 
-        logger.debug(`Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`)
+        logger.debug({
+            traceId,
+            message: `Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`
+        })
 
         // Update tags in DB
         await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds, aiTagsSourceUrlsByIds)
