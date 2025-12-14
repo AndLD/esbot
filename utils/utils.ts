@@ -7,6 +7,7 @@ import {
     EVENT_STATUSES_TO_SKIP,
     MAX_MESSAGE_TEXT_SIZE,
     MESSAGE_FORMAT,
+    OPENAI_BATCH_MODE_ENABLED,
     SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
     SPORT_GAME_NAMES,
@@ -1115,7 +1116,8 @@ export const Utils = {
             eventRecord.duplicationStatus === EVENT_DUPLICATION_STATUS.READY &&
             // If event image is invalid, event stucks in EVENT_STATUS.AI_TAGS_GENERATION status forever
             eventRecord.imageValidationStatus === EVENT_IMAGE_VALIDATION_STATUS.READY &&
-            eventRecord.imageOcrStatus !== EVENT_IMAGE_OCR_STATUS.PENDING,
+            eventRecord.imageOcrStatus !== EVENT_IMAGE_OCR_STATUS.PENDING &&
+            (!eventRecord.aiTagsBatchId || eventRecord.aiTagsBatchId === null),
         filterTelegramQueueCandidates: (eventRecord: IMappedEventRecord | IMappedEventRecordBody) =>
             ((SEND_ALL_PARSED_EVENTS_FOR_VALIDATION && eventRecord.status === EVENT_STATUS.READY) ||
                 (SEND_PARSED_EVENTS_TO_TELEGRAM &&

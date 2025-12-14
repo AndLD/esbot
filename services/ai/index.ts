@@ -3,7 +3,8 @@ import { CATEGORIES_SUBCATEGORIES, Utils } from '../../utils/utils'
 import { getLogger } from '../../utils/logger'
 import {
     IAiGenerateTagsWithWebSearchResult,
-    IGenerateTagsQueueRecord
+    IGenerateTagsQueueRecord,
+    IWebSearchTool
 } from '../../utils/interfaces/ai'
 import { eventsService } from '../events'
 import { EVENT_STATUS, VALIDATION_REASON } from '../../utils/interfaces/events'
@@ -80,6 +81,16 @@ Follow these rules strictly:
    - Always include both keys, even if arrays are empty.
    - If you cannot determine suitable tags: \`{"tags": [], "sourceUrls": []}\`
    - Output only raw JSON, without markdown, code blocks, or commentary.`
+}
+export const WEB_SEARCH_TOOL: IWebSearchTool = {
+    type: 'web_search_preview',
+    user_location: {
+        type: 'approximate',
+        country: 'US',
+        city: 'Los Angeles',
+        region: 'California',
+        timezone: 'America/Los_Angeles'
+    }
 }
 
 async function init() {

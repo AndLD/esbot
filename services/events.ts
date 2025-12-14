@@ -348,7 +348,8 @@ async function getEventsByStatus(
     status: Condition<EVENT_STATUS>,
     duplicationStatus?: Condition<EVENT_DUPLICATION_STATUS>,
     imageValidationStatus?: Condition<EVENT_IMAGE_VALIDATION_STATUS>,
-    imageOcrStatus?: Condition<EVENT_IMAGE_OCR_STATUS>
+    imageOcrStatus?: Condition<EVENT_IMAGE_OCR_STATUS>,
+    aiTagsBatchId?: Condition<ObjectId | null>
 ) {
     try {
         const filter = { status } as {
@@ -356,6 +357,7 @@ async function getEventsByStatus(
             duplicationStatus?: Condition<EVENT_DUPLICATION_STATUS>
             imageValidationStatus?: Condition<EVENT_IMAGE_VALIDATION_STATUS>
             imageOcrStatus?: Condition<EVENT_IMAGE_OCR_STATUS>
+            aiTagsBatchId?: Condition<ObjectId | null>
         }
         if (duplicationStatus) {
             filter.duplicationStatus = duplicationStatus
@@ -365,6 +367,9 @@ async function getEventsByStatus(
         }
         if (imageOcrStatus) {
             filter.imageOcrStatus = imageOcrStatus
+        }
+        if (aiTagsBatchId) {
+            filter.aiTagsBatchId = aiTagsBatchId
         }
 
         const events = await dbService.getDocsByFilter<IMappedEventRecord>(

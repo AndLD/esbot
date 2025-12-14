@@ -59,6 +59,7 @@ export type IMappedEventRecordBody = Pick<
     | 'imageValidationStatus'
     | 'imageOcrStatus'
     | 'validationReasons'
+    | 'aiTagsBatchId'
 >
 
 export interface IMappedEventRecord {

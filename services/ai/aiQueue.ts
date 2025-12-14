@@ -7,8 +7,8 @@ import {
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
-import { CATEGORIES_SUBCATEGORIES, Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
-import { AI_BATCH_MAX_SIZE, OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../../utils/constants'
+import { Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
+import { AI_BATCH_MIN_SIZE, OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../../utils/constants'
 import {
     GenerateTagsOutputData,
     IAiGenerateTagsWithWebSearchResult,
@@ -17,7 +17,7 @@ import {
 import { websiteServiceUtils } from '../websites/utils'
 import { ObjectId, UpdateManyModel } from 'mongodb'
 import { aiBatchesService } from './aiBatches'
-import { aiService, AI_INSTRUCTIONS } from '.'
+import { aiService, AI_INSTRUCTIONS, WEB_SEARCH_TOOL } from '.'
 
 const logger = getLogger('services/aiQueue')
 
@@ -28,8 +28,8 @@ interface ITagsByEventIds {
 const QUEUE_BULK_SIZE = 20
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
-const QUEUE_BULK_SIZE__OPENAI_BATCH = AI_BATCH_MAX_SIZE
-const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 6 * 60 * 60 * 1000 // 6 hours
+const QUEUE_BULK_SIZE__OPENAI_BATCH = AI_BATCH_MIN_SIZE
+const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 30 * 60 * 1000 // 30 minutes
 
 // Array of event ids where tags are needed to be generated
 let generateTagsQueue: Map<string, IGenerateTagsQueueRecord> = new Map()
@@ -38,7 +38,11 @@ let isProcessing = false
 let lastRequestTime: number | null = null
 
 function startQueue() {
-    queueTimeout = setInterval(aiQueueService.processQueue, 2 * 60_000)
+    const processQueue = OPENAI_BATCH_MODE_ENABLED
+        ? aiQueueService.processQueueInBatch
+        : aiQueueService.processQueue
+
+    queueTimeout = setInterval(processQueue, 2 * 60_000)
     logger.info('AI processing queue started.')
 }
 
@@ -290,7 +294,7 @@ async function processQueueInBatch(force = false) {
     }
     isProcessing = true
     try {
-        const eventsForAi = await _prepareEventsForProcessing(force)
+        const eventsForAi = await _prepareEventsForProcessing(force, true)
         if (!eventsForAi) {
             return
         }
@@ -557,18 +561,7 @@ async function _generateTagsWithWebSearchForQueueRecord(
         // Send the prompt to AI
         const response = await client.responses.create({
             model: OPENAI_MODEL,
-            tools: [
-                {
-                    type: 'web_search_preview',
-                    user_location: {
-                        type: 'approximate',
-                        country: 'US',
-                        city: 'Los Angeles',
-                        region: 'California',
-                        timezone: 'America/Los_Angeles'
-                    }
-                }
-            ],
+            tools: [WEB_SEARCH_TOOL],
             instructions: AI_INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH,
             input: prompt
         })

@@ -42,6 +42,10 @@ interface IAiBatch {
     createdAt: number
     updatedAt: number
     checkedAt: number
+    inputSentAt?: number
+    outputReceivedAt?: number
+    erroredAt?: number
+    error?: string
     inputDataBody?: string
     inputData: unknown[]
     outputDataBody?: string
@@ -54,7 +58,7 @@ export interface IAiTagsGenerationBatch extends IAiBatch {
     outputData?: GenerateTagsOutputData
 }
 
-interface IWebSearchTool {
+export interface IWebSearchTool {
     type: 'web_search_preview'
     user_location?: {
         type: 'approximate'

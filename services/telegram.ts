@@ -4,6 +4,7 @@ import {
     environment,
     MAX_MESSAGE_IMAGE_CAPTION_SIZE,
     MAX_MESSAGE_TEXT_SIZE,
+    OPENAI_BATCH_MODE_ENABLED,
     SEND_PARSED_EVENTS_TO_TELEGRAM,
     TECHNICAL_INFO_SEPARATOR,
     TELEGRAM_CHANNEL_ID,
@@ -841,7 +842,8 @@ async function _setupBot(botId: string) {
                 EVENT_STATUS.AI_TAGS_GENERATION,
                 EVENT_DUPLICATION_STATUS.READY,
                 EVENT_IMAGE_VALIDATION_STATUS.READY,
-                { $ne: EVENT_IMAGE_OCR_STATUS.PENDING }
+                { $ne: EVENT_IMAGE_OCR_STATUS.PENDING },
+                [{ $exists: false }, { $eq: null }]
             )
             if (processingEventRecords.length > 0) {
                 const addedCount =
