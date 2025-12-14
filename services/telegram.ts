@@ -38,6 +38,8 @@ import { websiteServiceUtils } from './websites/utils'
 import { csDuplicationCheckService } from './csDuplicationCheck'
 import { imageValidationService } from './imageValidation'
 import { imageOcrService } from './imageOcr'
+import { aiBatchesService } from './ai/aiBatches'
+import { AI_BATCH_STATUS } from '../utils/interfaces/ai'
 
 const logger = getLogger('services/telegram')
 
@@ -201,9 +203,11 @@ async function _setupBot(botId: string) {
             await ctx.reply('Cron started')
         } else if (message === 'stop_ai') {
             aiQueueService.stopQueue()
+            aiBatchesService.stopQueue()
             await ctx.reply('AI queue stopped')
         } else if (message === 'start_ai') {
             aiQueueService.startQueue()
+            aiBatchesService.startQueue()
             await ctx.reply('AI queue started')
         } else if (message.startsWith('set_date')) {
             const splitted = message.split(' ')
@@ -218,6 +222,105 @@ async function _setupBot(botId: string) {
                 await ctx.reply(`Last event parsed date successfully updated for ${websiteLabel}.`)
             } else {
                 await ctx.reply('Missing website label')
+            }
+        } else if (message.startsWith('get_batches')) {
+            // Fetch all batches, sort them by createdAt DESC, and display in list, where each item includes _id, status and inputData array size
+            try {
+                // TODO: Remove?
+                // // MOCK DATA
+                // const mockBatches = [
+                //     {
+                //         _id: 'mock_id_1',
+                //         status: AI_BATCH_STATUS.ACTIVE,
+                //         inputData: new Array(20),
+                //         createdAt: new Date(),
+                //         inputSentAt: new Date(),
+                //         checkedAt: new Date(Date.now() - 3600 * 1000),
+                //         outputReceivedAt: new Date()
+                //     },
+                //     {
+                //         _id: 'mock_id_2',
+                //         status: AI_BATCH_STATUS.REMOTE_PROCESSING,
+                //         inputData: new Array(15),
+                //         createdAt: new Date(Date.now() - 3600 * 1000),
+                //         inputSentAt: new Date(Date.now() - 3600 * 1000),
+                //         checkedAt: new Date(Date.now() - 3600 * 1000),
+                //         outputReceivedAt: null
+                //     },
+                //     {
+                //         _id: 'mock_id_3',
+                //         status: AI_BATCH_STATUS.READY_TO_SEND,
+                //         inputData: new Array(50),
+                //         createdAt: new Date(Date.now() - 7200 * 1000),
+                //         inputSentAt: null,
+                //         checkedAt: new Date(Date.now() - 3600 * 1000),
+                //         outputReceivedAt: null
+                //     }
+                // ]
+                // const totalBatches = mockBatches.length
+                // const topBatches = mockBatches
+
+                const totalBatches = await aiBatchesService.countAllBatches()
+                const topBatches = await aiBatchesService.getAllBatches(10)
+
+                const getStatusIcon = (batchStatus: AI_BATCH_STATUS) => {
+                    switch (batchStatus) {
+                        case AI_BATCH_STATUS.ACTIVE: {
+                            return '🚨'
+                        }
+                        case AI_BATCH_STATUS.READY_TO_SEND: {
+                            return '➡️'
+                        }
+                        case AI_BATCH_STATUS.REMOTE_PROCESSING: {
+                            return '⏳'
+                        }
+                        case AI_BATCH_STATUS.ERROR: {
+                            return '🚨'
+                        }
+                        case AI_BATCH_STATUS.POST_PROCESSING: {
+                            return '⌛'
+                        }
+                        case AI_BATCH_STATUS.COMPLETED: {
+                            return '✅'
+                        }
+                    }
+                }
+
+                let response = `Found ${totalBatches} batches. Showing top ${topBatches.length}.\n`
+                if (topBatches.length > 0) {
+                    response += topBatches
+                        .map((batch) => {
+                            let batchInfo = `\n${getStatusIcon(batch.status)} Status: ${
+                                batch.status
+                            }\n> ID: ${batch._id}\n>> Inputs: ${batch.inputData.length}\n> Created At: ${new Date(
+                                batch.createdAt
+                            ).toISOString()}`
+                            if (batch.inputSentAt) {
+                                batchInfo += `\n> Sent At: ${new Date(
+                                    batch.inputSentAt
+                                ).toISOString()}`
+                            }
+                            if (batch.checkedAt) {
+                                batchInfo += `\n> Checked At: ${new Date(
+                                    batch.checkedAt
+                                ).toISOString()}`
+                            }
+                            if (batch.outputReceivedAt) {
+                                batchInfo += `\n> Finished At: ${new Date(
+                                    batch.outputReceivedAt
+                                ).toISOString()}`
+                            }
+                            return batchInfo
+                        })
+                        .join('\n')
+                } else {
+                    response = 'No batches found.'
+                }
+
+                await ctx.reply(response)
+            } catch (error) {
+                logger.error('Error fetching batches status:', error)
+                await ctx.reply('An error occurred while fetching batches status.')
             }
         } else if (message.startsWith('get_status')) {
             const websites = jsonService.getData().websites
@@ -645,6 +748,7 @@ async function _setupBot(botId: string) {
             }
             if (!exceptions.includes('AI')) {
                 aiQueueService.startQueue()
+                aiBatchesService.startQueue()
             }
             if (!exceptions.includes('OCR')) {
                 imageOcrService.init()
