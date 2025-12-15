@@ -29,6 +29,7 @@ let lastRequestTime: number | null = null
 const MAX_BATCHES_TO_SEND_IN_ONE_ROW = 3
 const MAX_BATCHES_ON_REMOTE_PROCESSING = 20
 const MAX_BATCHES_TO_CHECK_IN_ONE_ROW = 10
+const BATCHES_QUEUE_INTERVAL = 20 * 60 * 1000 // 20 min
 const MIN_BATCHES_STATUS_UPDATE_DELAY = 10 * 60 * 1000 // 10 min
 const BATCHES_STATUS_UPDATE_INTERVAL = 20 * 60 * 1000 // 20 min
 const MAX_REMOTE_PROCESSING_WAIT_TIME = (24 + 1) * 60 * 60 * 1000 // 24+1 hours
@@ -37,7 +38,7 @@ const FORCE_QUEUE_PROCESSING_TIMEOUT = 30 * 60 * 1000 // 30 min
 function startQueue() {
     const traceId = getTraceId()
     if (!queueTimeout) {
-        queueTimeout = setInterval(aiBatchesService.processQueue, 30 * 60_000)
+        queueTimeout = setInterval(aiBatchesService.processQueue, BATCHES_QUEUE_INTERVAL)
     }
     if (!statusUpdateTimeout) {
         statusUpdateTimeout = setInterval(
@@ -259,8 +260,9 @@ async function _getBatchesToSend(
             $or: [
                 { status: AI_BATCH_STATUS.READY_TO_SEND },
                 {
-                    status: AI_BATCH_STATUS.ACTIVE,
-                    [`inputData.${AI_BATCH_MIN_SIZE - 1}`]: { $exists: true }
+                    status: AI_BATCH_STATUS.ACTIVE
+                    // TODO: Remove?
+                    //[`inputData.${AI_BATCH_MIN_SIZE - 1}`]: { $exists: true }
                 }
             ]
         },
@@ -298,10 +300,19 @@ async function processQueue() {
 
         if (batchesToSend.length > 0) {
             for (const batch of batchesToSend) {
-                await _sendBatch(traceId, batch)
-                if (batchesToSend.indexOf(batch) < batchesToSend.length - 1) {
-                    logger.debug({ traceId, message: 'Waiting 3s before sending next batch...' })
-                    await Utils.sleep(3000)
+                if (
+                    batch.inputData.length >= AI_BATCH_MIN_SIZE ||
+                    (Date.now() - batch.createdAt >= FORCE_QUEUE_PROCESSING_TIMEOUT &&
+                        batch.inputData.length >= 10)
+                ) {
+                    await _sendBatch(traceId, batch)
+                    if (batchesToSend.indexOf(batch) < batchesToSend.length - 1) {
+                        logger.debug({
+                            traceId,
+                            message: 'Waiting 3s before sending next batch...'
+                        })
+                        await Utils.sleep(3000)
+                    }
                 }
             }
         }

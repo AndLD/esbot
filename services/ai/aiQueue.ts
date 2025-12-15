@@ -29,7 +29,7 @@ const QUEUE_BULK_SIZE = 20
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 1 * 60 * 60 * 1000 // 1 hour
 
 const QUEUE_BULK_SIZE__OPENAI_BATCH = AI_BATCH_MIN_SIZE
-const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 30 * 60 * 1000 // 30 minutes
+const FORCE_QUEUE_PROCESSING_TIMEOUT__OPENAI_BATCH = 10 * 60 * 1000 // 10 minutes
 
 // Array of event ids where tags are needed to be generated
 let generateTagsQueue: Map<string, IGenerateTagsQueueRecord> = new Map()
