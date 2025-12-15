@@ -74,8 +74,11 @@ function stopQueue() {
     logger.warn({ traceId, message: 'AI batches service stopped completely.' })
 }
 
-function isActive() {
-    return !!queueTimeout || !!statusUpdateTimeout
+function isBatchesQueueActive() {
+    return !!queueTimeout
+}
+function isBatchesStatusCheckActive() {
+    return !!statusUpdateTimeout
 }
 
 async function _getBatch(batchId: string): Promise<IAiTagsGenerationBatch | null> {
@@ -753,7 +756,8 @@ Do not clean up this last comment. Keep it in the end of the service as it. I wi
 export const aiBatchesService = {
     startQueue,
     stopQueue,
-    isActive,
+    isBatchesQueueActive,
+    isBatchesStatusCheckActive,
     addToBatch,
     processQueue,
     getAllBatches,
