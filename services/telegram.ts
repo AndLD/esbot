@@ -506,6 +506,8 @@ async function _setupBot(botId: string) {
             message += `\n${imageValidationService.isActive() ? '✅' : '❌'} Image validation service`
             message += `\n${imageOcrService.isActive() ? '✅' : '❌'} Image OCR service`
             message += `\n${aiQueueService.isActive() ? '✅' : '❌'} AI tags generation service (queue)`
+            message += `\n${aiBatchesService.isBatchesQueueActive() ? '✅' : '❌'} AI batches service (queue)`
+            message += `\n${aiBatchesService.isBatchesStatusCheckActive() ? '✅' : '❌'} AI batches service (status check)`
 
             message += `\n\nBots (count of bots: ${Object.keys(botRecords).length}):\n${Object.values(
                 botRecords
@@ -770,6 +772,7 @@ async function _setupBot(botId: string) {
             }
             if (!exceptions.includes('AI')) {
                 aiQueueService.stopQueue()
+                aiBatchesService.stopQueue()
             }
             if (!exceptions.includes('OCR')) {
                 imageOcrService.stop()
@@ -800,6 +803,7 @@ async function _setupBot(botId: string) {
                     break
                 case 'AI':
                     aiQueueService.startQueue()
+                    aiBatchesService.startQueue()
                     reply = 'AI queue started'
                     break
                 case 'OCR':
@@ -832,6 +836,7 @@ async function _setupBot(botId: string) {
                     break
                 case 'AI':
                     aiQueueService.stopQueue()
+                    aiBatchesService.stopQueue()
                     reply = 'AI queue stopped'
                     break
                 case 'OCR':
