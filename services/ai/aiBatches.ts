@@ -336,7 +336,7 @@ async function _getBatchesToSend(
     )
 }
 
-async function processQueue() {
+async function processQueue(force = false) {
     const traceId = getTraceId()
     logger.debug({ traceId, unit: processQueue.name, message: 'Unit is called' })
     if (isProcessing) {
@@ -365,6 +365,7 @@ async function processQueue() {
         if (batchesToSend.length > 0) {
             for (const batch of batchesToSend) {
                 if (
+                    force ||
                     batch.inputData.length >= AI_BATCH_MIN_SIZE ||
                     (Date.now() - batch.createdAt >= FORCE_QUEUE_PROCESSING_TIMEOUT &&
                         batch.inputData.length >= 10)
@@ -404,7 +405,7 @@ async function _getRemoteBatches(remoteBatchIds: string[]) {
     return await Promise.all(promises)
 }
 
-async function _updateBatchStatuses() {
+async function _updateBatchStatuses(force = false) {
     const traceId = getTraceId()
     logger.debug({ traceId, unit: _updateBatchStatuses.name, message: 'Unit is called' })
     const minCheckTimeThreshold = Date.now() - MIN_BATCHES_STATUS_UPDATE_DELAY
@@ -413,7 +414,7 @@ async function _updateBatchStatuses() {
         {
             status: AI_BATCH_STATUS.REMOTE_PROCESSING,
             remoteBatchId: { $ne: null },
-            checkedAt: { $lt: minCheckTimeThreshold }
+            ...(!force && { checkedAt: { $lt: minCheckTimeThreshold } })
         },
         {
             sort: { createdAt: 1 },
