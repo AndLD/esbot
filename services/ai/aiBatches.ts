@@ -7,7 +7,13 @@ import {
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
 import { getLoggerJson, getTraceId } from '../../utils/logger'
-import { aiService, AI_INSTRUCTIONS, WEB_SEARCH_TOOL } from '.'
+import { AI_INSTRUCTIONS, WEB_SEARCH_TOOL, aiService as AiService } from '.'
+
+let aiService: typeof AiService
+
+function init(aiServiceInstance: typeof AiService) {
+    aiService = aiServiceInstance
+}
 import {
     AI_BATCH_MIN_SIZE,
     AI_BATCH_MAX_SIZE,
@@ -19,7 +25,7 @@ import { eventsService } from '../events'
 import { MatchKeysAndValues, ObjectId } from 'mongodb'
 import { Utils } from '../../utils/utils'
 
-const logger = getLoggerJson('services/aiBatches')
+const logger = getLoggerJson<{ batchId?: string }>('services/aiBatches')
 
 let queueTimeout: NodeJS.Timeout | null = null
 let statusUpdateTimeout: NodeJS.Timeout | null = null
@@ -81,12 +87,14 @@ function isBatchesStatusCheckActive() {
     return !!statusUpdateTimeout
 }
 
-async function _getBatch(batchId: string): Promise<IAiTagsGenerationBatch | null> {
+async function _getBatch(traceId: string, batchId: string): Promise<IAiTagsGenerationBatch | null> {
+    logger.debug({ traceId, unit: _getBatch.name, message: 'Unit is called', batchId })
     const batch = await db.collection(COLLECTION.AI_BATCHES).findOne({ _id: new ObjectId(batchId) })
     return batch as IAiTagsGenerationBatch | null
 }
 
-async function _getActiveBatch(): Promise<IAiTagsGenerationBatch | null> {
+async function _getActiveBatch(traceId: string): Promise<IAiTagsGenerationBatch | null> {
+    logger.debug({ traceId, unit: _getActiveBatch.name, message: 'Unit is called' })
     const batch = await db
         .collection(COLLECTION.AI_BATCHES)
         .findOne({ status: AI_BATCH_STATUS.ACTIVE })
@@ -94,8 +102,11 @@ async function _getActiveBatch(): Promise<IAiTagsGenerationBatch | null> {
 }
 
 async function _createBatch(
+    traceId: string,
     generateTagsQueueRecords: IGenerateTagsQueueRecord[]
 ): Promise<IAiTagsGenerationBatch> {
+    logger.debug({ traceId, unit: _createBatch.name, message: 'Unit is called' })
+
     const now = Date.now()
     const status =
         generateTagsQueueRecords.length >= AI_BATCH_MAX_SIZE
@@ -111,15 +122,25 @@ async function _createBatch(
         checkedAt: now,
         inputData: generateTagsQueueRecords
     }
+
     const result = await db
         .collection<Omit<IAiTagsGenerationBatch, '_id'>>(COLLECTION.AI_BATCHES)
         .insertOne(newBatch)
+
+    logger.debug({
+        traceId,
+        message: `Created AI batch with id=${result.insertedId}`
+    })
+
     return { ...newBatch, _id: result.insertedId }
 }
 
 async function _createBatchesInBulk(
+    traceId: string,
     chunks: IGenerateTagsQueueRecord[][]
 ): Promise<IAiTagsGenerationBatch[]> {
+    logger.debug({ traceId, unit: _createBatchesInBulk.name, message: 'Unit is called' })
+
     const now = Date.now()
     const newBatches: Omit<IAiTagsGenerationBatch, '_id'>[] = chunks.map((chunk) => {
         const status =
@@ -146,13 +167,26 @@ async function _createBatchesInBulk(
         return { ...batch, _id: insertedIds[index] } as IAiTagsGenerationBatch
     })
 
+    logger.debug({
+        traceId,
+        message: `Created AI batches in bulk for ${chunks.length} chunks. Batch ids: [${Object.values(insertedIds).join(', ')}]`
+    })
+
     return createdBatches
 }
 
 async function _updateBatch(
+    traceId: string,
     batchId: string | ObjectId,
     updateBody: MatchKeysAndValues<IAiTagsGenerationBatch>
 ) {
+    logger.debug({
+        traceId,
+        unit: _updateBatch.name,
+        message: 'Unit is called',
+        batchId: batchId.toString()
+    })
+
     await dbService.updateDocByFilter(
         COLLECTION.AI_BATCHES,
         { _id: new ObjectId(batchId) },
@@ -161,21 +195,37 @@ async function _updateBatch(
 }
 
 async function _setError(traceId: string, batchId: string | ObjectId, error: Error | string) {
+    logger.debug({
+        traceId,
+        unit: _setError.name,
+        message: 'Unit is called'
+    })
+
     const errorMessage = error instanceof Error ? error.message : error
-    await _updateBatch(batchId, {
+    await _updateBatch(traceId, batchId, {
         status: AI_BATCH_STATUS.ERROR,
         error: errorMessage,
         erroredAt: Date.now()
     })
-    logger.error({ traceId, message: `Batch ${batchId} set to ERROR state: ${errorMessage}` })
+    logger.error({
+        traceId,
+        unit: _setError.name,
+        message: `Batch ${batchId} set to ERROR state: ${errorMessage}`
+    })
 }
 
 async function addToBatch(
     traceId: string,
     generateTagsQueueRecords: IGenerateTagsQueueRecord[]
 ): Promise<Record<string, ObjectId>> {
+    logger.debug({
+        traceId,
+        unit: addToBatch.name,
+        message: 'Unit is called'
+    })
+
     const result: Record<string, ObjectId> = {}
-    let activeBatch = await _getActiveBatch()
+    let activeBatch = await _getActiveBatch(traceId)
 
     if (activeBatch) {
         const availableSpace = AI_BATCH_MAX_SIZE - activeBatch.inputData.length
@@ -198,7 +248,7 @@ async function addToBatch(
                 ...(needsUpdate && { inputData: activeBatch.inputData }),
                 ...(needsStatusUpdate && { status: AI_BATCH_STATUS.READY_TO_SEND })
             }
-            await _updateBatch(activeBatch._id, updateQuery)
+            await _updateBatch(traceId, activeBatch._id, updateQuery)
         }
 
         if (isFull) {
@@ -211,12 +261,12 @@ async function addToBatch(
 
         if (chunks.length === 1) {
             const recordsForNewBatch = chunks[0]
-            const newBatch = await _createBatch(recordsForNewBatch)
+            const newBatch = await _createBatch(traceId, recordsForNewBatch)
             for (const record of recordsForNewBatch) {
                 result[record.eventId] = newBatch._id
             }
         } else if (chunks.length > 1) {
-            const newBatches = await _createBatchesInBulk(chunks)
+            const newBatches = await _createBatchesInBulk(traceId, chunks)
             newBatches.forEach((batch, index) => {
                 const chunk = chunks[index]
                 for (const record of chunk) {
@@ -230,9 +280,14 @@ async function addToBatch(
 }
 
 async function _sendBatch(traceId: string, batch: IAiTagsGenerationBatch) {
-    logger.info({ traceId, message: `Sending batch ${batch._id} for processing.` })
+    logger.info({
+        traceId,
+        unit: _sendBatch.name,
+        message: `Unit is called: Sending batch ${batch._id} for processing.`,
+        batchId: batch._id.toString()
+    })
 
-    await _updateBatch(batch._id, {
+    await _updateBatch(traceId, batch._id, {
         status: AI_BATCH_STATUS.REMOTE_PROCESSING,
         inputSentAt: Date.now()
     })
@@ -254,6 +309,11 @@ async function _getBatchesInRemoteProcessingCount(): Promise<number> {
 async function _getBatchesToSend(
     limit = MAX_BATCHES_TO_SEND_IN_ONE_ROW
 ): Promise<IAiTagsGenerationBatch[]> {
+    logger.debug({
+        traceId: getTraceId(),
+        unit: _getBatchesToSend.name,
+        message: 'Unit is called'
+    })
     if (limit <= 0) {
         return []
     }
@@ -278,6 +338,7 @@ async function _getBatchesToSend(
 
 async function processQueue() {
     const traceId = getTraceId()
+    logger.debug({ traceId, unit: processQueue.name, message: 'Unit is called' })
     if (isProcessing) {
         logger.warn({
             traceId,
@@ -333,6 +394,11 @@ async function _getRemoteBatch(remoteBatchId: string) {
 }
 
 async function _getRemoteBatches(remoteBatchIds: string[]) {
+    logger.debug({
+        traceId: getTraceId(),
+        unit: _getRemoteBatches.name,
+        message: 'Unit is called'
+    })
     // TODO [Scaling optimization]: Prevent 429 error or kind of this, in case many items in remoteBatchIds array
     const promises = remoteBatchIds.map((id) => _getRemoteBatch(id))
     return await Promise.all(promises)
@@ -340,6 +406,7 @@ async function _getRemoteBatches(remoteBatchIds: string[]) {
 
 async function _updateBatchStatuses() {
     const traceId = getTraceId()
+    logger.debug({ traceId, unit: _updateBatchStatuses.name, message: 'Unit is called' })
     const minCheckTimeThreshold = Date.now() - MIN_BATCHES_STATUS_UPDATE_DELAY
     const batches = await dbService.getDocsByFilter<IAiTagsGenerationBatch>(
         COLLECTION.AI_BATCHES,
@@ -370,7 +437,7 @@ async function _updateBatchStatuses() {
     for (const remoteBatch of remoteBatches) {
         const localBatch = batches.find((b) => b.remoteBatchId === remoteBatch.id)
         if (localBatch && localBatch.remoteStatus !== remoteBatch.status) {
-            await _updateBatch(localBatch._id, {
+            await _updateBatch(traceId, localBatch._id, {
                 remoteStatus: remoteBatch.status,
                 remoteBatch
             })
@@ -403,6 +470,11 @@ async function _updateBatchStatuses() {
 }
 
 async function _downloadAndParseFileById(fileId: string): Promise<string> {
+    logger.debug({
+        traceId: getTraceId(),
+        unit: _downloadAndParseFileById.name,
+        message: 'Unit is called'
+    })
     const client = aiService.getClient()
     if (!client) {
         throw new Error('OpenAI client is not initialized')
@@ -426,6 +498,12 @@ async function _getBatchResult(
     traceId: string,
     batch: IAiTagsGenerationBatch
 ): Promise<IAiTagsGenerationBatch> {
+    logger.debug({
+        traceId,
+        unit: _getBatchResult.name,
+        message: 'Unit is called',
+        batchId: batch._id.toString()
+    })
     if (!batch.remoteBatch) {
         const error = new Error(`Batch ${batch._id} has no remote batch data.`)
         await _setError(traceId, batch._id, error)
@@ -457,7 +535,7 @@ async function _getBatchResult(
             ...(errorDataBody && { errorDataBody })
         }
 
-        await _updateBatch(batch._id, updatePayload)
+        await _updateBatch(traceId, batch._id, updatePayload)
 
         if (outputDataBody) {
             batch.outputDataBody = outputDataBody
@@ -476,6 +554,12 @@ async function _getBatchResult(
 }
 
 async function _processBatchResult(traceId: string, batch: IAiTagsGenerationBatch) {
+    logger.debug({
+        traceId,
+        unit: _processBatchResult.name,
+        message: 'Unit is called',
+        batchId: batch._id.toString()
+    })
     if (!batch.outputDataBody && !batch.errorDataBody) {
         logger.error({
             traceId,
@@ -585,7 +669,7 @@ async function _processBatchResult(traceId: string, batch: IAiTagsGenerationBatc
         await _requeueEventsToAnotherBatch(traceId, recordsToRequeue, batch._id)
     }
 
-    await _updateBatch(batch._id, { status: AI_BATCH_STATUS.COMPLETED })
+    await _updateBatch(traceId, batch._id, { status: AI_BATCH_STATUS.COMPLETED })
 }
 
 async function _requeueEventsToAnotherBatch(
@@ -593,6 +677,12 @@ async function _requeueEventsToAnotherBatch(
     recordsToRequeue: IGenerateTagsQueueRecord[],
     batchId?: string | ObjectId
 ) {
+    logger.debug({
+        traceId,
+        unit: _requeueEventsToAnotherBatch.name,
+        message: 'Unit is called',
+        batchId: batchId?.toString()
+    })
     if (recordsToRequeue.length > 0) {
         logger.warn({
             traceId,
@@ -634,6 +724,12 @@ async function _generateTagsWithWebSearchForEventsInBatch(
     generateTagsQueueRecords: IGenerateTagsQueueRecord[],
     batchId: string | ObjectId
 ) {
+    logger.debug({
+        traceId,
+        unit: _generateTagsWithWebSearchForEventsInBatch.name,
+        message: 'Unit is called',
+        batchId: batchId.toString()
+    })
     const client = aiService.getClient()
 
     if (!client) {
@@ -705,7 +801,7 @@ async function _generateTagsWithWebSearchForEventsInBatch(
             message: `Remote Batch ${batch.id} created. Status: ${batch.status}`
         })
 
-        await _updateBatch(batchId, {
+        await _updateBatch(traceId, batchId, {
             remoteBatchId: batch.id,
             remoteStatus: batch.status,
             remoteBatch: batch
@@ -721,6 +817,11 @@ async function _generateTagsWithWebSearchForEventsInBatch(
 }
 
 async function getAllBatches(limit?: number): Promise<IAiTagsGenerationBatch[]> {
+    logger.debug({
+        traceId: getTraceId(),
+        unit: getAllBatches.name,
+        message: 'Unit is called'
+    })
     return dbService.getDocsByFilter<IAiTagsGenerationBatch>(
         COLLECTION.AI_BATCHES,
         {},
@@ -754,6 +855,7 @@ Do not clean up this last comment. Keep it in the end of the service as it. I wi
 */
 
 export const aiBatchesService = {
+    init,
     startQueue,
     stopQueue,
     isBatchesQueueActive,

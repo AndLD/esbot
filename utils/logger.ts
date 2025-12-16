@@ -27,6 +27,7 @@ export function getLoggerJson<T extends Record<string, any> = {}>(module: string
 
     type LogObject = {
         traceId: string
+        unit?: string
         message: string
     } & T
 
