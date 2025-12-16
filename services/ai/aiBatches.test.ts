@@ -1,9 +1,8 @@
 import { ObjectId } from 'mongodb'
 import { aiBatchesService } from './aiBatches'
-import { db, dbService } from '../db'
+import { dbService } from '../db'
 import { aiService } from '.'
-import { eventsService } from '../events'
-import { getLoggerJson, getTraceId } from '../../utils/logger'
+import { getLoggerJson } from '../../utils/logger'
 import {
     AI_BATCH_STATUS,
     AI_BATCH_TYPE,

@@ -2,18 +2,13 @@ import { APIError, toFile } from 'openai'
 import {
     AI_BATCH_STATUS,
     AI_BATCH_TYPE,
+    IAiBatchesService,
     IAiBatchRequest,
+    IAiService,
     IAiTagsGenerationBatch,
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
 import { getLoggerJson, getTraceId } from '../../utils/logger'
-import { AI_INSTRUCTIONS, WEB_SEARCH_TOOL, aiService as AiService } from '.'
-
-let aiService: typeof AiService
-
-function init(aiServiceInstance: typeof AiService) {
-    aiService = aiServiceInstance
-}
 import {
     AI_BATCH_MIN_SIZE,
     AI_BATCH_MAX_SIZE,
@@ -23,9 +18,11 @@ import {
 import { db, dbService } from '../db'
 import { eventsService } from '../events'
 import { MatchKeysAndValues, ObjectId } from 'mongodb'
-import { Utils } from '../../utils/utils'
+import { AI_INSTRUCTIONS, Utils, WEB_SEARCH_TOOL } from '../../utils/utils'
 
 const logger = getLoggerJson<{ batchId?: string }>('services/aiBatches')
+
+let aiService: IAiService
 
 let queueTimeout: NodeJS.Timeout | null = null
 let statusUpdateTimeout: NodeJS.Timeout | null = null
@@ -40,6 +37,10 @@ const MIN_BATCHES_STATUS_UPDATE_DELAY = 10 * 60 * 1000 // 10 min
 const BATCHES_STATUS_UPDATE_INTERVAL = 20 * 60 * 1000 // 20 min
 const MAX_REMOTE_PROCESSING_WAIT_TIME = (24 + 1) * 60 * 60 * 1000 // 24+1 hours
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 30 * 60 * 1000 // 30 min
+
+function init(aiServiceInstance: IAiService) {
+    aiService = aiServiceInstance
+}
 
 function startQueue() {
     const traceId = getTraceId()
@@ -940,7 +941,7 @@ Do not clean up this last comment. Keep it in the end of the service as it. I wi
 
 */
 
-export const aiBatchesService = {
+export const aiBatchesService: IAiBatchesService = {
     init,
     startQueue,
     stopQueue,
