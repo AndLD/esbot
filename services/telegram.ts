@@ -964,6 +964,12 @@ async function _setupBot(botId: string) {
         } else if (message === 'process_ai') {
             ctx.reply(`Processing AI queue`)
             aiQueueService.processQueue(true)
+        } else if (message === 'process_ai_batch') {
+            ctx.reply(`Processing AI batches queue`)
+            aiBatchesService.processQueue(true)
+        } else if (message === 'check_ai_batches') {
+            ctx.reply(`Updating AI batches status`)
+            aiBatchesService._updateBatchStatuses(true)
         } else if (message === 'process_build') {
             ctx.reply('Processing "BUILD" status events...')
             eventsService.processBuildStatusEvents()
