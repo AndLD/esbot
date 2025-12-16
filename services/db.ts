@@ -91,6 +91,19 @@ async function updateDocByFilter<T extends Document>(
     }
 }
 
+async function updateDocsByFilter<T extends Document>(
+    collection: COLLECTION,
+    filter: Filter<T>,
+    update: UpdateFilter<T>
+) {
+    try {
+        return await db.collection<T>(collection).updateMany(filter, update)
+    } catch (error) {
+        logger.error(`Failed to update documents in ${collection}`, error)
+        throw error
+    }
+}
+
 async function getDocsCountByFilter<T extends Document>(
     collection: COLLECTION,
     filter: Filter<T>
@@ -146,6 +159,7 @@ export const dbService = {
     getDocsCountByFilter,
     addDocsBatch,
     updateDocByFilter,
+    updateDocsByFilter,
     deleteDocsByIds,
     bulkWrite,
     close

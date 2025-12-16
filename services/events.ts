@@ -903,7 +903,7 @@ export const eventsService = {
 
 async function unsetAiTagsBatchId(eventIds: string[]) {
     try {
-        const result = await dbService.updateMany<IMappedEventRecord>(
+        const result = await dbService.updateDocsByFilter<IMappedEventRecord>(
             COLLECTION.EVENTS,
             {
                 _id: { $in: eventIds.map((id) => new ObjectId(id)) }

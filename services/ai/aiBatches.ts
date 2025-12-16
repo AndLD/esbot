@@ -860,10 +860,16 @@ async function _cancelBatch(batch: IAiTagsGenerationBatch, shouldRequeueBatch = 
         batchId: batch._id.toString()
     })
 
-    if (batch.status === AI_BATCH_STATUS.REMOTE_PROCESSING) {
-        if (batch.remoteBatchId) {
-            await _cancelRemoteBatch(batch.remoteBatchId)
-        }
+    if (batch.status !== AI_BATCH_STATUS.REMOTE_PROCESSING) {
+        logger.warn({
+            traceId,
+            message: `Batch cancellation rejected. Batch status is ${batch.status}. Only batches with ${AI_BATCH_STATUS.REMOTE_PROCESSING} status can be cancelled.`
+        })
+        return null
+    }
+
+    if (batch.remoteBatchId) {
+        await _cancelRemoteBatch(batch.remoteBatchId)
     }
 
     await _updateBatch(traceId, batch._id, {
@@ -906,6 +912,16 @@ async function cancelAllBatches() {
     return eventsToRequeue
 }
 
+async function cancelBatchById(batchId: string) {
+    const traceId = getTraceId()
+    logger.debug({ traceId, unit: cancelBatchById.name, message: 'Unit is called' })
+    const batch = await _getBatch(traceId, batchId)
+    if (batch) {
+        return await _cancelBatch(batch)
+    }
+    return null
+}
+
 /* 
 
 + addToBatch -> _getActiveBatch, addToBatch -> _createBatch,
@@ -935,6 +951,7 @@ export const aiBatchesService = {
     getAllBatches,
     countAllBatches,
     cancelAllBatches,
+    cancelBatchById,
     // For testing purposes
     _setQueueTimeout,
     _updateBatchStatuses,

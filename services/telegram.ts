@@ -970,6 +970,22 @@ async function _setupBot(botId: string) {
         } else if (message === 'check_ai_batches') {
             ctx.reply(`Updating AI batches status`)
             aiBatchesService._updateBatchStatuses(true)
+        } else if (message.startsWith('cancel_ai_batch')) {
+            const splitted = message.split(' ')
+            const batchId = splitted[1]
+            if (batchId) {
+                ctx.reply(`Cancelling AI batch ${batchId}`)
+                const eventIdsToRequeue = await aiBatchesService.cancelBatchById(batchId)
+                if (eventIdsToRequeue && eventIdsToRequeue.length) {
+                    const eventRecords = await eventsService.getEventsByIds(eventIdsToRequeue)
+                    aiQueueService.addEventsToGenerateTagsQueue(eventRecords)
+                    ctx.reply(`Re-queued ${eventIdsToRequeue.length} events.`)
+                } else {
+                    ctx.reply(`No events to re-queue.`)
+                }
+            } else {
+                ctx.reply('Missing batch ID.')
+            }
         } else if (message === 'cancel_all_ai_batches') {
             ctx.reply(`Cancelling all AI batches`)
             const eventIdsToRequeue = await aiBatchesService.cancelAllBatches()
