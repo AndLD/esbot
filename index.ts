@@ -12,6 +12,8 @@ import { eventsService } from './services/events'
 import packageJson from './package.json'
 import { imageService } from './services/image'
 import { aiService } from './services/ai'
+import { aiBatchesService } from './services/ai/aiBatches'
+import { aiQueueService } from './services/ai/aiQueue'
 
 const logger = getLogger('index')
 
@@ -24,6 +26,8 @@ async function setupApp() {
 
     imageService.init()
     await aiService.init()
+    aiBatchesService.init(aiService)
+    aiQueueService.init(aiService)
     await dbService.init()
     jsonService.init()
     telegramService.init()

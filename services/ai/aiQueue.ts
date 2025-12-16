@@ -17,7 +17,13 @@ import {
 import { websiteServiceUtils } from '../websites/utils'
 import { ObjectId, UpdateManyModel } from 'mongodb'
 import { aiBatchesService } from './aiBatches'
-import { aiService, AI_INSTRUCTIONS, WEB_SEARCH_TOOL } from '.'
+import { aiService as AiService, AI_INSTRUCTIONS, WEB_SEARCH_TOOL } from '.'
+
+let aiService: typeof AiService
+
+function init(aiServiceInstance: typeof AiService) {
+    aiService = aiServiceInstance
+}
 
 const logger = getLogger('services/aiQueue')
 
@@ -618,6 +624,7 @@ function getGenerateTagsQueueItemsCount() {
 }
 
 export const aiQueueService = {
+    init,
     startQueue,
     stopQueue,
     processQueue,
