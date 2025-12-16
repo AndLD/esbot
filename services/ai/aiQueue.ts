@@ -7,25 +7,27 @@ import {
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
-import { Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../../utils/utils'
+import {
+    Utils,
+    QUESTIONABLE_TAGS_TO_VALIDATE,
+    AI_INSTRUCTIONS,
+    WEB_SEARCH_TOOL
+} from '../../utils/utils'
 import { AI_BATCH_MIN_SIZE, OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../../utils/constants'
 import {
     GenerateTagsOutputData,
+    IAiBatchesService,
     IAiGenerateTagsWithWebSearchResult,
+    IAiService,
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
 import { websiteServiceUtils } from '../websites/utils'
 import { ObjectId, UpdateManyModel } from 'mongodb'
-import { aiBatchesService } from './aiBatches'
-import { aiService as AiService, AI_INSTRUCTIONS, WEB_SEARCH_TOOL } from '.'
-
-let aiService: typeof AiService
-
-function init(aiServiceInstance: typeof AiService) {
-    aiService = aiServiceInstance
-}
 
 const logger = getLogger('services/aiQueue')
+
+let aiService: IAiService
+let aiBatchesService: IAiBatchesService
 
 interface ITagsByEventIds {
     [eventId: string]: string[]
@@ -42,6 +44,11 @@ let generateTagsQueue: Map<string, IGenerateTagsQueueRecord> = new Map()
 let queueTimeout: NodeJS.Timeout | null = null
 let isProcessing = false
 let lastRequestTime: number | null = null
+
+function init(aiServiceInstance: IAiService, aiBatchesServiceInstance: IAiBatchesService) {
+    aiService = aiServiceInstance
+    aiBatchesService = aiBatchesServiceInstance
+}
 
 function startQueue() {
     const processQueue = OPENAI_BATCH_MODE_ENABLED

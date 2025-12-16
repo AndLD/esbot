@@ -1,5 +1,76 @@
 import { OpenAI } from 'openai'
-import { ObjectId } from 'mongodb'
+import { MatchKeysAndValues, ObjectId } from 'mongodb'
+
+export interface IAiService {
+    init(): Promise<void>
+    getClient(): OpenAI | null
+    processAiGenerateTagsWithWebSearchResult(
+        traceId: string,
+        eventsForAi: IGenerateTagsQueueRecord[],
+        aiTagsResult: IAiGenerateTagsWithWebSearchResult
+    ): Promise<void>
+}
+
+export interface IAiBatchesService {
+    init(aiServiceInstance: IAiService): void
+    startQueue(): void
+    stopQueue(): void
+    isBatchesQueueActive(): boolean
+    isBatchesStatusCheckActive(): boolean
+    addToBatch(
+        traceId: string,
+        generateTagsQueueRecords: IGenerateTagsQueueRecord[]
+    ): Promise<Record<string, ObjectId>>
+    processQueue(force?: boolean): Promise<void>
+    getAllBatches(limit?: number): Promise<IAiTagsGenerationBatch[]>
+    countAllBatches(): Promise<number>
+    cancelAllBatches(): Promise<string[]>
+    cancelBatchById(batchId: string): Promise<string[] | null>
+
+    // For testing purposes
+    _setQueueTimeout(timeout: NodeJS.Timeout | null): void
+    _updateBatchStatuses(force?: boolean): Promise<void>
+    _getBatch(traceId: string, batchId: string): Promise<IAiTagsGenerationBatch | null>
+    _getActiveBatch(traceId: string): Promise<IAiTagsGenerationBatch | null>
+    _createBatch(
+        traceId: string,
+        generateTagsQueueRecords: IGenerateTagsQueueRecord[]
+    ): Promise<IAiTagsGenerationBatch>
+    _createBatchesInBulk(
+        traceId: string,
+        chunks: IGenerateTagsQueueRecord[][]
+    ): Promise<IAiTagsGenerationBatch[]>
+    _updateBatch(
+        traceId: string,
+        batchId: string | ObjectId,
+        updateBody: MatchKeysAndValues<IAiTagsGenerationBatch>
+    ): Promise<void>
+    _setError(traceId: string, batchId: string | ObjectId, error: Error | string): Promise<void>
+    _sendBatch(traceId: string, batch: IAiTagsGenerationBatch): Promise<void>
+    _getBatchesInRemoteProcessingCount(): Promise<number>
+    _getBatchesToSend(limit?: number): Promise<IAiTagsGenerationBatch[]>
+    _getRemoteBatch(remoteBatchId: string): Promise<OpenAI.Batch>
+    _cancelRemoteBatch(remoteBatchId: string): Promise<OpenAI.Batch>
+    _getBatchesByStatus(status: AI_BATCH_STATUS): Promise<IAiTagsGenerationBatch[]>
+    _cancelBatch(
+        batch: IAiTagsGenerationBatch,
+        shouldRequeueBatch?: boolean
+    ): Promise<string[] | null>
+    _getRemoteBatches(remoteBatchIds: string[]): Promise<OpenAI.Batch[]>
+    _downloadAndParseFileById(fileId: string): Promise<string>
+    _getBatchResult(traceId: string, batch: IAiTagsGenerationBatch): Promise<IAiTagsGenerationBatch>
+    _processBatchResult(traceId: string, batch: IAiTagsGenerationBatch): Promise<void>
+    _requeueEventsToAnotherBatch(
+        traceId: string,
+        recordsToRequeue: IGenerateTagsQueueRecord[],
+        batchId?: string | ObjectId
+    ): Promise<void>
+    _generateTagsWithWebSearchForEventsInBatch(
+        traceId: string,
+        generateTagsQueueRecords: IGenerateTagsQueueRecord[],
+        batchId: string | ObjectId
+    ): Promise<void>
+}
 
 export interface IGenerateTagsQueueRecord {
     eventId: string
