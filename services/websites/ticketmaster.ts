@@ -16,6 +16,7 @@ import { IApiResponse, IEvent, IOfferResponse } from '../../utils/interfaces/web
 import { websiteServiceUtils } from './utils'
 import { Counters } from '../../utils/interfaces/websites/utils'
 import { parsingSessionsService } from '../parsingSessions'
+import { eventServiceUtils } from '../events/utils'
 
 const logger = getLogger('services/websites/ticketmaster')
 
@@ -542,7 +543,7 @@ export async function parseTICKETMASTER(callback?: (messages: ITelegramMessage[]
                 const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
                 counters.eventsTotal += chunk.length
 
-                websiteServiceUtils.addEventsToAllQueues(mappedEventRecords)
+                eventServiceUtils.addEventsToAllQueues(mappedEventRecords)
 
                 jsonService.setLastDatePickedForWebsite(
                     WEBSITES.TICKETMASTER,

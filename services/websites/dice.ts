@@ -5,13 +5,11 @@ import {
     COUNTRIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
-    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
-    SEND_PARSED_EVENTS_TO_TELEGRAM,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
-import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
+import { IMappedEvent } from '../../utils/interfaces/events'
+import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import {
     IEventsResponse,
@@ -23,10 +21,9 @@ import { jsonService } from '../json'
 import getSymbolFromCurrency from 'currency-symbol-map'
 import { getLogger } from '../../utils/logger'
 import { eventsService } from '../events'
-import { telegramService } from '../telegram'
 import { websiteServiceUtils } from './utils'
-import { aiQueueService } from '../ai/aiQueue'
 import { parsingSessionsService } from '../parsingSessions'
+import { eventServiceUtils } from '../events/utils'
 
 const logger = getLogger('services/websites/dice')
 
@@ -345,7 +342,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
                 const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
                 eventsTotal += chunk.length
 
-                websiteServiceUtils.addEventsToAllQueues(mappedEventRecords)
+                eventServiceUtils.addEventsToAllQueues(mappedEventRecords)
 
                 jsonService.setLastDatePickedForWebsite(
                     WEBSITES.DICE,

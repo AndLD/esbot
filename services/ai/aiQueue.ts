@@ -23,6 +23,7 @@ import {
 } from '../../utils/interfaces/ai'
 import { websiteServiceUtils } from '../websites/utils'
 import { ObjectId, UpdateManyModel } from 'mongodb'
+import { eventServiceUtils } from '../events/utils'
 
 const logger = getLogger('services/aiQueue')
 
@@ -225,7 +226,7 @@ async function _prepareEventsForProcessing(
         const eventsToSkipAiIds = eventsToSkipAi.map((e) => e._id.toString())
         const updatedEventsToSkipAi = await eventsService.getEventsByIds(eventsToSkipAiIds)
 
-        websiteServiceUtils.addEventsToAllQueues(updatedEventsToSkipAi)
+        eventServiceUtils.addEventsToAllQueues(updatedEventsToSkipAi)
     }
 
     if (eventsForAi.length === 0) {

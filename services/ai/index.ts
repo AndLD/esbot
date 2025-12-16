@@ -8,7 +8,7 @@ import {
 } from '../../utils/interfaces/ai'
 import { eventsService } from '../events'
 import { EVENT_STATUS, VALIDATION_REASON } from '../../utils/interfaces/events'
-import { websiteServiceUtils } from '../websites/utils'
+import { eventServiceUtils } from '../events/utils'
 
 const logger = getLoggerJson('services/ai')
 
@@ -119,7 +119,7 @@ async function processAiGenerateTagsWithWebSearchResult(
 
             eventRecords = await eventsService.getEventsByIds(aiEventIds)
 
-            websiteServiceUtils.addEventsToAllQueues(eventRecords)
+            eventServiceUtils.addEventsToAllQueues(eventRecords)
         } catch {
             // Set STATUS="BUILD" for processed event IDs
             await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)

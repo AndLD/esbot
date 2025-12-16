@@ -38,6 +38,7 @@ import { aiQueueService } from '../ai/aiQueue'
 import { ObjectId } from 'mongodb'
 import { parsingSessionsService } from '../parsingSessions'
 import { Logger } from 'log4js'
+import { eventServiceUtils } from '../events/utils'
 
 type WithId<T = unknown> = T & { id: string }
 const wrapGetEventId =
@@ -398,7 +399,7 @@ async function processMappedEvents(
         counters.eventsTotal += chunk.length
 
         // TODO: Need to pass "callback" argument?
-        websiteServiceUtils.addEventsToAllQueues(mappedEventRecords)
+        eventServiceUtils.addEventsToAllQueues(mappedEventRecords)
 
         jsonService.setLastDatePickedForWebsite(
             WEBSITES[websiteLabel],
@@ -1247,11 +1248,6 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
     })
 }
 
-function addEventsToAllQueues(eventRecords: (IMappedEventRecord | IMappedEventRecordBody)[]) {
-    aiQueueService.addEventsToGenerateTagsQueue(eventRecords)
-    telegramService.addEventsToQueue(eventRecords)
-}
-
 export const websiteServiceUtils = {
     getStopParsingRequests,
     addStopParsingRequest,
@@ -1283,6 +1279,5 @@ export const websiteServiceUtils = {
     // Utility
     incrementSpamCounter,
     isCategorySubcategoryPairPresentInTags,
-    getEventRecordBodies,
-    addEventsToAllQueues
+    getEventRecordBodies
 }

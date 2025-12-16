@@ -6,22 +6,19 @@ import {
     COUNTRIES,
     IS_MAX_EVENTS_PER_SESSION_STRICT,
     IS_MOCK,
-    SEND_ALL_PARSED_EVENTS_FOR_VALIDATION,
-    SEND_PARSED_EVENTS_TO_TELEGRAM,
     WEBSITES,
     WEBSITES_API
 } from '../../utils/constants'
-import { EVENT_DUPLICATION_STATUS, EVENT_STATUS, IMappedEvent } from '../../utils/interfaces/events'
-import { IMessageQueueRecord, ITelegramMessage } from '../../utils/interfaces/telegram'
+import { IMappedEvent } from '../../utils/interfaces/events'
+import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { IEvent, IEventListing, IArtist, ITicket } from '../../utils/interfaces/websites/ra'
 import { Utils } from '../../utils/utils'
 import { jsonService } from '../json'
-import { telegramService } from '../telegram'
 import { eventsService } from '../events'
 import { getLogger } from '../../utils/logger'
 import { websiteServiceUtils } from './utils'
-import { aiQueueService } from '../ai/aiQueue'
 import { parsingSessionsService } from '../parsingSessions'
+import { eventServiceUtils } from '../events/utils'
 
 const logger = getLogger('services/websites/ra')
 
@@ -462,7 +459,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
             const mappedEventRecords = await eventsService.addEventsBatch(eventRecordBodies)
             eventsTotal += mappedItems.length
 
-            websiteServiceUtils.addEventsToAllQueues(mappedEventRecords)
+            eventServiceUtils.addEventsToAllQueues(mappedEventRecords)
 
             jsonService.setLastDatePickedForWebsite(
                 WEBSITES.RA,

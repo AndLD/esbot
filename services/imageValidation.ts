@@ -8,12 +8,12 @@ import {
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { Utils } from '../utils/utils'
-import { websiteServiceUtils } from './websites/utils'
 import { imageSize } from 'image-size'
 import { dbService } from './db'
 import { imageService } from './image'
 import { COLLECTION } from '../utils/constants'
 import { AnyBulkWriteOperation } from 'mongodb'
+import { eventServiceUtils } from './events/utils'
 
 const logger = getLogger('services/imageValidation')
 
@@ -195,7 +195,7 @@ async function validateImages(options?: {
 
             await dbService.bulkWrite(COLLECTION.EVENTS, dbOps)
 
-            websiteServiceUtils.addEventsToAllQueues(updatedEvents)
+            eventServiceUtils.addEventsToAllQueues(updatedEvents)
 
             if (options?.onChunkComplete) {
                 await options.onChunkComplete(
