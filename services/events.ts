@@ -897,5 +897,26 @@ export const eventsService = {
     getAllShortEvents,
     updateEventById,
     getEventsForOcr,
-    bulkUpdateEvents
+    bulkUpdateEvents,
+    unsetAiTagsBatchId
+}
+
+async function unsetAiTagsBatchId(eventIds: string[]) {
+    try {
+        const result = await dbService.updateMany<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                _id: { $in: eventIds.map((id) => new ObjectId(id)) }
+            },
+            {
+                $unset: {
+                    aiTagsBatchId: 1
+                }
+            }
+        )
+        logger.info(`Unset aiTagsBatchId for ${result.modifiedCount} events.`)
+        return result.modifiedCount
+    } catch (error: any) {
+        throw new Error(`Failed to unset aiTagsBatchId for events in bulk: ${error.message}`)
+    }
 }

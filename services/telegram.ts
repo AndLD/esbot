@@ -970,6 +970,16 @@ async function _setupBot(botId: string) {
         } else if (message === 'check_ai_batches') {
             ctx.reply(`Updating AI batches status`)
             aiBatchesService._updateBatchStatuses(true)
+        } else if (message === 'cancel_all_ai_batches') {
+            ctx.reply(`Cancelling all AI batches`)
+            const eventIdsToRequeue = await aiBatchesService.cancelAllBatches()
+            if (eventIdsToRequeue.length) {
+                const eventRecords = await eventsService.getEventsByIds(eventIdsToRequeue)
+                aiQueueService.addEventsToGenerateTagsQueue(eventRecords)
+                ctx.reply(`Re-queued ${eventIdsToRequeue.length} events.`)
+            } else {
+                ctx.reply(`No events to re-queue.`)
+            }
         } else if (message === 'process_build') {
             ctx.reply('Processing "BUILD" status events...')
             eventsService.processBuildStatusEvents()
