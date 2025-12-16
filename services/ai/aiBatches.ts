@@ -336,6 +336,12 @@ async function _getBatchesToSend(
     )
 }
 
+async function _getBatchesByStatus(status: AI_BATCH_STATUS): Promise<IAiTagsGenerationBatch[]> {
+    return dbService.getDocsByFilter<IAiTagsGenerationBatch>(COLLECTION.AI_BATCHES, {
+        status
+    })
+}
+
 async function processQueue(force = false) {
     const traceId = getTraceId()
     logger.debug({ traceId, unit: processQueue.name, message: 'Unit is called' })
@@ -392,6 +398,14 @@ async function _getRemoteBatch(remoteBatchId: string) {
         throw new Error('OpenAI client is not initialized')
     }
     return await client.batches.retrieve(remoteBatchId)
+}
+
+async function _cancelRemoteBatch(remoteBatchId: string) {
+    const client = aiService.getClient()
+    if (!client) {
+        throw new Error('OpenAI client is not initialized')
+    }
+    return await client.batches.cancel(remoteBatchId)
 }
 
 async function _getRemoteBatches(remoteBatchIds: string[]) {
@@ -837,6 +851,77 @@ async function countAllBatches(): Promise<number> {
     return dbService.getDocsCountByFilter(COLLECTION.AI_BATCHES, {})
 }
 
+async function _cancelBatch(batch: IAiTagsGenerationBatch, shouldRequeueBatch = false) {
+    const traceId = getTraceId()
+    logger.debug({
+        traceId,
+        unit: _cancelBatch.name,
+        message: 'Unit is called',
+        batchId: batch._id.toString()
+    })
+
+    if (batch.status !== AI_BATCH_STATUS.REMOTE_PROCESSING) {
+        logger.warn({
+            traceId,
+            message: `Batch cancellation rejected. Batch status is ${batch.status}. Only batches with ${AI_BATCH_STATUS.REMOTE_PROCESSING} status can be cancelled.`
+        })
+        return null
+    }
+
+    if (batch.remoteBatchId) {
+        await _cancelRemoteBatch(batch.remoteBatchId)
+    }
+
+    await _updateBatch(traceId, batch._id, {
+        status: AI_BATCH_STATUS.CANCELLED,
+        updatedAt: Date.now()
+    })
+
+    if (shouldRequeueBatch) {
+        await _requeueEventsToAnotherBatch(traceId, batch.inputData, batch._id)
+        return null
+    } else {
+        const eventIds = batch.inputData.map((record) => record.eventId)
+        await eventsService.unsetAiTagsBatchId(eventIds)
+        return eventIds
+    }
+}
+
+async function cancelAllBatches() {
+    const traceId = getTraceId()
+    logger.debug({ traceId, unit: cancelAllBatches.name, message: 'Unit is called' })
+    const batches = await _getBatchesByStatus(AI_BATCH_STATUS.REMOTE_PROCESSING)
+    const eventsToRequeue = []
+
+    const chunks = Utils.chunkArray(batches, 10)
+
+    for (const chunk of chunks) {
+        const promises = chunk.map((batch) => _cancelBatch(batch))
+        const chunkResults = await Promise.all(promises)
+        for (const result of chunkResults) {
+            if (result) {
+                eventsToRequeue.push(...result)
+            }
+        }
+
+        if (chunks.indexOf(chunk) < chunks.length - 1) {
+            await Utils.sleep(2000)
+        }
+    }
+
+    return eventsToRequeue
+}
+
+async function cancelBatchById(batchId: string) {
+    const traceId = getTraceId()
+    logger.debug({ traceId, unit: cancelBatchById.name, message: 'Unit is called' })
+    const batch = await _getBatch(traceId, batchId)
+    if (batch) {
+        return await _cancelBatch(batch)
+    }
+    return null
+}
+
 /* 
 
 + addToBatch -> _getActiveBatch, addToBatch -> _createBatch,
@@ -865,6 +950,8 @@ export const aiBatchesService = {
     processQueue,
     getAllBatches,
     countAllBatches,
+    cancelAllBatches,
+    cancelBatchById,
     // For testing purposes
     _setQueueTimeout,
     _updateBatchStatuses,
@@ -878,6 +965,9 @@ export const aiBatchesService = {
     _getBatchesInRemoteProcessingCount,
     _getBatchesToSend,
     _getRemoteBatch,
+    _cancelRemoteBatch,
+    _getBatchesByStatus,
+    _cancelBatch,
     _getRemoteBatches,
     _downloadAndParseFileById,
     _getBatchResult,
