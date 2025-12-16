@@ -266,7 +266,7 @@ async function _setupBot(botId: string) {
                 const getStatusIcon = (batchStatus: AI_BATCH_STATUS) => {
                     switch (batchStatus) {
                         case AI_BATCH_STATUS.ACTIVE: {
-                            return '🚨'
+                            return '🚩'
                         }
                         case AI_BATCH_STATUS.READY_TO_SEND: {
                             return '➡️'
