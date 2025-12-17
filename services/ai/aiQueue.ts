@@ -71,11 +71,7 @@ async function init() {
 }
 
 function startQueue() {
-    const processQueue = OPENAI_BATCH_MODE_ENABLED
-        ? aiQueueService.processQueueInBatch
-        : aiQueueService.processQueue
-
-    queueTimeout = setInterval(processQueue, 2 * 60_000)
+    queueTimeout = setInterval(aiQueueService.processQueue, 2 * 60_000)
     logger.info('AI processing queue started.')
 }
 
@@ -299,7 +295,7 @@ async function _prepareEventsForProcessing(
     return eventsForAi
 }
 
-async function processQueue(force = false) {
+async function _processQueue(force = false) {
     if (isProcessing) {
         logger.warn('AI queue processing is already in progress. Skipping this run.')
         return
@@ -325,7 +321,7 @@ async function processQueue(force = false) {
     }
 }
 
-async function processQueueInBatch(force = false) {
+async function _processQueueInBatch(force = false) {
     if (isProcessing) {
         logger.warn('AI queue processing is already in progress. Skipping this run.')
         return
@@ -345,6 +341,11 @@ async function processQueueInBatch(force = false) {
     } finally {
         isProcessing = false
     }
+}
+
+async function processQueue(force = false) {
+    const processQueue = OPENAI_BATCH_MODE_ENABLED ? _processQueueInBatch : _processQueue
+    return await processQueue(force)
 }
 
 function addEventsToGenerateTagsQueue(
@@ -649,7 +650,6 @@ export const aiQueueService = {
     startQueue,
     stopQueue,
     processQueue,
-    processQueueInBatch,
     isActive,
     addEventsToGenerateTagsQueue,
     getGenerateTagsQueueItemsCount
