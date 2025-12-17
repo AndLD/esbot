@@ -2,7 +2,7 @@ import fs from 'fs'
 import dotenv from 'dotenv'
 dotenv.config({ path: `.env.${process.env.NODE_ENV || 'development'}` })
 import { getLogger } from './utils/logger'
-import { environment, STATIC_DIR } from './utils/constants'
+import { environment, OPENAI_BATCH_MODE_ENABLED, STATIC_DIR } from './utils/constants'
 import { telegramService } from './services/telegram'
 import { jsonService } from './services/json'
 import { dbService } from './services/db'
@@ -11,9 +11,16 @@ import { statService } from './services/stat'
 import { eventsService } from './services/events'
 import packageJson from './package.json'
 import { imageService } from './services/image'
-import { aiService } from './services/ai'
 import { aiBatchesService } from './services/ai/aiBatches'
 import { aiQueueService } from './services/ai/aiQueue'
+import { getSetupTelegramBot } from './services/telegram/getSetupTelegramBot'
+
+import { csDuplicationCheckService } from './services/csDuplicationCheck'
+import { cronService } from './services/cron'
+import { imageOcrService } from './services/imageOcr'
+import { imageValidationService } from './services/imageValidation'
+import { websiteServiceUtils } from './services/websites/utils'
+import { websitesService } from './services/websites'
 
 const logger = getLogger('index')
 
@@ -25,12 +32,28 @@ async function setupApp() {
     }
 
     imageService.init()
-    const aiClient = await aiService.init()
-    aiBatchesService.init(aiClient, aiService)
-    aiQueueService.init(aiClient, aiService, aiBatchesService)
+    // TODO AL: Resolve the dirty hack on circular deps
+    if (OPENAI_BATCH_MODE_ENABLED) {
+        await aiBatchesService.init()
+    } else {
+        await aiQueueService.init()
+    }
     await dbService.init()
     jsonService.init()
-    telegramService.init()
+    telegramService.init(
+        getSetupTelegramBot({
+            cronService,
+            jsonService,
+            aiBatchesService,
+            aiQueueService,
+            csDuplicationCheckService,
+            eventsService,
+            imageOcrService,
+            imageValidationService,
+            websiteServiceUtils,
+            websitesService
+        })
+    )
     await puppeteerService.init()
     statService.init()
     eventsService.init()
