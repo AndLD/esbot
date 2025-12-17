@@ -904,20 +904,21 @@ export function getSetupTelegramBot({
                         const eventIdsInBatch = batch.inputData.map((record) => record.eventId)
                         if (eventIdsInBatch.length === 0) {
                             ctx.reply('The batch has no events.')
-                            return
-                        }
-                        const events = await eventsService.getEventsByIds(eventIdsInBatch)
-                        const eventIdsToUnset = events
-                            .filter((event) => event.status === EVENT_STATUS.AI_TAGS_GENERATION)
-                            .map((event) => event._id.toString())
-
-                        if (eventIdsToUnset.length > 0) {
-                            const modifiedCount = await eventsService.unsetAiTagsBatchId(
-                                eventIdsToUnset
-                            )
-                            ctx.reply(`Unset aiTagsBatchId for ${modifiedCount} events.`)
                         } else {
-                            ctx.reply('No events in this batch have the AI_TAGS_GENERATION status.')
+                            const events = await eventsService.getEventsByIds(eventIdsInBatch)
+                            const eventIdsToUnset = events
+                                .filter((event) => event.status === EVENT_STATUS.AI_TAGS_GENERATION)
+                                .map((event) => event._id.toString())
+
+                            if (eventIdsToUnset.length > 0) {
+                                const modifiedCount =
+                                    await eventsService.unsetAiTagsBatchId(eventIdsToUnset)
+                                ctx.reply(`Unset aiTagsBatchId for ${modifiedCount} events.`)
+                            } else {
+                                ctx.reply(
+                                    'No events in this batch have the AI_TAGS_GENERATION status.'
+                                )
+                            }
                         }
                     } else {
                         ctx.reply(`Batch with id ${batchId} not found.`)
