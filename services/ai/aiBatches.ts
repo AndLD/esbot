@@ -660,10 +660,13 @@ async function _processBatchResult(traceId: string, batch: IAiTagsGenerationBatc
                 const error = parsedLine.response.body?.error || parsedLine.response.error
 
                 if (error) {
-                    logger.error({
-                        traceId,
-                        message: `Request ${customId} in batch ${batch._id} failed: ${error.message}`
-                    })
+                    const index = errorLines.indexOf(line)
+                    if (index % 100 === 0) {
+                        logger.error({
+                            traceId,
+                            message: `Request [${index}] ${customId} in batch ${batch._id} failed: ${error.message}`
+                        })
+                    }
                     if (error.type === 'insufficient_quota') {
                         stopSendingNewBatches(traceId)
                     }
