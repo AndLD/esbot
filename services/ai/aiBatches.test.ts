@@ -1,7 +1,6 @@
 import { ObjectId } from 'mongodb'
 import { aiBatchesService } from './aiBatches'
 import { dbService } from '../db'
-import { aiService } from '.'
 import { getLoggerJson } from '../../utils/logger'
 import {
     AI_BATCH_STATUS,
@@ -120,7 +119,7 @@ const createMockBatch = (overrides: Partial<IAiTagsGenerationBatch>): IAiTagsGen
    GLOBAL SETUP
 ============================ */
 
-beforeEach(() => {
+beforeEach(async () => {
     mockCollection = {
         findOne: jest.fn(),
         insertOne: jest.fn().mockResolvedValue({
@@ -140,7 +139,7 @@ beforeEach(() => {
         }
     }
 
-    aiBatchesService.init(mockOpenAIClient, aiService as any)
+    await aiBatchesService.init()
 
     jest.useFakeTimers()
     aiBatchesService._setQueueTimeout(setInterval(() => {}, 1000))
@@ -337,7 +336,7 @@ describe('aiBatchesService', () => {
 
             await aiBatchesService._updateBatchStatuses()
 
-            expect(aiService.processAiGenerateTagsWithWebSearchResult).toHaveBeenCalled()
+            expect(aiBatchesService._processAiGenerateTagsWithWebSearchResult).toHaveBeenCalled()
         })
 
         it('should handle failed batches and requeue events', async () => {
@@ -416,7 +415,7 @@ describe('aiBatchesService', () => {
 
             await aiBatchesService._updateBatchStatuses()
 
-            expect(aiService.processAiGenerateTagsWithWebSearchResult).toHaveBeenCalled()
+            expect(aiBatchesService._processAiGenerateTagsWithWebSearchResult).toHaveBeenCalled()
             expect(logger.warn).toHaveBeenCalledWith(
                 expect.objectContaining({
                     message: expect.stringContaining('Re-queuing 1 events'),
@@ -539,7 +538,8 @@ describe('aiBatchesService', () => {
 
     describe('_generateTagsWithWebSearchForEventsInBatch', () => {
         it('should throw an error if the OpenAI client is not initialized', async () => {
-            aiBatchesService.init(null as any, aiService as any)
+            // TODO AL: Fix incorrect usage
+            await aiBatchesService.init()
             await expect(
                 aiBatchesService._generateTagsWithWebSearchForEventsInBatch(
                     'test-trace-id',

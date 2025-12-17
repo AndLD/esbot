@@ -1,6 +1,5 @@
-import axios, { AxiosError, AxiosResponse } from 'axios'
-import https from 'https'
-import { cert, WEBSITES, WEBSITES_API } from '../../utils/constants'
+import { AxiosError, AxiosResponse } from 'axios'
+import { WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
 import { puppeteerService } from '../puppeteer'

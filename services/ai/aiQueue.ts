@@ -1,5 +1,5 @@
-import { getLogger, getTraceId } from '../../utils/logger'
-import { eventsService } from '../events'
+import { ObjectId, UpdateManyModel } from 'mongodb'
+import OpenAI from 'openai'
 import {
     EVENT_IMAGE_OCR_STATUS,
     EVENT_STATUS,
@@ -16,21 +16,18 @@ import {
 import { AI_BATCH_MIN_SIZE, OPENAI_BATCH_MODE_ENABLED, OPENAI_MODEL } from '../../utils/constants'
 import {
     GenerateTagsOutputData,
-    IAiBatchesService,
     IAiGenerateTagsWithWebSearchResult,
-    IAiService,
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
-import { ObjectId, UpdateManyModel } from 'mongodb'
-import { eventServiceUtils } from '../events/utils'
-import OpenAI from 'openai'
+
+import { getLogger, getTraceId } from '../../utils/logger'
+import { eventsService } from '../events'
+import { aiBatchesService } from './aiBatches'
+import { telegramService } from '../telegram'
 
 const logger = getLogger('services/aiQueue')
 
 let client: OpenAI | null = null
-
-let aiService: IAiService
-let aiBatchesService: IAiBatchesService
 
 interface ITagsByEventIds {
     [eventId: string]: string[]
@@ -48,14 +45,29 @@ let queueTimeout: NodeJS.Timeout | null = null
 let isProcessing = false
 let lastRequestTime: number | null = null
 
-function init(
-    aiClient: OpenAI,
-    aiServiceInstance: IAiService,
-    aiBatchesServiceInstance: IAiBatchesService
-) {
-    client = aiClient
-    aiService = aiServiceInstance
-    aiBatchesService = aiBatchesServiceInstance
+async function init() {
+    const traceId = getTraceId()
+    try {
+        if (!client) {
+            const apiKey = process.env.OPENAI_API_KEY
+
+            if (!apiKey) {
+                throw new Error('API key for ChatGPT is missing')
+            }
+
+            client = new OpenAI({
+                apiKey
+            })
+
+            logger.info({ traceId, message: 'ChatGPT service successfully initialized' })
+        }
+    } catch (error) {
+        logger.error({
+            traceId,
+            message: `Failed to initialize ChatGPT: ${(error as any).message}`
+        })
+        throw error
+    }
 }
 
 function startQueue() {
@@ -231,7 +243,7 @@ async function _prepareEventsForProcessing(
         const eventsToSkipAiIds = eventsToSkipAi.map((e) => e._id.toString())
         const updatedEventsToSkipAi = await eventsService.getEventsByIds(eventsToSkipAiIds)
 
-        eventServiceUtils.addEventsToAllQueues(updatedEventsToSkipAi)
+        telegramService.addEventsToQueue(updatedEventsToSkipAi)
     }
 
     if (eventsForAi.length === 0) {
@@ -303,7 +315,7 @@ async function processQueue(force = false) {
 
         lastRequestTime = Date.now()
         // Processed tags are tags that have been sent to AI for tags generation
-        await aiService.processAiGenerateTagsWithWebSearchResult(
+        await aiBatchesService._processAiGenerateTagsWithWebSearchResult(
             getTraceId(),
             eventsForAi,
             aiTagsResult

@@ -5,7 +5,6 @@ import {
     EVENT_STATUS,
     IMappedCost,
     IMappedEvent,
-    IMappedEventRecord,
     IMappedEventRecordBody,
     VALIDATION_REASON
 } from '../../utils/interfaces/events'
@@ -26,18 +25,17 @@ import {
     FORCE_EVENTS_WITH_QUESTIONABLE_TAGS_TO_AI_TAGS_GENERATION,
     QUESTIONABLE_TAGS_TO_VALIDATE
 } from '../../utils/utils'
-import { ALL_NOT_USED_TAGS, CATEGORIES, Utils } from '../../utils/utils'
-import { telegramService } from '../telegram'
-import { jsonService } from '../json'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
-import { eventsService } from '../events'
-import { QueryContext } from '../../utils/interfaces/websites/utils'
-import { getLogger } from '../../utils/logger'
-import { AxiosError, AxiosResponse } from 'axios'
-import { aiQueueService } from '../ai/aiQueue'
-import { ObjectId } from 'mongodb'
-import { parsingSessionsService } from '../parsingSessions'
 import { Logger } from 'log4js'
+import { QueryContext } from '../../utils/interfaces/websites/utils'
+import { ObjectId } from 'mongodb'
+import { AxiosError, AxiosResponse } from 'axios'
+
+import { ALL_NOT_USED_TAGS, Utils } from '../../utils/utils'
+import { getLogger } from '../../utils/logger'
+import { jsonService } from '../json'
+import { eventsService } from '../events'
+import { parsingSessionsService } from '../parsingSessions'
 import { eventServiceUtils } from '../events/utils'
 
 type WithId<T = unknown> = T & { id: string }

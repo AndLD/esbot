@@ -2,7 +2,6 @@ import { csDuplicationCheckService } from './csDuplicationCheck'
 import { eventsService } from './events'
 import { aiQueueService } from './ai/aiQueue'
 import { telegramService } from './telegram'
-import { Utils } from '../utils/utils'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_IMAGE_OCR_STATUS,

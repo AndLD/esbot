@@ -6,7 +6,6 @@ import { MongoMemoryServer } from 'mongodb-memory-server'
 
 import { db, dbService } from '../db'
 import { aiBatchesService } from '../ai/aiBatches'
-import { aiService } from '../ai'
 
 import {
     AI_BATCH_STATUS,
@@ -29,7 +28,7 @@ beforeAll(async () => {
     process.env.OPENAI_API_KEY = 'test-key'
 
     await dbService.init()
-    aiService.init()
+    await aiBatchesService.init()
 })
 
 afterAll(async () => {

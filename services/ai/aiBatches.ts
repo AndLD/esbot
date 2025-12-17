@@ -2,9 +2,8 @@ import OpenAI, { APIError, toFile } from 'openai'
 import {
     AI_BATCH_STATUS,
     AI_BATCH_TYPE,
-    IAiBatchesService,
     IAiBatchRequest,
-    IAiService,
+    IAiGenerateTagsWithWebSearchResult,
     IAiTagsGenerationBatch,
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
@@ -18,13 +17,18 @@ import {
 import { db, dbService } from '../db'
 import { eventsService } from '../events'
 import { MatchKeysAndValues, ObjectId } from 'mongodb'
-import { AI_INSTRUCTIONS, Utils, WEB_SEARCH_TOOL } from '../../utils/utils'
+import {
+    AI_INSTRUCTIONS,
+    CATEGORIES_SUBCATEGORIES,
+    Utils,
+    WEB_SEARCH_TOOL
+} from '../../utils/utils'
+import { EVENT_STATUS, VALIDATION_REASON } from '../../utils/interfaces/events'
+import { telegramService } from '../telegram'
 
 const logger = getLoggerJson<{ batchId?: string }>('services/aiBatches')
 
 let client: OpenAI | null = null
-
-let aiService: IAiService
 
 let queueTimeout: NodeJS.Timeout | null = null
 let statusUpdateTimeout: NodeJS.Timeout | null = null
@@ -40,9 +44,29 @@ const BATCHES_STATUS_UPDATE_INTERVAL = 20 * 60 * 1000 // 20 min
 const MAX_REMOTE_PROCESSING_WAIT_TIME = (24 + 1) * 60 * 60 * 1000 // 24+1 hours
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 30 * 60 * 1000 // 30 min
 
-function init(aiClient: OpenAI, aiServiceInstance: IAiService) {
-    client = aiClient
-    aiService = aiServiceInstance
+async function init() {
+    const traceId = getTraceId()
+    try {
+        if (!client) {
+            const apiKey = process.env.OPENAI_API_KEY
+
+            if (!apiKey) {
+                throw new Error('API key for ChatGPT is missing')
+            }
+
+            client = new OpenAI({
+                apiKey
+            })
+
+            logger.info({ traceId, message: 'ChatGPT service successfully initialized' })
+        }
+    } catch (error) {
+        logger.error({
+            traceId,
+            message: `Failed to initialize ChatGPT: ${(error as any).message}`
+        })
+        throw error
+    }
 }
 
 function startQueue() {
@@ -670,10 +694,14 @@ async function _processBatchResult(traceId: string, batch: IAiTagsGenerationBatc
     // Process successful records
     const successfulQueueRecords = batch.inputData.filter((r) => successfulTagsByIds[r.eventId])
     if (successfulQueueRecords.length > 0) {
-        await aiService.processAiGenerateTagsWithWebSearchResult(traceId, successfulQueueRecords, {
-            aiTagsByIds: successfulTagsByIds,
-            aiTagsSourceUrlsByIds: successfulSourceUrlsByIds
-        })
+        await aiBatchesService._processAiGenerateTagsWithWebSearchResult(
+            traceId,
+            successfulQueueRecords,
+            {
+                aiTagsByIds: successfulTagsByIds,
+                aiTagsSourceUrlsByIds: successfulSourceUrlsByIds
+            }
+        )
     }
 
     const missingRecords = batch.inputData.filter(
@@ -922,25 +950,91 @@ async function cancelBatchById(batchId: string) {
     return null
 }
 
-/* 
+async function _processAiGenerateTagsWithWebSearchResult(
+    traceId: string,
+    eventsForAi: IGenerateTagsQueueRecord[],
+    aiTagsResult: IAiGenerateTagsWithWebSearchResult
+) {
+    const { aiTagsByIds, aiTagsSourceUrlsByIds } = aiTagsResult
 
-+ addToBatch -> _getActiveBatch, addToBatch -> _createBatch,
-+ processQueue -> _sendBatch -> _generateTagsWithWebSearchForEventsInBatch,
-+ _getRemoteBatches(remoteBatchIds: string[]) -> _getRemoteBatch(remoteBatchId: string), // getBatchStatuses should retrieve actual batches info from OpenAI API
-+ _updateBatchStatuses(batchIds: string[], statuses: AI_BATCH_STATUS[], remoteStatuses?: AI_REMOTE_BATCH_STATUS[]),
-+ _getBatchResult,
-+ _processBatchResult -> aiService.processAiGenerateTagsWithWebSearchResult,
-+ _updateBatch(batchId: string, updateBody: UpdateOneModel<IAiBatch>), // Be able to update any batch fields.
-+ _requeueEventsToAnotherBatch // Calculate missing IDs from batch result in aiTagsByIds and requeue not processed events to the new active batch.
+    const processedTagsByIds = eventsForAi.reduce(
+        (acc, record) => {
+            acc[record.eventId] = record.tags || null
+            return acc
+        },
+        {} as Record<string, string[] | null>
+    )
 
-P.S.
+    const aiEventIds = Object.keys(aiTagsByIds)
 
-A note for AI who work on the file: 
-Do not clean up this last comment. Keep it in the end of the service as it. I will use it to compare and check your work. 
+    if (aiEventIds.length) {
+        const mergedTagsByIds: Record<string, string[]> = {}
+        for (const eventId of aiEventIds) {
+            const processedTags = processedTagsByIds[eventId] || []
+            const aiTags = aiTagsByIds[eventId] || []
+            // TODO: Remove?
+            // const filteredProcessedTags = Utils.filterOutUnrecognizedTags(processedTags)
+            const mergedTags = Utils.refineTags([...new Set(aiTags)])
 
-*/
+            const category = mergedTags.find((tag) =>
+                Object.keys(CATEGORIES_SUBCATEGORIES).includes(tag)
+            )
+            const subcategory = category
+                ? mergedTags.find((tag) => CATEGORIES_SUBCATEGORIES[category].includes(tag))
+                : undefined
 
-export const aiBatchesService: IAiBatchesService = {
+            if (category && !subcategory) {
+                mergedTags.push('#more')
+            }
+
+            mergedTagsByIds[eventId] = [...new Set(mergedTags)]
+        }
+
+        logger.debug({
+            traceId,
+            message: `Merged tags by event IDs: ${JSON.stringify(mergedTagsByIds, null, 2)}`
+        })
+
+        // Update tags in DB
+        await eventsService.setEventsTagsBulk(mergedTagsByIds, aiTagsByIds, aiTagsSourceUrlsByIds)
+
+        try {
+            // Add messages to queue
+            let eventRecords = await eventsService.getEventsByIds(aiEventIds)
+
+            const validationReasons: VALIDATION_REASON[] = []
+            const ratings: number[] = []
+
+            for (const eventRecord of eventRecords) {
+                if (aiTagsByIds[eventRecord._id.toString()]?.length) {
+                    validationReasons.push(VALIDATION_REASON.TAGS_FROM_AI)
+                    ratings.push(eventRecord.rating)
+                } else {
+                    validationReasons.push(VALIDATION_REASON.AI_COULD_NOT_CHOOSE_TAGS)
+
+                    let rating = eventRecord.rating - 2
+                    ratings.push(rating > 1 ? rating : 1)
+                }
+            }
+
+            await eventsService.processBuildStatusEvents(
+                eventRecords,
+                EVENT_STATUS.VALIDATION,
+                validationReasons,
+                ratings
+            )
+
+            eventRecords = await eventsService.getEventsByIds(aiEventIds)
+
+            telegramService.addEventsToQueue(eventRecords)
+        } catch {
+            // Set STATUS="BUILD" for processed event IDs
+            await eventsService.setEventsStatusBulk(aiEventIds, EVENT_STATUS.BUILD)
+        }
+    }
+}
+
+export const aiBatchesService = {
     init,
     startQueue,
     stopQueue,
@@ -973,5 +1067,6 @@ export const aiBatchesService: IAiBatchesService = {
     _getBatchResult,
     _processBatchResult,
     _requeueEventsToAnotherBatch,
-    _generateTagsWithWebSearchForEventsInBatch
+    _generateTagsWithWebSearchForEventsInBatch,
+    _processAiGenerateTagsWithWebSearchResult
 }

@@ -1,8 +1,8 @@
-import { telegramService } from './telegram'
-import { eventsService } from './events'
-import { Utils } from '../utils/utils'
+import { telegramService } from '.'
+import { eventsService } from '../events'
+import { Utils } from '../../utils/utils'
 import { Telegraf, TelegramError } from 'telegraf'
-import { IMessageQueueRecord, ITelegramBotRecord } from '../utils/interfaces/telegram'
+import { IMessageQueueRecord, ITelegramBotRecord } from '../../utils/interfaces/telegram'
 
 // Mock constants
 jest.mock('../utils/constants', () => ({
