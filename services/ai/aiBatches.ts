@@ -481,7 +481,7 @@ async function _updateBatchStatuses(force = false) {
         if (
             localBatch &&
             (localBatch.remoteStatus !== remoteBatch.status ||
-                (localBatch.status === AI_BATCH_STATUS.COMPLETED &&
+                (localBatch.remoteStatus === 'completed' &&
                     !(localBatch.outputDataBody || localBatch.errorDataBody)))
         ) {
             await _updateBatch(traceId, localBatch._id, {
