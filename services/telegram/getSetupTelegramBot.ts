@@ -850,7 +850,9 @@ export function getSetupTelegramBot({
                     EVENT_DUPLICATION_STATUS.READY,
                     EVENT_IMAGE_VALIDATION_STATUS.READY,
                     { $ne: EVENT_IMAGE_OCR_STATUS.PENDING },
-                    [{ $exists: false }, { $eq: null }]
+                    {
+                        $or: [{ aiTagsBatchId: { $exists: false } }, { aiTagsBatchId: null }]
+                    }
                 )
                 if (processingEventRecords.length > 0) {
                     const addedCount =

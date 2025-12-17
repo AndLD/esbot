@@ -1,4 +1,4 @@
-import { ObjectId, UpdateFilter, AnyBulkWriteOperation, Condition } from 'mongodb'
+import { ObjectId, UpdateFilter, AnyBulkWriteOperation, Condition, Filter } from 'mongodb'
 import { COLLECTION, DEFAULT_RATING, MESSAGE_FORMAT, WEBSITES } from '../utils/constants'
 import {
     EVENT_DUPLICATION_STATUS,
@@ -349,16 +349,10 @@ async function getEventsByStatus(
     duplicationStatus?: Condition<EVENT_DUPLICATION_STATUS>,
     imageValidationStatus?: Condition<EVENT_IMAGE_VALIDATION_STATUS>,
     imageOcrStatus?: Condition<EVENT_IMAGE_OCR_STATUS>,
-    aiTagsBatchId?: Condition<ObjectId | null>
+    extraFilter?: Filter<IMappedEventRecord>
 ) {
     try {
-        const filter = { status } as {
-            status: Condition<EVENT_STATUS>
-            duplicationStatus?: Condition<EVENT_DUPLICATION_STATUS>
-            imageValidationStatus?: Condition<EVENT_IMAGE_VALIDATION_STATUS>
-            imageOcrStatus?: Condition<EVENT_IMAGE_OCR_STATUS>
-            aiTagsBatchId?: Condition<ObjectId | null>
-        }
+        const filter: Filter<IMappedEventRecord> = { status }
         if (duplicationStatus) {
             filter.duplicationStatus = duplicationStatus
         }
@@ -368,8 +362,8 @@ async function getEventsByStatus(
         if (imageOcrStatus) {
             filter.imageOcrStatus = imageOcrStatus
         }
-        if (aiTagsBatchId) {
-            filter.aiTagsBatchId = aiTagsBatchId
+        if (extraFilter) {
+            Object.assign(filter, extraFilter)
         }
 
         const events = await dbService.getDocsByFilter<IMappedEventRecord>(
