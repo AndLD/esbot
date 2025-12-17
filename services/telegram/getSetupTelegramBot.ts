@@ -19,7 +19,7 @@ import type { csDuplicationCheckService as _csDuplicationCheckService } from '..
 import type { imageValidationService as _imageValidationService } from '../imageValidation'
 import type { imageOcrService as _imageOcrService } from '../imageOcr'
 
-import { getLogger } from '../../utils/logger'
+import { getLogger, getTraceId } from '../../utils/logger'
 import { Utils } from '../../utils/utils'
 
 const logger = getLogger('services/getSetupTelegramBot')
@@ -893,6 +893,37 @@ export function getSetupTelegramBot({
                     ctx.reply(`Re-queued ${eventIdsToRequeue.length} events.`)
                 } else {
                     ctx.reply(`No events to re-queue.`)
+                }
+            } else if (message.startsWith('unset_batch_id')) {
+                const splitted = message.split(' ')
+                const batchId = splitted[1]
+                if (batchId) {
+                    ctx.reply(`Unsetting aiTagsBatchId for events in batch ${batchId}`)
+                    const batch = await aiBatchesService._getBatch(getTraceId(), batchId)
+                    if (batch) {
+                        const eventIdsInBatch = batch.inputData.map((record) => record.eventId)
+                        if (eventIdsInBatch.length === 0) {
+                            ctx.reply('The batch has no events.')
+                            return
+                        }
+                        const events = await eventsService.getEventsByIds(eventIdsInBatch)
+                        const eventIdsToUnset = events
+                            .filter((event) => event.status === EVENT_STATUS.AI_TAGS_GENERATION)
+                            .map((event) => event._id.toString())
+
+                        if (eventIdsToUnset.length > 0) {
+                            const modifiedCount = await eventsService.unsetAiTagsBatchId(
+                                eventIdsToUnset
+                            )
+                            ctx.reply(`Unset aiTagsBatchId for ${modifiedCount} events.`)
+                        } else {
+                            ctx.reply('No events in this batch have the AI_TAGS_GENERATION status.')
+                        }
+                    } else {
+                        ctx.reply(`Batch with id ${batchId} not found.`)
+                    }
+                } else {
+                    ctx.reply('Missing batch ID.')
                 }
             } else if (message === 'process_build') {
                 ctx.reply('Processing "BUILD" status events...')
