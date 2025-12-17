@@ -11,19 +11,23 @@ import {
     TECHNICAL_INFO_SEPARATOR,
     TELEGRAM_CHANNEL_ID,
     TELEGRAM_DELAY_BETWEEN_MESSAGES_IN_CHUNK
-} from '../utils/constants'
+} from '../../utils/constants'
 import {
     IMessageQueueRecord,
     ITelegramBotRecord,
     ITelegramMessage,
     MESSAGE_PART_ID
-} from '../utils/interfaces/telegram'
-import { EVENT_STATUS, IMappedEventRecordBody, VALIDATION_REASON } from '../utils/interfaces/events'
-import type { getSetupTelegramBot } from './telegram/getSetupTelegramBot'
+} from '../../utils/interfaces/telegram'
+import {
+    EVENT_STATUS,
+    IMappedEventRecordBody,
+    VALIDATION_REASON
+} from '../../utils/interfaces/events'
+import type { getSetupTelegramBot } from './getSetupTelegramBot'
 
-import { getLogger } from '../utils/logger'
-import { Utils } from '../utils/utils'
-import { eventsService } from './events'
+import { getLogger } from '../../utils/logger'
+import { Utils } from '../../utils/utils'
+import { eventsService } from '../events'
 
 const logger = getLogger('services/telegram')
 
