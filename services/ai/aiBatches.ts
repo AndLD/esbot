@@ -519,19 +519,9 @@ async function _downloadAndParseFileById(fileId: string): Promise<string> {
     if (!client) {
         throw new Error('OpenAI client is not initialized')
     }
-    const fileContent = await client.files.content(fileId)
+    const fileResponse = await client.files.content(fileId)
 
-    if (!fileContent.body) {
-        throw new Error(`File content body is null for file ${fileId}`)
-    }
-
-    const reader = fileContent.body.getReader()
-    let result = ''
-    let chunk
-    while (!(chunk = await reader.read()).done) {
-        result += new TextDecoder().decode(chunk.value)
-    }
-    return result
+    return Buffer.from(await fileResponse.arrayBuffer()).toString('utf-8')
 }
 
 async function _getBatchResult(
