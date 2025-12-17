@@ -634,7 +634,7 @@ export function getSetupTelegramBot({
 
                 await ctx.reply(message)
             } else if (message === 'ping') {
-                await ctx.reply("I'm alive!")
+                await ctx.reply("I'm alive")
             } else if (message.startsWith('start_all_services')) {
                 const splitted = message.split(' ')
                 const exceptions =
@@ -894,10 +894,6 @@ export function getSetupTelegramBot({
                 } else {
                     ctx.reply(`No events to re-queue.`)
                 }
-            } else if (message === 'test001') {
-                ctx.reply('test001')
-            } else if (message.startsWith('test002')) {
-                ctx.reply('test002')
             } else if (message.startsWith('unset_batch_id')) {
                 const splitted = message.split(' ')
                 const batchId = splitted[1]
