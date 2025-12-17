@@ -5,6 +5,7 @@ import {
     IAiBatchRequest,
     IAiGenerateTagsWithWebSearchResult,
     IAiTagsGenerationBatch,
+    IGenerateTagsInputBody,
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
 import { getLoggerJson, getTraceId } from '../../utils/logger'
@@ -477,7 +478,12 @@ async function _updateBatchStatuses(force = false) {
 
     for (const remoteBatch of remoteBatches) {
         const localBatch = batches.find((b) => b.remoteBatchId === remoteBatch.id)
-        if (localBatch && localBatch.remoteStatus !== remoteBatch.status) {
+        if (
+            localBatch &&
+            (localBatch.remoteStatus !== remoteBatch.status ||
+                (localBatch.status === AI_BATCH_STATUS.COMPLETED &&
+                    !(localBatch.outputDataBody || localBatch.errorDataBody)))
+        ) {
             await _updateBatch(traceId, localBatch._id, {
                 remoteStatus: remoteBatch.status,
                 remoteBatch
@@ -651,8 +657,9 @@ async function _processBatchResult(traceId: string, batch: IAiTagsGenerationBatc
                 const customId = parsedLine.custom_id
                 processedCustomIds.add(customId)
 
-                if (parsedLine.response.error) {
-                    const error = parsedLine.response.body?.error || parsedLine.response.error
+                const error = parsedLine.response.body?.error || parsedLine.response.error
+
+                if (error) {
                     logger.error({
                         traceId,
                         message: `Request ${customId} in batch ${batch._id} failed: ${error.message}`
@@ -694,16 +701,32 @@ async function _processBatchResult(traceId: string, batch: IAiTagsGenerationBatc
         )
     }
 
+    if (failedRecords.length) {
+        if (failedRecords.length === batch.inputData.length) {
+            logger.warn({ traceId, message: 'All requests failed!', batchId: batch._id.toString() })
+        }
+        await _setError(
+            traceId,
+            batch._id,
+            `Found ${failedRecords.length} failed records in batch ${batch._id.toString()}`
+        )
+        // TODO AL: Uncomment after dubugging finished and first AI batches stable version achieved
+        // const eventIds = failedRecords.map((record) => record.eventId)
+        // await eventsService.unsetAiTagsBatchId(eventIds)
+    }
+
     const missingRecords = batch.inputData.filter(
         (record) => !processedCustomIds.has(record.eventId)
     )
-    const recordsToRequeue = [...failedRecords, ...missingRecords]
+    const recordsToRequeue = [/* ...failedRecords, */ ...missingRecords]
 
     if (recordsToRequeue.length > 0) {
         await _requeueEventsToAnotherBatch(traceId, recordsToRequeue, batch._id)
     }
 
-    await _updateBatch(traceId, batch._id, { status: AI_BATCH_STATUS.COMPLETED })
+    if (!failedRecords.length) {
+        await _updateBatch(traceId, batch._id, { status: AI_BATCH_STATUS.COMPLETED })
+    }
 }
 
 async function _requeueEventsToAnotherBatch(
@@ -771,12 +794,7 @@ async function _generateTagsWithWebSearchForEventsInBatch(
 
     try {
         const batchRequests: IAiBatchRequest[] = generateTagsQueueRecords.map((queueRecord) => {
-            const eventDetails: {
-                title: string
-                description?: string
-                tags?: string[]
-                category?: string
-            } = {
+            const eventDetails: IGenerateTagsInputBody = {
                 title: queueRecord.title
             }
             if (queueRecord.description) {
@@ -794,20 +812,13 @@ async function _generateTagsWithWebSearchForEventsInBatch(
             return {
                 custom_id: queueRecord.eventId,
                 method: 'POST',
-                url: '/v1/chat/completions',
+                url: '/v1/responses',
                 body: {
                     model: OPENAI_MODEL,
-                    messages: [
-                        {
-                            role: 'system',
-                            content: AI_INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH
-                        },
-                        {
-                            role: 'user',
-                            content: prompt
-                        }
-                    ],
-                    tools: [WEB_SEARCH_TOOL]
+                    instructions: AI_INSTRUCTIONS.GENERATE_TAGS_WITH_WEB_SEARCH,
+                    input: prompt,
+                    tools: [WEB_SEARCH_TOOL],
+                    tool_choice: { type: 'web_search_preview' }
                 }
             }
         })

@@ -1,8 +1,16 @@
 import { OpenAI } from 'openai'
 import { ObjectId } from 'mongodb'
+import { ResponseCreateParams } from 'openai/resources/responses/responses'
 
 export interface IGenerateTagsQueueRecord {
     eventId: string
+    title: string
+    description?: string
+    tags?: string[]
+    category?: string
+}
+
+export interface IGenerateTagsInputBody {
     title: string
     description?: string
     tags?: string[]
@@ -74,12 +82,8 @@ export interface IWebSearchTool {
 export interface IAiBatchRequest {
     custom_id: string
     method: 'POST'
-    url: '/v1/chat/completions'
-    body: {
-        model: OpenAI.Chat.ChatModel
-        messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[]
-        tools?: (OpenAI.Chat.Completions.ChatCompletionTool | IWebSearchTool)[]
-    }
+    url: '/v1/responses'
+    body: ResponseCreateParams
 }
 
 export interface IAiGenerateTagsWithWebSearchResult {
