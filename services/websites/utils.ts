@@ -1127,32 +1127,6 @@ function incrementSpamCounter(context: Pick<QueryContext, 'counters' | 'websiteL
     }
 }
 
-/**
- * Is category+subcategory pair or category+"#more" pair presented in tags
- */
-function isCategorySubcategoryPairPresentInTags(tags: string[] | null): boolean {
-    if (!tags || !tags.length) {
-        return false
-    }
-
-    const isMoreTagPresented = tags.includes('#more')
-
-    for (const tag of tags) {
-        if (CATEGORIES[tag]) {
-            for (const subCategory of tags) {
-                if (CATEGORIES[tag][subCategory]) {
-                    return true
-                }
-            }
-            if (tag !== '#more' && isMoreTagPresented) {
-                return true
-            }
-        }
-    }
-
-    return false
-}
-
 async function interruptibleParsingSleep(
     duration: number,
     context: { logger: Logger; websiteLabel: keyof typeof WEBSITES }
@@ -1199,10 +1173,7 @@ function getEventRecordBodies(events: IMappedEvent[]): IMappedEventRecordBody[] 
             }
         }
 
-        if (
-            !event.tags?.length ||
-            !websiteServiceUtils.isCategorySubcategoryPairPresentInTags(event.tags)
-        ) {
+        if (!event.tags?.length || !Utils.isCategorySubcategoryPairPresentInTags(event.tags)) {
             return {
                 _id: id,
                 event,
@@ -1278,6 +1249,5 @@ export const websiteServiceUtils = {
 
     // Utility
     incrementSpamCounter,
-    isCategorySubcategoryPairPresentInTags,
     getEventRecordBodies
 }

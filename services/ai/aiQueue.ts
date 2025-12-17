@@ -21,11 +21,13 @@ import {
     IAiService,
     IGenerateTagsQueueRecord
 } from '../../utils/interfaces/ai'
-import { websiteServiceUtils } from '../websites/utils'
 import { ObjectId, UpdateManyModel } from 'mongodb'
 import { eventServiceUtils } from '../events/utils'
+import OpenAI from 'openai'
 
 const logger = getLogger('services/aiQueue')
+
+let client: OpenAI | null = null
 
 let aiService: IAiService
 let aiBatchesService: IAiBatchesService
@@ -46,7 +48,12 @@ let queueTimeout: NodeJS.Timeout | null = null
 let isProcessing = false
 let lastRequestTime: number | null = null
 
-function init(aiServiceInstance: IAiService, aiBatchesServiceInstance: IAiBatchesService) {
+function init(
+    aiClient: OpenAI,
+    aiServiceInstance: IAiService,
+    aiBatchesServiceInstance: IAiBatchesService
+) {
+    client = aiClient
     aiService = aiServiceInstance
     aiBatchesService = aiBatchesServiceInstance
 }
@@ -133,9 +140,7 @@ async function _prepareEventsForProcessing(
         )
 
         for (const eventRecord of eventRecords) {
-            if (
-                websiteServiceUtils.isCategorySubcategoryPairPresentInTags(eventRecord.event.tags)
-            ) {
+            if (Utils.isCategorySubcategoryPairPresentInTags(eventRecord.event.tags)) {
                 toSkip.push(eventRecord)
 
                 const isMoreTagPresented = eventRecord.event.tags?.includes('#more')
@@ -401,8 +406,6 @@ function addEventsToGenerateTagsQueue(
 }
 
 async function _generateTags(generateTagsQueueRecords: IGenerateTagsQueueRecord[]) {
-    const client = aiService.getClient()
-
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }
@@ -547,8 +550,6 @@ async function _generateTagsWithWebSearch(
 async function _generateTagsWithWebSearchForQueueRecord(
     queueRecord: IGenerateTagsQueueRecord
 ): Promise<GenerateTagsOutputData> {
-    const client = aiService.getClient()
-
     if (!client) {
         throw new Error('ChatGPT client is not initialized')
     }

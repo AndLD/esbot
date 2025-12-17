@@ -12,24 +12,25 @@ import { eventServiceUtils } from '../events/utils'
 
 const logger = getLoggerJson('services/ai')
 
-let client: OpenAI | null = null
+// TODO AL: Resolve circular deps to be able to use getClient getter
+// let client: OpenAI | null = null
 
 async function init() {
     const traceId = getTraceId()
     try {
-        if (!client) {
-            const apiKey = process.env.OPENAI_API_KEY
+        const apiKey = process.env.OPENAI_API_KEY
 
-            if (!apiKey) {
-                throw new Error('API key for ChatGPT is missing')
-            }
-
-            client = new OpenAI({
-                apiKey
-            })
-
-            logger.info({ traceId, message: 'ChatGPT service successfully initialized' })
+        if (!apiKey) {
+            throw new Error('API key for ChatGPT is missing')
         }
+
+        const client = new OpenAI({
+            apiKey
+        })
+
+        logger.info({ traceId, message: 'ChatGPT service successfully initialized' })
+
+        return client
     } catch (error) {
         logger.error({
             traceId,
@@ -39,9 +40,10 @@ async function init() {
     }
 }
 
-function getClient() {
-    return client
-}
+// TODO AL: Resolve circular deps to be able to use getClient getter
+// function getClient() {
+//     return client
+// }
 
 async function processAiGenerateTagsWithWebSearchResult(
     traceId: string,
@@ -129,6 +131,5 @@ async function processAiGenerateTagsWithWebSearchResult(
 
 export const aiService: IAiService = {
     init,
-    getClient,
     processAiGenerateTagsWithWebSearchResult
 }

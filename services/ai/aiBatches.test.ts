@@ -58,7 +58,6 @@ jest.mock('../db', () => ({
 
 jest.mock('.', () => ({
     aiService: {
-        getClient: jest.fn(() => mockOpenAIClient),
         processAiGenerateTagsWithWebSearchResult: jest.fn()
     },
     AI_INSTRUCTIONS: {
@@ -140,6 +139,8 @@ beforeEach(() => {
             retrieve: jest.fn()
         }
     }
+
+    aiBatchesService.init(mockOpenAIClient, aiService as any)
 
     jest.useFakeTimers()
     aiBatchesService._setQueueTimeout(setInterval(() => {}, 1000))
@@ -538,7 +539,7 @@ describe('aiBatchesService', () => {
 
     describe('_generateTagsWithWebSearchForEventsInBatch', () => {
         it('should throw an error if the OpenAI client is not initialized', async () => {
-            jest.mocked(aiService.getClient).mockReturnValue(null)
+            aiBatchesService.init(null as any, aiService as any)
             await expect(
                 aiBatchesService._generateTagsWithWebSearchForEventsInBatch(
                     'test-trace-id',
@@ -549,7 +550,6 @@ describe('aiBatchesService', () => {
         })
 
         it('should create and upload a batch file to OpenAI', async () => {
-            jest.mocked(aiService.getClient).mockReturnValue(mockOpenAIClient)
             const records = [
                 { eventId: validEventId1, title: 'Test Event' }
             ] as IGenerateTagsQueueRecord[]
@@ -576,7 +576,6 @@ describe('aiBatchesService', () => {
         })
 
         it('should handle insufficient quota errors', async () => {
-            jest.mocked(aiService.getClient).mockReturnValue(mockOpenAIClient)
             const records = [
                 { eventId: validEventId1, title: 'Test Event' }
             ] as IGenerateTagsQueueRecord[]

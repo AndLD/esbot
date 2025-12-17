@@ -1,4 +1,4 @@
-import { APIError, toFile } from 'openai'
+import OpenAI, { APIError, toFile } from 'openai'
 import {
     AI_BATCH_STATUS,
     AI_BATCH_TYPE,
@@ -22,6 +22,8 @@ import { AI_INSTRUCTIONS, Utils, WEB_SEARCH_TOOL } from '../../utils/utils'
 
 const logger = getLoggerJson<{ batchId?: string }>('services/aiBatches')
 
+let client: OpenAI | null = null
+
 let aiService: IAiService
 
 let queueTimeout: NodeJS.Timeout | null = null
@@ -38,7 +40,8 @@ const BATCHES_STATUS_UPDATE_INTERVAL = 20 * 60 * 1000 // 20 min
 const MAX_REMOTE_PROCESSING_WAIT_TIME = (24 + 1) * 60 * 60 * 1000 // 24+1 hours
 const FORCE_QUEUE_PROCESSING_TIMEOUT = 30 * 60 * 1000 // 30 min
 
-function init(aiServiceInstance: IAiService) {
+function init(aiClient: OpenAI, aiServiceInstance: IAiService) {
+    client = aiClient
     aiService = aiServiceInstance
 }
 
@@ -394,7 +397,6 @@ async function processQueue(force = false) {
 }
 
 async function _getRemoteBatch(remoteBatchId: string) {
-    const client = aiService.getClient()
     if (!client) {
         throw new Error('OpenAI client is not initialized')
     }
@@ -402,7 +404,6 @@ async function _getRemoteBatch(remoteBatchId: string) {
 }
 
 async function _cancelRemoteBatch(remoteBatchId: string) {
-    const client = aiService.getClient()
     if (!client) {
         throw new Error('OpenAI client is not initialized')
     }
@@ -491,7 +492,6 @@ async function _downloadAndParseFileById(fileId: string): Promise<string> {
         unit: _downloadAndParseFileById.name,
         message: 'Unit is called'
     })
-    const client = aiService.getClient()
     if (!client) {
         throw new Error('OpenAI client is not initialized')
     }
@@ -746,7 +746,6 @@ async function _generateTagsWithWebSearchForEventsInBatch(
         message: 'Unit is called',
         batchId: batchId.toString()
     })
-    const client = aiService.getClient()
 
     if (!client) {
         throw new Error('OpenAI client is not initialized')

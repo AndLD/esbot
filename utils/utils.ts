@@ -1187,6 +1187,31 @@ export const Utils = {
         } catch {
             return false
         }
+    },
+    /**
+     * Is category+subcategory pair or category+"#more" pair presented in tags
+     */
+    isCategorySubcategoryPairPresentInTags(tags: string[] | null): boolean {
+        if (!tags || !tags.length) {
+            return false
+        }
+
+        const isMoreTagPresented = tags.includes('#more')
+
+        for (const tag of tags) {
+            if (CATEGORIES[tag]) {
+                for (const subCategory of tags) {
+                    if (CATEGORIES[tag][subCategory]) {
+                        return true
+                    }
+                }
+                if (tag !== '#more' && isMoreTagPresented) {
+                    return true
+                }
+            }
+        }
+
+        return false
     }
 }
 
