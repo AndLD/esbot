@@ -24,6 +24,7 @@ import { googleVisionService } from '../services/ocr/googleVision'
 import OpenAI from 'openai'
 import { Utils, QUESTIONABLE_TAGS_TO_VALIDATE } from '../utils/utils'
 import { aiService } from '../services/ai'
+import { eventServiceUtils } from '../services/events/utils'
 
 // --- Mocks ---
 
@@ -140,7 +141,7 @@ describe('Event Status Lifecycle Integration Test', () => {
             await aiQueueService.processQueue(true)
         }
         addEventsToAllQueuesSpy = jest
-            .spyOn(websiteServiceUtils, 'addEventsToAllQueues')
+            .spyOn(eventServiceUtils, 'addEventsToAllQueues')
             .mockImplementation(jest.fn())
         ;(googleVisionService.recognize as jest.Mock).mockClear()
         ;(telegramService.postMessagesBulk as jest.Mock).mockClear()
