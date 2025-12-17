@@ -10,9 +10,11 @@ import {
     VALIDATION_REASON
 } from '../utils/interfaces/events'
 import { ObjectId } from 'mongodb'
+import { eventServiceUtils } from './events/utils'
 
 jest.mock('./db')
 jest.mock('./websites/utils')
+jest.mock('./events/utils')
 jest.mock('../utils/utils')
 jest.mock('image-size')
 jest.mock('./image')
@@ -22,6 +24,7 @@ const mockedDbService = dbService as jest.Mocked<typeof dbService> & {
     getDocsByFilter: jest.Mock
 }
 const mockedWebsiteServiceUtils = websiteServiceUtils as jest.Mocked<typeof websiteServiceUtils>
+const mockedEventServiceUtils = eventServiceUtils as jest.Mocked<typeof eventServiceUtils>
 const mockedUtils = Utils as jest.Mocked<typeof Utils>
 const mockedImageSize = imageSize as jest.MockedFunction<typeof imageSize>
 const mockedImageService = imageService as jest.Mocked<typeof imageService>
@@ -56,7 +59,7 @@ describe('imageValidationService', () => {
             $set: { imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY },
             $addToSet: { validationReasons: { $each: [] } }
         })
-        expect(mockedWebsiteServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([
+        expect(mockedEventServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([
             {
                 ...event,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.READY,
@@ -85,7 +88,7 @@ describe('imageValidationService', () => {
         expect(bulkOps[0].updateOne.update.$addToSet.validationReasons.$each).toEqual([
             VALIDATION_REASON.EVENT_WITHOUT_IMAGE_URL
         ])
-        expect(mockedWebsiteServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([
+        expect(mockedEventServiceUtils.addEventsToAllQueues).toHaveBeenCalledWith([
             {
                 ...event,
                 imageValidationStatus: EVENT_IMAGE_VALIDATION_STATUS.INVALID,

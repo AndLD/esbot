@@ -867,6 +867,26 @@ async function bulkUpdateEvents(
     }
 }
 
+async function unsetAiTagsBatchId(eventIds: string[]) {
+    try {
+        const result = await dbService.updateDocsByFilter<IMappedEventRecord>(
+            COLLECTION.EVENTS,
+            {
+                _id: { $in: eventIds.map((id) => new ObjectId(id)) }
+            },
+            {
+                $unset: {
+                    aiTagsBatchId: 1
+                }
+            }
+        )
+        logger.info(`Unset aiTagsBatchId for ${result.modifiedCount} events.`)
+        return result.modifiedCount
+    } catch (error: any) {
+        throw new Error(`Failed to unset aiTagsBatchId for events in bulk: ${error.message}`)
+    }
+}
+
 export const eventsService = {
     init,
     getEventsByWebsiteAndId,
@@ -899,24 +919,4 @@ export const eventsService = {
     getEventsForOcr,
     bulkUpdateEvents,
     unsetAiTagsBatchId
-}
-
-async function unsetAiTagsBatchId(eventIds: string[]) {
-    try {
-        const result = await dbService.updateDocsByFilter<IMappedEventRecord>(
-            COLLECTION.EVENTS,
-            {
-                _id: { $in: eventIds.map((id) => new ObjectId(id)) }
-            },
-            {
-                $unset: {
-                    aiTagsBatchId: 1
-                }
-            }
-        )
-        logger.info(`Unset aiTagsBatchId for ${result.modifiedCount} events.`)
-        return result.modifiedCount
-    } catch (error: any) {
-        throw new Error(`Failed to unset aiTagsBatchId for events in bulk: ${error.message}`)
-    }
 }

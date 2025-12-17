@@ -10,9 +10,11 @@ import {
 import { ObjectId } from 'mongodb'
 
 import { websiteServiceUtils } from './websites/utils'
+import { eventServiceUtils } from './events/utils'
 
 jest.mock('./events')
 jest.mock('./websites/utils')
+jest.mock('./events/utils')
 jest.mock('./ocr/googleVision', () => ({
     googleVisionService: {
         recognize: jest.fn()
@@ -64,6 +66,7 @@ describe('imageOcrService - Unit Tests', () => {
     jest.useFakeTimers()
     const mockedEventsService = eventsService as jest.Mocked<typeof eventsService>
     const mockedWebsiteServiceUtils = websiteServiceUtils as jest.Mocked<typeof websiteServiceUtils>
+    const mockedEventServiceUtils = eventServiceUtils as jest.Mocked<typeof eventServiceUtils>
 
     afterEach(() => {
         jest.restoreAllMocks()
@@ -119,7 +122,7 @@ describe('imageOcrService - Unit Tests', () => {
             )
         )
         mockedEventsService.getEventsForOcr.mockResolvedValue(events)
-        mockedWebsiteServiceUtils.addEventsToAllQueues.mockImplementation(() => {})
+        mockedEventServiceUtils.addEventsToAllQueues.mockImplementation(() => {})
         jest.spyOn(require('worker_threads'), 'Worker').mockImplementation(() => {
             return {
                 on: (event: string, callback: (result: { text: string }) => void) => {

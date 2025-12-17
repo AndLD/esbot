@@ -2,8 +2,7 @@ import { OpenAI } from 'openai'
 import { MatchKeysAndValues, ObjectId } from 'mongodb'
 
 export interface IAiService {
-    init(): Promise<void>
-    getClient(): OpenAI | null
+    init(): Promise<OpenAI>
     processAiGenerateTagsWithWebSearchResult(
         traceId: string,
         eventsForAi: IGenerateTagsQueueRecord[],
@@ -12,7 +11,7 @@ export interface IAiService {
 }
 
 export interface IAiBatchesService {
-    init(aiServiceInstance: IAiService): void
+    init(aiClient: OpenAI, aiServiceInstance: IAiService): void
     startQueue(): void
     stopQueue(): void
     isBatchesQueueActive(): boolean

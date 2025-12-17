@@ -7,7 +7,7 @@ import {
 } from '../utils/interfaces/events'
 import { ALLOW_ORIGINAL_EVENT_REDEFINITION, WEBSITES_ORIGINALITY_ORDER } from '../utils/constants'
 import { Utils } from '../utils/utils'
-import { websiteServiceUtils } from './websites/utils'
+import { eventServiceUtils } from './events/utils'
 
 const logger = getLogger('services/deduplication')
 
@@ -197,7 +197,7 @@ async function checkCrossSiteDuplications(options?: {
                 }
 
                 if (!options?.skipQueuing) {
-                    websiteServiceUtils.addEventsToAllQueues(newOriginals)
+                    eventServiceUtils.addEventsToAllQueues(newOriginals)
                 }
 
                 if (options?.onChunkComplete) {
@@ -233,7 +233,7 @@ async function checkCrossSiteDuplications(options?: {
                     const newOriginals = await eventsService.getEventsByIds(
                         eventsToUpdate.map((e) => e._id.toString())
                     )
-                    websiteServiceUtils.addEventsToAllQueues(newOriginals)
+                    eventServiceUtils.addEventsToAllQueues(newOriginals)
                 }
             }
         }

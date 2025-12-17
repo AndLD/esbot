@@ -25,9 +25,9 @@ async function setupApp() {
     }
 
     imageService.init()
-    await aiService.init()
-    aiBatchesService.init(aiService)
-    aiQueueService.init(aiService, aiBatchesService)
+    const aiClient = await aiService.init()
+    aiBatchesService.init(aiClient, aiService)
+    aiQueueService.init(aiClient, aiService, aiBatchesService)
     await dbService.init()
     jsonService.init()
     telegramService.init()

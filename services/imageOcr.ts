@@ -2,13 +2,13 @@ import { getLogger } from '../utils/logger'
 import { eventsService } from './events'
 import { EVENT_IMAGE_OCR_STATUS, IMappedEventRecord } from '../utils/interfaces/events'
 import { Utils } from '../utils/utils'
-import { websiteServiceUtils } from './websites/utils'
 import { Worker } from 'worker_threads'
 import path from 'path'
 import { AnyBulkWriteOperation } from 'mongodb'
 
 import { USE_OCR_WORKER, PROCESS_OCR_BATCH_SYNCHRONOUSLY } from '../utils/constants'
 import { googleVisionService } from './ocr/googleVision'
+import { eventServiceUtils } from './events/utils'
 
 const logger = getLogger('services/imageOcr')
 
@@ -218,7 +218,7 @@ async function runImageOcr() {
                 await eventsService.bulkUpdateEvents(updates, 'OCR results')
             }
 
-            websiteServiceUtils.addEventsToAllQueues(batch)
+            eventServiceUtils.addEventsToAllQueues(batch)
 
             logger.info(`Batch ${batchIndex}/${batches.length} processed.`)
 
