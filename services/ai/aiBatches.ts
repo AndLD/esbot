@@ -839,7 +839,7 @@ async function _generateTagsWithWebSearchForEventsInBatch(
 
         const batch = await client.batches.create({
             input_file_id: file.id,
-            endpoint: '/v1/chat/completions',
+            endpoint: '/v1/responses',
             completion_window: '24h'
         })
 
