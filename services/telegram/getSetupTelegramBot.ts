@@ -1,4 +1,9 @@
-import { environment, WEBSITES, WEBSITES_API } from '../../utils/constants'
+import {
+    environment,
+    OPENAI_BATCH_MODE_ENABLED,
+    WEBSITES,
+    WEBSITES_API
+} from '../../utils/constants'
 import {
     EVENT_DUPLICATION_STATUS,
     EVENT_IMAGE_OCR_STATUS,
@@ -210,6 +215,8 @@ export function getSetupTelegramBot({
                     logger.error('Error fetching batches status:', error)
                     await ctx.reply('An error occurred while fetching batches status.')
                 }
+            } else if (message === 'OPENAI_BATCH_MODE_ENABLED') {
+                ctx.reply(OPENAI_BATCH_MODE_ENABLED ? 'true' : 'false')
             } else if (message.startsWith('get_status')) {
                 const websites = jsonService.getData().websites
 
