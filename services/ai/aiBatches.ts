@@ -13,7 +13,8 @@ import {
     AI_BATCH_MIN_SIZE,
     AI_BATCH_MAX_SIZE,
     COLLECTION,
-    OPENAI_MODEL
+    OPENAI_MODEL,
+    OPENAI_BATCH_MODE_ENABLED
 } from '../../utils/constants'
 import { db, dbService } from '../db'
 import { eventsService } from '../events'
@@ -72,6 +73,15 @@ async function init() {
 
 function startQueue() {
     const traceId = getTraceId()
+
+    if (!OPENAI_BATCH_MODE_ENABLED) {
+        logger.warn({
+            traceId,
+            message: 'AI batches queue is disabled as OPENAI_BATCH_MODE_ENABLED is false.'
+        })
+        return
+    }
+
     if (!queueTimeout) {
         queueTimeout = setInterval(aiBatchesService.processQueue, BATCHES_QUEUE_INTERVAL)
     }
@@ -101,6 +111,15 @@ function stopSendingNewBatches(traceId: string) {
 
 function stopQueue() {
     const traceId = getTraceId()
+
+    if (!OPENAI_BATCH_MODE_ENABLED) {
+        logger.warn({
+            traceId,
+            message: 'AI batches queue is disabled as OPENAI_BATCH_MODE_ENABLED is false.'
+        })
+        return
+    }
+
     stopSendingNewBatches(traceId)
     if (statusUpdateTimeout) {
         clearInterval(statusUpdateTimeout)

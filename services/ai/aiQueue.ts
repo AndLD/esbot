@@ -259,7 +259,7 @@ async function _prepareEventsForProcessing(
         for (const eventId in aiTagsBatchIdsByEventIdObj) {
             const aiTagsBatchId = aiTagsBatchIdsByEventIdObj[eventId]
 
-            if (aiTagsBatchId)
+            if (aiTagsBatchId) {
                 eventUpdates.push({
                     updateMany: {
                         filter: {
@@ -272,6 +272,7 @@ async function _prepareEventsForProcessing(
                         }
                     }
                 })
+            }
         }
     } else {
         for (const eventForAi of eventsForAi) {
@@ -344,6 +345,7 @@ async function _processQueueInBatch(force = false) {
 }
 
 async function processQueue(force = false) {
+    // TODO AL: AI tags generation Batch API flow not completed - need to fetch web search results separately
     const processQueue = OPENAI_BATCH_MODE_ENABLED ? _processQueueInBatch : _processQueue
     return await processQueue(force)
 }
@@ -644,6 +646,8 @@ async function _generateTagsWithWebSearchForQueueRecord(
 function getGenerateTagsQueueItemsCount() {
     return generateTagsQueue.size
 }
+
+async function _getAiWebSearchResultsForRecord(record: IGenerateTagsQueueRecord) {}
 
 export const aiQueueService = {
     init,
