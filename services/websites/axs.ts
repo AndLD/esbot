@@ -270,7 +270,7 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
             }
         })
     } catch (error) {
-        if ((error as Error)?.message === 'PROXY_SHUTDOWN') {
+        if (String(error).includes('PROXY_SHUTDOWN')) {
             context.logger.warn(
                 `Parsing ${context.websiteLabel}: Proxy server appears to be down. Gracefully stopping session.`
             )
