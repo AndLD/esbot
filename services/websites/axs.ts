@@ -219,7 +219,6 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
                 const axiosError = error as AxiosError
                 if (axiosError.isAxiosError && !axiosError.response) {
                     // This is a network error, likely due to the proxy being down.
-                    // Throw a specific error to be caught by the outer handler.
                     throw new Error('PROXY_SHUTDOWN')
                 }
                 // Re-throw other axios or unknown errors
@@ -269,16 +268,6 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
                 chunkSize: context.pageSize
             }
         })
-    } catch (error) {
-        if (String(error).includes('PROXY_SHUTDOWN')) {
-            context.logger.warn(
-                `Parsing ${context.websiteLabel}: Proxy server appears to be down. Gracefully stopping session.`
-            )
-            // By catching the specific error and returning, we handle it internally.
-            return
-        }
-        // For any other error, re-throw it, which will leave the parser locked.
-        throw error
     } finally {
         if (puppeteerPage) {
             try {
