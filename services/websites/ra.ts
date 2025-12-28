@@ -363,7 +363,7 @@ export async function parseRA(callback?: (messages: ITelegramMessage[]) => void)
 
             const title = Utils.escapeText(event.title || '').toLowerCase()
             for (const keyword of BLACKLIST_KEYWORDS) {
-                if (title.includes(keyword)) {
+                if (title.includes(keyword.toLowerCase())) {
                     return false
                 }
             }

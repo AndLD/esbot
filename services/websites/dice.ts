@@ -192,7 +192,7 @@ export async function parseDICE(callback?: (messages: ITelegramMessage[]) => voi
 
                 const title = Utils.escapeText(event.name || '').toLowerCase()
                 for (const keyword of BLACKLIST_KEYWORDS) {
-                    if (title.includes(keyword)) {
+                    if (title.toLowerCase().includes(keyword.toLowerCase())) {
                         return
                     }
                 }
