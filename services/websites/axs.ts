@@ -205,14 +205,25 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
         let response: Partial<AxiosResponse>
 
         if (proxyClient) {
-            response = await proxyClient({
-                url: '/api',
-                method: 'GET',
-                params: getParams(),
-                headers: { ...headers }
-            })
-            if (response.headers?.['x-puppeteer-page-id']) {
-                headers['x-puppeteer-page-id'] = response.headers['x-puppeteer-page-id']
+            try {
+                response = await proxyClient({
+                    url: '/api',
+                    method: 'GET',
+                    params: getParams(),
+                    headers: { ...headers }
+                })
+                if (response.headers?.['x-puppeteer-page-id']) {
+                    headers['x-puppeteer-page-id'] = response.headers['x-puppeteer-page-id']
+                }
+            } catch (error) {
+                const axiosError = error as AxiosError
+                if (axiosError.isAxiosError && !axiosError.response) {
+                    // This is a network error, likely due to the proxy being down.
+                    // Throw a specific error to be caught by the outer handler.
+                    throw new Error('PROXY_SHUTDOWN')
+                }
+                // Re-throw other axios or unknown errors
+                throw error
             }
         } else {
             response = await puppeteerService.sendRequestFromPage(
@@ -258,6 +269,16 @@ export async function parseAXS(callback?: (messages: ITelegramMessage[]) => void
                 chunkSize: context.pageSize
             }
         })
+    } catch (error) {
+        if ((error as Error)?.message === 'PROXY_SHUTDOWN') {
+            context.logger.warn(
+                `Parsing ${context.websiteLabel}: Proxy server appears to be down. Gracefully stopping session.`
+            )
+            // By catching the specific error and returning, we handle it internally.
+            return
+        }
+        // For any other error, re-throw it, which will leave the parser locked.
+        throw error
     } finally {
         if (puppeteerPage) {
             try {

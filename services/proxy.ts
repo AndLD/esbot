@@ -20,6 +20,11 @@ function getProxyClient(
     })
 }
 
+function pingProxy(proxyClient: ReturnType<typeof getProxyClient>) {
+    return proxyClient.get('/ping')
+}
+
 export const proxyService = {
-    getProxyClient
+    getProxyClient,
+    pingProxy
 }

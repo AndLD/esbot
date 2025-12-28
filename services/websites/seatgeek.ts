@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { AxiosError } from 'axios'
 import { WEBSITES, WEBSITES_API } from '../../utils/constants'
 import { ITelegramMessage } from '../../utils/interfaces/telegram'
 import { Utils } from '../../utils/utils'
@@ -162,38 +162,61 @@ export async function parseSEATGEEK(callback?: (messages: ITelegramMessage[]) =>
           })
         : null
 
-    await websiteServiceUtils.parseWebsite<IApiResponse, IEvent>({
-        query: async () => {
-            if (proxyClient) {
-                return await proxyClient({
-                    url: '/api',
-                    method: 'GET',
-                    params: getParams(),
-                    headers: { ...headers }
-                })
-            } else {
-                return await client!.get('/api/events', { params: getParams(), headers })
+    try {
+        await websiteServiceUtils.parseWebsite<IApiResponse, IEvent>({
+            query: async () => {
+                if (proxyClient) {
+                    try {
+                        return await proxyClient({
+                            url: '/api',
+                            method: 'GET',
+                            params: getParams(),
+                            headers: { ...headers }
+                        })
+                    } catch (error) {
+                        const axiosError = error as AxiosError
+                        if (axiosError.isAxiosError && !axiosError.response) {
+                            // This is a network error, likely due to the proxy being down.
+                            // Throw a specific error to be caught by the outer handler.
+                            throw new Error('PROXY_SHUTDOWN')
+                        }
+                        // Re-throw other axios or unknown errors
+                        throw error
+                    }
+                } else {
+                    return await client!.get('/api/events', { params: getParams(), headers })
+                }
+            },
+            mappings: {
+                getRawEvents: (apiResponse) => apiResponse?.events,
+                getEventId: (event) => event.id.toString(),
+                getEventTitle: (event) => event.title,
+                getEventUrl: (event) => event.url,
+                getEventStartDate,
+                getEventImageUrl,
+                mapEvent,
+                getParamsStartDate: () => dateParams['datetime_local.gte'],
+                setParamsStartDate: (date: string) => {
+                    dateParams['datetime_local.gte'] = date
+                }
+                // TODO: Check if getVenueCityName required here
+            },
+            additionalProcessors: [],
+            context,
+            callback,
+            processOptions: {
+                chunkSize: 20
             }
-        },
-        mappings: {
-            getRawEvents: (apiResponse) => apiResponse?.events,
-            getEventId: (event) => event.id.toString(),
-            getEventTitle: (event) => event.title,
-            getEventUrl: (event) => event.url,
-            getEventStartDate,
-            getEventImageUrl,
-            mapEvent,
-            getParamsStartDate: () => dateParams['datetime_local.gte'],
-            setParamsStartDate: (date: string) => {
-                dateParams['datetime_local.gte'] = date
-            }
-            // TODO: Check if getVenueCityName required here
-        },
-        additionalProcessors: [],
-        context,
-        callback,
-        processOptions: {
-            chunkSize: 20
+        })
+    } catch (error) {
+        if ((error as Error)?.message === 'PROXY_SHUTDOWN') {
+            context.logger.warn(
+                `Parsing ${context.websiteLabel}: Proxy server appears to be down. Gracefully stopping session.`
+            )
+            // By catching the specific error and returning, we handle it internally.
+            return
         }
-    })
+        // For any other error, re-throw it, which will leave the parser locked.
+        throw error
+    }
 }
