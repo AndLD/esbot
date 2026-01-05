@@ -89,6 +89,11 @@ async function parseWebsite(baseUrl: WEBSITES, callback?: (messages: ITelegramMe
             'ERROR',
             { errorMessage }
         )
+
+        // Re-enable STUBHUB for future parsing attempts
+        if (Utils.getEnumKeyByValue(WEBSITES, baseUrl) && [WEBSITES.STUBHUB].includes(baseUrl)) {
+            jsonService.setWebsiteEnabled(baseUrl, true)
+        }
     }
 }
 
