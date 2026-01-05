@@ -166,6 +166,12 @@ async function runImageOcr() {
         return
     }
 
+    // Check before setting isRunning=true. If scheduler is already off, don't even start.
+    if (!isActive()) {
+        logger.warn('Image OCR scheduler is disabled, skipping run.')
+        return
+    }
+
     isRunning = true
     logger.info('Starting Image OCR processing...')
 
@@ -176,7 +182,7 @@ async function runImageOcr() {
 
         if (!eventsToProcess.length) {
             logger.info('No events to process for Image OCR.')
-            return
+            return // finally will run
         }
 
         logger.info(`Found ${eventsToProcess.length} events for Image OCR.`)
@@ -185,40 +191,67 @@ async function runImageOcr() {
         logger.info(`Splitting ${eventsToProcess.length} events into ${batches.length} batches.`)
 
         for (const batch of batches) {
+            // Check before starting a new batch.
+            if (!isActive()) {
+                logger.warn(
+                    'Image OCR scheduler was stopped. Aborting processing of remaining batches.'
+                )
+                break
+            }
+
             const batchIndex = batches.indexOf(batch) + 1
             logger.info(`Processing batch ${batchIndex}/${batches.length}...`)
 
             const updates: AnyBulkWriteOperation<IMappedEventRecord>[] = []
+            let batchInterrupted = false
 
             if (PROCESS_OCR_BATCH_SYNCHRONOUSLY) {
                 for (const eventRecord of batch) {
+                    // Check before each item.
+                    if (!isActive()) {
+                        logger.warn(
+                            'Image OCR scheduler was stopped mid-batch. Aborting current batch.'
+                        )
+                        batchInterrupted = true
+                        break
+                    }
                     const eventIndex = batch.indexOf(eventRecord) + 1
                     logger.info(`Processing event ${eventIndex}/${batch.length}...`)
                     await _processSingleEvent(eventRecord, updates)
                     _increaseQueueCount(-1)
-                    // Add a delay between items in the batch
                     if (batch.indexOf(eventRecord) < batch.length - 1) {
                         await Utils.sleep(200)
                     }
                 }
             } else {
-                // Stagger the start of parallel requests to avoid hitting rate limits
+                // Stagger the start of parallel requests
                 const promises: Promise<void>[] = []
                 for (const eventRecord of batch) {
+                    if (!isActive()) {
+                        logger.warn(
+                            'Image OCR scheduler was stopped mid-batch. Aborting current batch.'
+                        )
+                        batchInterrupted = true
+                        break
+                    }
                     const promise = _processSingleEvent(eventRecord, updates)
                     promises.push(promise)
-                    // Wait before starting the next request
                     await Utils.sleep(200)
                 }
                 await Promise.all(promises)
                 _increaseQueueCount(-batch.length)
             }
 
-            if (updates.length) {
+            // If the batch was interrupted, we don't save its (partial) results.
+            // This ensures the entire batch is retried next time.
+            if (batchInterrupted) {
+                logger.info(
+                    'Batch was interrupted. Skipping database updates for this batch to allow for requeueing.'
+                )
+            } else if (updates.length > 0) {
                 await eventsService.bulkUpdateEvents(updates, 'OCR results')
+                eventServiceUtils.addEventsToAllQueues(batch)
             }
-
-            eventServiceUtils.addEventsToAllQueues(batch)
 
             logger.info(`Batch ${batchIndex}/${batches.length} processed.`)
 
